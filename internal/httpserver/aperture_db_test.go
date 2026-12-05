@@ -133,6 +133,37 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 		t.Fatalf("segment: %d %q %q", res.StatusCode, body, res.Header.Get("Cache-Control"))
 	}
 
+	// A media token lets a player without headers read one camera.
+	player := grant(resource + "/camera/" + aperturesim.CamZimmer)
+	res, body = player.send(http.MethodPost, zimmer+"/media-token", "")
+	var mt struct{ Token string }
+	if res.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &mt) != nil || mt.Token == "" {
+		t.Fatalf("media token: %d %s", res.StatusCode, body)
+	}
+	if res, _ := player.send(http.MethodPost, base+"/cameras/"+aperturesim.CamA1Mini+"/media-token", ""); res.StatusCode != http.StatusNotFound {
+		t.Fatalf("media token for a camera not granted: %d", res.StatusCode)
+	}
+	res, body = anon.send(http.MethodGet, zimmer+"/hls"+window+"&mt="+mt.Token, "")
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, segPath+"?mt="+mt.Token) {
+		t.Fatalf("hls with media token: %d %s", res.StatusCode, body)
+	}
+	if res, _ := anon.send(http.MethodGet, srv.URL+segPath+"?mt="+mt.Token, "", "Range", "bytes=0-9"); res.StatusCode != http.StatusPartialContent {
+		t.Fatalf("segment with media token: %d", res.StatusCode)
+	}
+	if res, _ := anon.send(http.MethodGet, base+"/cameras/"+aperturesim.CamA1Mini+"/snapshot.jpg?mt="+mt.Token, ""); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("media token on another camera: %d", res.StatusCode)
+	}
+	if res, _ := anon.send(http.MethodGet, srv.URL+"/api/auth/me?mt="+mt.Token, ""); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("media token outside the camera: %d", res.StatusCode)
+	}
+	if res, _ := anon.send(http.MethodPost, zimmer+"/media-token?mt="+mt.Token, ""); res.StatusCode == http.StatusOK {
+		t.Fatal("a media token minted another")
+	}
+	_, _ = player.send(http.MethodPost, srv.URL+"/api/auth/logout", "")
+	if res, _ := anon.send(http.MethodGet, zimmer+"/snapshot.jpg?mt="+mt.Token, ""); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("media token after sign-out: %d", res.StatusCode)
+	}
+
 	// Stills are re-marked private.
 	for _, u := range []string{zimmer + "/snapshot.jpg", zimmer + "/frame.jpg?t=" + itoa(origin-30*60_000)} {
 		res, _ = all.send(http.MethodGet, u, "")

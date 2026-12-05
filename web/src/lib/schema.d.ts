@@ -1840,6 +1840,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One DNS instance with live stats
+         * @description The same entry /dns/instances lists, for one instance; stats are null when it is unreachable.
+         */
+        get: operations["dnsGetInstance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dns/{id}/overview": {
         parameters: {
             query?: never;
@@ -3830,6 +3850,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/nvr/{id}/cameras/{cameraId}/media-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mint a media token for one camera's recordings and stills
+         * @description For players that cannot send headers (AVPlayer, <video>): a token for GET requests under /nvr/{id}/cameras/{cameraId}/ only (hls, seg, snapshot.jpg, frame.jpg), passed as ?mt=<token>. The HLS playlist fetched with ?mt carries it into every segment URL. It stands for the caller's session: revoking or signing out ends it, permissions are checked on every request as usual, and it expires after 6 hours.
+         */
+        post: operations["apertureMediaToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/nvr/{id}/cameras/{cameraId}/coverage": {
         parameters: {
             query?: never;
@@ -5276,6 +5316,310 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload files of any type into the workspace (raw route)
+         * @description Streamed multipart upload into the caller's own workspace; any signed-in user may upload (no RBAC resource check). Parts are read in order: a `folder` part sets the target folder for the `file` parts AFTER it (default the root; it is not checked to exist), and every `file` part is stored under its own filename (basename only). A name already taken in the folder gets " (2)", " (3)"... before the extension. A file of at most 1 MiB that is valid UTF-8 without NUL bytes becomes an editable text file; anything else is a binary blob on disk with its part Content-Type, or a type guessed from the extension, as mime. Limits: 512 MiB per file, 513 MiB for the whole request body, 2 GiB stored per user. Other part names are ignored. Files stored before a failing part stay stored. Error bodies have the Error shape (code, message) but are written with http.Error, so their Content-Type is text/plain.
+         */
+        post: operations["uploadWorkspaceFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one workspace file verbatim (raw route)
+         * @description Only the caller's own files. Always an attachment (Content-Disposition attachment with the file name, double quotes removed) with X-Content-Type-Options nosniff. Content-Type is the stored mime, or text/plain; charset=utf-8 when none is stored. A text file is written whole with Content-Length and no Range support. A binary file is served with http.ServeContent: Range (206, 416), If-Range, If-Modified-Since (304) and Last-Modified from updatedAt. Error bodies are plain text.
+         */
+        get: operations["downloadWorkspaceFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Stream the request body to a remote file (raw route)
+         * @description The raw body is the file. Written to a hidden temporary file next to the target and moved into place when complete, so a broken upload never leaves a partial target; missing parent folders are created. When Content-Length is sent and fewer bytes arrive, the upload fails. An overwritten file keeps its permission bits. HomeHub applies no size cap to this route. Needs the right to use the session's host: shell level on that SSH host, or shell on ssh-hosts for a manual connection; a grant taken away ends the session, which then answers 404. Audited as sftp.upload with the path and bytes.
+         */
+        put: operations["sftpUploadFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream one remote file (raw route)
+         * @description Regular files only. Always an attachment (Content-Disposition with an ASCII filename and an RFC 5987 filename*), Content-Type application/octet-stream, X-Content-Type-Options nosniff. Without a Range header the whole file streams with Content-Length and Accept-Ranges bytes; with one it goes through http.ServeContent (206, 416, If-Range), so a browser can resume. Same session permission rule as the upload. Audited as sftp.download with the path and size.
+         */
+        get: operations["sftpDownloadFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}/zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream folders and files as one zip (raw route)
+         * @description Streams a deflated zip built on the fly; nothing is buffered and there is no Content-Length. Each path becomes a top-level entry named after its last segment, folders recursively; links and special files are skipped. Download name: <name>.zip for a single path other than /, else selection.zip (attachment, nosniff). A failure partway aborts the connection instead of ending the zip cleanly, so a truncated archive never looks complete. GET serves a drag out to the desktop; POST takes a selection too long for a URL. Same session permission rule as the upload. Audited as sftp.download with the paths.
+         */
+        get: operations["sftpZipGet"];
+        put?: never;
+        /**
+         * Stream a long selection as one zip (raw route)
+         * @description Same as the GET, with the paths in a form body (parsed by Request.ParseForm, so path values in the query string count too). The body falls under the generic 8 MiB API body cap.
+         */
+        post: operations["sftpZipPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nvr/{id}/cameras/{cameraId}/hls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded VOD playlist of one camera (raw route)
+         * @description Aperture's HLS VOD playlist for the window, with every segment URI rewritten to /api/nvr/{id}/cameras/{cameraId}/seg/{segId}.ts on HomeHub's origin (a playlist pointing anywhere else is refused, 502). Cache-Control private, no-cache. Needs view on the Aperture system and on aperture/{id}/camera/{cameraId}; a hidden camera is a 404 like an unknown one. Needs the media:read scope on HomeHub's Aperture token. Signed in by session, or by ?mt= (see apertureMediaToken), in which case each segment URI carries the same mt.
+         */
+        get: operations["apertureHls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nvr/{id}/cameras/{cameraId}/seg/{segFile}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One recorded MPEG-TS segment (raw route)
+         * @description Streams the segment from Aperture with the Range header forwarded; Content-Length, Content-Range, Accept-Ranges and Last-Modified are copied from Aperture and the status is Aperture's (200 or 206). An error status from Aperture, 416 included, maps like the other Aperture calls (an unmapped one is 502). Cache-Control private, max-age=86400, immutable. Same permission and token rules as the playlist.
+         */
+        get: operations["apertureSegmentFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nvr/{id}/cameras/{cameraId}/snapshot.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The camera's current still (raw route)
+         * @description Aperture's current full-resolution still, cached by HomeHub for up to 10 s. Content-Type is Aperture's when it is an image/* type, else image/jpeg; Last-Modified passed through; Cache-Control private, no-store. Takes no query parameters besides mt. Same permission and token rules as the playlist.
+         */
+        get: operations["apertureSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nvr/{id}/cameras/{cameraId}/frame.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recorded 320 px still at one moment (raw route)
+         * @description Extracted by Aperture from the recording at t, floored to the whole second (requests within one second share one extraction; at most two extractions run at once per Aperture system). Content-Type as for the snapshot; Cache-Control private, max-age=1800. Same permission and token rules as the playlist.
+         */
+        get: operations["apertureFrame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nvr/{id}/events/{eventId}/thumb.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An event's stored thumbnail (raw route)
+         * @description The URL ApertureEvent.thumbUrl points at. Needs view on the Aperture system and on the camera the event belongs to (looked up from Aperture, which needs the events:read scope); an event on a hidden camera is a 404. Content-Type as for the snapshot; Cache-Control private, max-age=86400. Session only: media tokens cover /cameras/{cameraId}/ paths, not this one.
+         */
+        get: operations["apertureEventThumb"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/moonraker/{id}/webcam/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proxy a printer webcam's live MJPEG stream (raw route)
+         * @description Fetches the named webcam's stream URL (as configured in Moonraker, resolved against the printer host) and pipes it through, flushing every chunk, until the client disconnects; no timeout. No Moonraker API key is forwarded, and redirects to another host are refused. The upstream status code and Content-Type are passed through unchanged (normally 200 multipart/x-mixed-replace), with Cache-Control no-store. Needs view on the Moonraker instance (a hidden one is a 404). All of HomeHub's own error bodies are plain text.
+         */
+        get: operations["moonrakerWebcamStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/moonraker/{id}/webcam/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proxy one still from a printer webcam (raw route)
+         * @description Like the stream, but fetches the webcam's snapshot URL, falling back to its stream URL when it has none (then the body is the MJPEG stream, cut off after the 15 s fetch timeout). The whole fetch is bounded by 15 s. Status and Content-Type pass through (normally 200 image/jpeg), Cache-Control no-store.
+         */
+        get: operations["moonrakerWebcamSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/netscan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan an IPv4 range, streaming results as NDJSON (raw route)
+         * @description Sweeps start..end (inclusive, at most 65536 addresses) from the HomeHub server: ping, MAC/vendor, reverse DNS and a TCP connect on each port. The response is application/x-ndjson; each line is one JSON object (NetscanStreamEvent): first a meta line, then one host line per address as it completes (in completion order, not address order), then done, or aborted when the client disconnected (which also stops the scan). Needs control on tools; a denial is audited. At most 3 scans run at once across all users. Ports outside 1..65535 are dropped, only the first 500 entries are considered, and an empty list (or one with no valid port left) means the default list of 39 common ports. Errors before the stream starts are one line of the same shape, {"type":"error","message":...}, written with http.Error (Content-Type text/plain).
+         */
+        post: operations["runNetscan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One assistant turn, streamed as NDJSON (raw route)
+         * @description The streaming, branching counterpart of assistantChat. The response is application/x-ndjson; each line is one JSON object (AssistantStreamEvent): user (the stored id of the new question; absent when regenerating), then per model round an optional text and a tool/tool_result pair per tool call, then confirm if the model queued write actions (they are NOT run; the user approves them through /assistant/actions/apply), then done with the stored answer's id. A failure after the stream started is an error line, with no done after it, and the status stays 200; this includes the assistant being disabled or unconfigured, an unknown model, and Auto without lane models. Tools run under the caller's own permissions; no extra permission is checked here. Audited as assistant.chat with the tools used. Errors before the stream starts are one line {"type":"error","message":...} written with http.Error (Content-Type text/plain).
+         */
+        post: operations["assistantChatStream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/actions/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run approved assistant actions and resume the turn, streamed as NDJSON (raw route)
+         * @description Runs each approved action in order under the caller's identity by replaying it through the matching REST handler, so that handler's permission check and audit entry apply (ssh.run re-checks shell access on the host at apply time). The response is application/x-ndjson; each line is one JSON object (AssistantStreamEvent): one action_result per action (a failed action is reported, not fatal), then, when parentId is given, the resumed answer streamed like assistantChatStream (text, tool, tool_result, confirm, done; no user line). Without parentId it ends with done right after the action results. A failure while resuming is an error line with no done. With model "auto" the resumed answer keeps the model that wrote the paused one. Audited as assistant.apply with the count applied. Errors before the stream starts are one line {"type":"error","message":...} written with http.Error (Content-Type text/plain).
+         */
+        post: operations["applyAssistantActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/grab/{id}/retry": {
         parameters: {
             query?: never;
@@ -6407,7 +6751,7 @@ export interface components {
             model: string;
         };
         DeviceTokenRequest: {
-            /** @description The device's name, e.g. Theo's iPhone */
+            /** @description The device's name, e.g. Alex's iPhone */
             name: string;
             /**
              * @description The app's platform
@@ -6455,6 +6799,813 @@ export interface components {
             bundleId: string;
             /** @description Contents of the AuthKey_XXXXXXXXXX.p8 file; omit to keep the stored key */
             p8?: string;
+        };
+        /** @description The error line of an NDJSON route. Also the whole body when the request is refused before the stream starts (then written with http.Error, so Content-Type text/plain and a trailing newline). */
+        StreamErrorLine: {
+            /** @enum {string} */
+            type: "error";
+            /** @description Human-readable explanation */
+            message: string;
+        };
+        /** @description One line of the /netscan NDJSON stream; `type` tells the shapes apart. Order: meta, host per address in completion order, then done or aborted. */
+        NetscanStreamEvent: {
+            /** @enum {string} */
+            type: "meta";
+            /** @description Number of addresses in the range */
+            total: number;
+            /** @description Number of TCP ports probed per address */
+            ports: number;
+        } | {
+            /** @enum {string} */
+            type: "host";
+            ip: string;
+            /** @description Reverse DNS name, looked up only for alive hosts; empty when none */
+            hostname: string;
+            /** @description From the server's ARP cache (same L2 segment only); empty when unknown */
+            mac: string;
+            /** @description OUI vendor of the MAC; empty when unknown */
+            vendor: string;
+            alive: boolean;
+            /**
+             * Format: double
+             * @description Ping round trip in ms; 0 when ping did not answer
+             */
+            rttMs: number;
+            /** @description Open TCP ports, ascending */
+            openPorts: number[];
+        } | {
+            /** @enum {string} */
+            type: "done";
+        } | {
+            /** @enum {string} */
+            type: "aborted";
+        };
+        /** @description A write the model queued for approval. Sent back unchanged to /assistant/actions/apply. Known kinds: calendar.delete_event, calendar.update_event, calendar.create_calendar, ssh.trust_host_key, ssh.run, ha.call_service, docker.container_action, pve.guest_action, amp.instance_action, mc.power, mc.command, signals.dismiss. An unknown kind fails as that action's result. */
+        AssistantPendingAction: {
+            kind: string;
+            /** @description What the action will do, for the confirmation card */
+            summary: string;
+            /** @description Kind-specific arguments, opaque to the client */
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description What one approved action did. */
+        AssistantActionOutcome: {
+            summary: string;
+            /** @description Command output or a note; for a failure also the error text. Absent when empty. */
+            output?: string;
+            /** @description Present (true) only when the action failed */
+            failed?: boolean;
+        };
+        /** @description One line of the assistant NDJSON streams; `type` tells the shapes apart. Keys holding false, 0, empty or null values are left out. */
+        AssistantStreamEvent: {
+            /** @enum {string} */
+            type: "user";
+            /** Format: int64 */
+            messageId: number;
+        } | {
+            /** @enum {string} */
+            type: "text";
+            text: string;
+            final?: boolean;
+        } | {
+            /** @enum {string} */
+            type: "tool";
+            tool: string;
+            /** @description The tool's arguments as the model sent them (any JSON value) */
+            input?: unknown;
+        } | {
+            /** @enum {string} */
+            type: "tool_result";
+            tool: string;
+            isError?: boolean;
+        } | {
+            /** @enum {string} */
+            type: "confirm";
+            actions: components["schemas"]["AssistantPendingAction"][];
+            /** Format: int64 */
+            messageId: number;
+        } | {
+            /** @enum {string} */
+            type: "action_result";
+            outcome: components["schemas"]["AssistantActionOutcome"];
+        } | {
+            /** @enum {string} */
+            type: "done";
+            /** Format: int64 */
+            messageId?: number;
+        } | components["schemas"]["StreamErrorLine"];
+        /** @description switchui status (SwitchOverview.status). Only temperatures[].portNumber is added by HomeHub. */
+        SwitchStatus: {
+            hostname?: string;
+            description?: string;
+            model?: string;
+            board?: string;
+            release?: components["schemas"]["SwitchRelease"];
+            kernel?: string;
+            mac?: string;
+            /**
+             * Format: double
+             * @description Seconds since boot.
+             */
+            uptime?: number;
+            /**
+             * Format: double
+             * @description CPU in percent.
+             */
+            cpu?: number;
+            /**
+             * Format: double
+             * @description Memory in percent.
+             */
+            memory?: number;
+            temperatures?: components["schemas"]["SwitchTemperature"][];
+            fans?: components["schemas"]["SwitchStatusFan"][];
+            management?: components["schemas"]["SwitchManagement"] | null;
+            /**
+             * Format: int64
+             * @description The switch's clock, unix seconds (0 when it has no time yet).
+             */
+            time?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchRelease: {
+            distribution?: string;
+            version?: string;
+            revision?: string;
+            description?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchTemperature: {
+            /** @description Sensor name, e.g. cpu-thermal, Port 5 module, Port 1 PHY. */
+            name: string;
+            /** Format: double */
+            celsius?: number | null;
+            /**
+             * Format: double
+             * @description The sensor's limit
+             */
+            max?: number | null;
+            /** @description Present (true) on the fan controller's own sensor. */
+            fan_chip?: boolean;
+            /** @description Added by HomeHub: the port a "Port N ..." sensor belongs to, else null. */
+            portNumber: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchStatusFan: {
+            name?: string;
+            /** Format: double */
+            rpm?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchManagement: {
+            interface?: string;
+            device?: string;
+            vlan?: number | null;
+            /** @description e.g. static (dhcp presumed otherwise). */
+            mode?: string;
+            ip?: string;
+            prefix?: number;
+            gateway?: string;
+            dns?: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description switchui lldp (SwitchOverview.lldp). A port-only grant sees only its ports' neighbors. */
+        SwitchLldp: {
+            /** @description Whether the switch runs LLDP. */
+            available?: boolean;
+            neighbors?: components["schemas"]["SwitchLldpEntry"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchLldpEntry: {
+            /** @description Backend port name, e.g. lan3. */
+            localPort: string;
+            /** @description Added by HomeHub; null when localPort is not a port name. */
+            localPortNumber: number | null;
+            chassisId?: string;
+            /** @description The neighbor's system name. */
+            name?: string;
+            /** @description The neighbor's system description. */
+            description?: string;
+            portId?: string;
+            portDescription?: string;
+            /** @description Seconds. */
+            ttl?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description switchui vlans (SwitchOverview.vlans). */
+        SwitchVlans: {
+            bridge?: string;
+            vlans?: components["schemas"]["SwitchVlan"][];
+            /** @description Backend port name to its VLAN memberships. */
+            ports?: {
+                [key: string]: components["schemas"]["SwitchVlanMember"][];
+            };
+            /** @description Added by HomeHub; backend port name to port number. */
+            portNumbers: {
+                [key: string]: number;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchVlan: {
+            id: number;
+            name?: string;
+            /** @description The UCI section, e.g. vlan20. */
+            section?: string;
+            /** @description The switch itself has an address on this VLAN. */
+            local?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchVlanMember: {
+            id: number;
+            tagged: boolean;
+            pvid: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description switchui.ctl stp_status (SwitchOverview.stp). */
+        SwitchStp: {
+            bridge?: string;
+            enabled?: boolean;
+            bridgeId?: string;
+            rootId?: string;
+            /** @description 0 when this switch is root. The web client also allows a string or null (type ambiguous). */
+            rootPort?: unknown;
+            rootCost?: number;
+            topologyChanges?: number;
+            priority?: number;
+            /** @description Seconds. */
+            forwardDelay?: number;
+            /** @description Seconds. */
+            helloTime?: number;
+            /** @description Seconds. */
+            maxAge?: number;
+            /** @description Seconds. */
+            ageingTime?: number;
+            /** @description IGMP snooping. */
+            snooping?: boolean;
+            querier?: boolean;
+            /** @description Seconds. */
+            queryInterval?: number;
+            mtu?: number;
+            ports?: components["schemas"]["SwitchStpPort"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchStpPort: {
+            /** @description Backend port name, e.g. lan1. */
+            port: string;
+            /** @description Added by HomeHub; null when port is not a string port name. */
+            portNumber: number | null;
+            /** @description disabled, listening, learning, forwarding or blocking (open set). */
+            state?: string;
+            cost?: number;
+            designatedRoot?: string;
+            designatedBridge?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description switchui.ctl fan_status (SwitchOverview.fan; also the result of switchSetFan). */
+        SwitchFan: {
+            present?: boolean;
+            config?: components["schemas"]["SwitchFanConfig"];
+            state?: components["schemas"]["SwitchFanState"] | null;
+            /** @description Profile name (quiet, balanced, cool) to its curve. */
+            profiles?: {
+                [key: string]: components["schemas"]["SwitchFanProfile"];
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchFanConfig: {
+            /** @description auto, full or fixed. */
+            mode?: string;
+            /** @description quiet, balanced or cool. */
+            profile?: string;
+            /** @description Fixed duty in percent (20-100). */
+            fixed?: number;
+            /** @description PWM output 1-3. */
+            pwm?: number;
+            /** @description PWM frequency in Hz. */
+            freq?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchFanState: {
+            /**
+             * Format: int64
+             * @description Unix seconds.
+             */
+            at?: number;
+            chip?: string;
+            mode?: string;
+            profile?: string;
+            pwm?: number;
+            /**
+             * Format: double
+             * @description Current duty in percent.
+             */
+            duty?: number;
+            /**
+             * Format: double
+             * @description Target duty in percent.
+             */
+            wanted?: number;
+            /** @description What drives the duty (null in the only sample; type unknown). */
+            by?: unknown;
+            /** Format: double */
+            celsius?: number | null;
+            /** Format: double */
+            limit?: number | null;
+            reason?: string | null;
+            fans?: components["schemas"]["SwitchFanReading"][];
+            ok?: boolean;
+            /** @description Hz. */
+            frequency?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchFanReading: {
+            /** @description Fan number */
+            n?: number;
+            /** Format: double */
+            rpm?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchFanProfile: {
+            window?: number;
+            /** @description Minimum duty in percent. */
+            min?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description switchui.ctl health, the switch's self-check (SwitchOverview.health). */
+        SwitchHealth: {
+            health?: components["schemas"]["SwitchHealthCheck"];
+            repairs?: components["schemas"]["SwitchRepair"][];
+            /** @description A check in progress; null in the only sample */
+            running?: unknown;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchHealthCheck: {
+            /**
+             * Format: int64
+             * @description Unix seconds of the last check.
+             */
+            at?: number;
+            items?: components["schemas"]["SwitchHealthItem"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchHealthItem: {
+            id: string;
+            title: string;
+            /** @description ok, fixed or problem (open set). */
+            state: string;
+            detail?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchRepair: {
+            /**
+             * Format: int64
+             * @description Unix seconds.
+             */
+            at?: number;
+            what?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description switchui optics (SwitchOverview.optics). A port-only grant sees only its ports' modules. */
+        SwitchOptics: {
+            modules?: components["schemas"]["SwitchOpticsModule"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description One SFP cage. The DOM readings are preformatted strings and are empty when unknown. */
+        SwitchOpticsModule: {
+            port: string;
+            /** @description Added by HomeHub. */
+            portNumber: number | null;
+            present?: boolean;
+            identifier?: string;
+            vendor?: string;
+            part?: string;
+            serial?: string;
+            connector?: string;
+            wavelength?: string;
+            temperature?: string;
+            voltage?: string;
+            bias?: string;
+            txPower?: string;
+            rxPower?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description switchui.ctl history_list (SwitchOverview.settingsHistory). */
+        SwitchSettingsHistory: {
+            versions?: components["schemas"]["SwitchSettingsVersion"][];
+            /** @description How many versions the switch keeps. */
+            keep?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchSettingsVersion: {
+            id?: number;
+            /**
+             * Format: int64
+             * @description Unix seconds.
+             */
+            t?: number;
+            /** @description Who made it, e.g. start, app. */
+            source?: string;
+            what?: string | null;
+            changes?: components["schemas"]["SwitchSettingsChange"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchSettingsChange: {
+            /** @description UCI config file. */
+            file?: string;
+            section?: string;
+            /** @description UCI section type. */
+            type?: string;
+            /** @description e.g. changed. */
+            kind?: string;
+            option?: string;
+            from?: string | null;
+            to?: string | null;
+            vlan?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description switchui.ctl runtime_state (SwitchOverview.runtime), the port rules. */
+        SwitchRuntime: {
+            /** @description Backend port name to its rules. */
+            ports?: {
+                [key: string]: components["schemas"]["SwitchPortRule"];
+            };
+            pins?: components["schemas"]["SwitchPin"][];
+            blocks?: components["schemas"]["SwitchBlock"][];
+            /** @description A rule change waits to be kept (undone after 60 s otherwise). */
+            pending?: boolean;
+            /** @description Traffic control (rate limits) available. */
+            tc?: boolean;
+            bridge?: boolean;
+            /** @description Added by HomeHub; backend port name to port number. */
+            portNumbers: {
+                [key: string]: number;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchPortRule: {
+            /**
+             * Format: double
+             * @description 0 for no limit.
+             */
+            egressKbps?: number;
+            /**
+             * Format: double
+             * @description 0 for no limit.
+             */
+            ingressKbps?: number;
+            /** @description Port name mirrored to this one */
+            mirrorFrom?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchPin: {
+            mac?: string;
+            port?: string;
+            vlan?: number;
+            /** @description Added by HomeHub. */
+            portNumber: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchBlock: {
+            mac?: string;
+            note?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description One switchui-stats devices row (one per MAC and VLAN), plus HomeHub's fields (SwitchClients.devices). */
+        SwitchClientDevice: {
+            mac: string;
+            vlan?: number | null;
+            /** @description Backend port name. */
+            port: string;
+            /**
+             * Format: int64
+             * @description First seen
+             */
+            first?: number;
+            /**
+             * Format: int64
+             * @description Last seen
+             */
+            last?: number;
+            /** @description The switch's own verdict; HomeHub fills false when absent. */
+            gone: boolean;
+            /** @description Added by HomeHub. */
+            portNumber: number | null;
+            /** @description Added by HomeHub: the maker from the switch's OUI registry. */
+            vendor: string | null;
+            /** @description Added by HomeHub: the owner's name for the device, set on the switch. */
+            alias: string | null;
+            /** @description Added by HomeHub: identity.ip, or null. */
+            ip: string | null;
+            /** @description Added by HomeHub: the switch's names entry for this MAC. */
+            identity: components["schemas"]["SwitchDeviceIdentity"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What a device announced (DHCP, mDNS, ARP), heard by the switch (switchui-stats devices names[]). */
+        SwitchDeviceIdentity: {
+            mac?: string;
+            /**
+             * Format: int64
+             * @description Unix seconds.
+             */
+            seen?: number;
+            ip?: string;
+            /** @description Where the address came from, e.g. arp, dhcp. */
+            ipFrom?: string;
+            /** Format: int64 */
+            arpAt?: number;
+            mdnsHost?: string;
+            /** Format: int64 */
+            mdnsAt?: number;
+            services?: string[];
+            hostname?: string;
+            fqdn?: string;
+            vendorClass?: string;
+            friendly?: string;
+            model?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description One switch log or events entry as the switch sent it (SwitchEntry.entry; DESIGN.md §4.3.2). Which fields appear depends on type. t and type are always present (HomeHub drops entries without them). Known types - log - boot, config, link-up, link-down, link-flap, errors, temp-high, temp-ok, fan-stopped, fan-ok, signin, signin-denied, password, firmware, repair, wake, backup, certificate; events - start, device-new, device-seen, device-gone, device-moved. */
+        SwitchLogEntry: {
+            /**
+             * Format: int64
+             * @description Unix seconds, the switch's own time.
+             */
+            t: number;
+            type: string;
+            /** @description Backend port name (link-*, errors, device-*). */
+            port?: string;
+            /** @description Mbit/s (link-up; null on link-down). */
+            speed?: number | null;
+            /** @description How many times (link-flap, signin, signin-denied); rewritten in place. */
+            count?: number;
+            /** @description Window length (link-flap */
+            minutes?: number;
+            /** @description Damaged frames (errors). */
+            damaged?: number;
+            /** @description Dropped frames (errors). */
+            dropped?: number;
+            /** @description temp-high / temp-ok. */
+            sensor?: string;
+            /** Format: double */
+            celsius?: number;
+            /** Format: double */
+            limit?: number;
+            /** @description Fan name or number (fan-stopped, fan-ok); type not fixed. */
+            fan?: unknown;
+            /** Format: double */
+            rpm?: number;
+            /** @description signin */
+            user?: string;
+            /** @description signin* - the client address (string); device-moved - the previous port name; firmware - the previous version. String in practice; the web also allows a number. */
+            from?: unknown;
+            /** @description firmware - the new version. */
+            to?: string;
+            /** @description signin - apikey, sso or ssh. */
+            method?: string;
+            /** @description signin with an API key - e.g. mcp. */
+            via?: string;
+            role?: string;
+            /** @description device-* */
+            mac?: string;
+            /** @description device-* - VLAN id (integer); type not fixed for other entries. */
+            vlan?: unknown;
+            /** @description config - e.g. app, restore, rollback, outside. */
+            source?: string;
+            /** @description config/repair - what changed; backup/certificate - failed or ok. */
+            what?: string;
+            /** @description backup failure text. */
+            error?: string;
+            /** @description certificate. */
+            domain?: string;
+            /** @description Firmware version on some entries; type not fixed. */
+            version?: unknown;
+            /**
+             * Format: int64
+             * @description Rewritten in place by the switch (DESIGN §4.3.4); meaning not documented in this repo.
+             */
+            until?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Live snapshot of one online player, built by the companion plugin and relayed unchanged. Every section is built in its own guarded block, so any section may be missing if a version-sensitive API failed. Only Paper/Spigot and Fabric produce it; Forge and Velocity companions always answer "player is not online" (502). */
+        McPlayerDetail: {
+            /** @description Player name (profile name). */
+            name: string;
+            /** @description Player UUID in dashed form. */
+            uuid: string;
+            /** @description Lowercase game mode, e.g. survival, creative, adventure, spectator. */
+            gameMode?: string;
+            position?: components["schemas"]["McPlayerDetailPosition"];
+            vitals?: components["schemas"]["McPlayerDetailVitals"];
+            /** @description Active potion effects. Omitted (not empty) when there are none. */
+            effects?: components["schemas"]["McPlayerDetailEffect"][];
+            inventory?: components["schemas"]["McPlayerDetailInventory"];
+            /** @description Non-empty ender chest slots (slot 0-26). Omitted when the ender chest is empty. */
+            enderChest?: components["schemas"]["McPlayerDetailItem"][];
+            statistics?: components["schemas"]["McPlayerDetailStatistics"];
+            /**
+             * Format: int64
+             * @description First join, unix epoch milliseconds. Paper/Spigot only.
+             */
+            firstPlayed?: number;
+            /**
+             * Format: int64
+             * @description Last seen, unix epoch milliseconds (0 when unknown). Paper/Spigot only.
+             */
+            lastPlayed?: number;
+            /** @description Whether the player is a server operator. Paper/Spigot only; Fabric omits it. */
+            op?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        McPlayerDetailPosition: {
+            /** @description Paper/Spigot - the world folder name (e.g. "world", "world_nether"); Fabric - the namespaced dimension id (e.g. "minecraft:overworld"). */
+            world?: string;
+            /**
+             * Format: double
+             * @description Block coordinate
+             */
+            x: number;
+            /**
+             * Format: double
+             * @description Block coordinate
+             */
+            y: number;
+            /**
+             * Format: double
+             * @description Block coordinate
+             */
+            z: number;
+            /**
+             * Format: double
+             * @description Degrees
+             */
+            yaw: number;
+            /**
+             * Format: double
+             * @description Degrees
+             */
+            pitch: number;
+        } & {
+            [key: string]: unknown;
+        };
+        McPlayerDetailVitals: {
+            /**
+             * Format: double
+             * @description Half-hearts (20 = full)
+             */
+            health: number;
+            /**
+             * Format: double
+             * @description Half-hearts
+             */
+            maxHealth?: number;
+            /** @description Hunger points 0-20. */
+            food?: number;
+            /**
+             * Format: double
+             * @description Saturation level
+             */
+            saturation?: number;
+            /** @description Experience level. */
+            level: number;
+            /**
+             * Format: double
+             * @description Progress toward the next level
+             */
+            exp: number;
+            /** @description Total experience points. */
+            totalExperience: number;
+            /** @description Remaining air in ticks (300 = full). */
+            remainingAir?: number;
+            /** @description Maximum air in ticks. */
+            maximumAir?: number;
+            /** @description Connection latency in milliseconds. Paper 1.16+ / Fabric; absent on old Spigot. */
+            pingMs?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        McPlayerDetailEffect: {
+            /** @description Lowercase effect id without namespace. Fabric - registry id (e.g. "speed", "strength"); Paper/Spigot - Bukkit legacy name (e.g. "speed", "increase_damage", "fast_digging"). Fabric 1.20 may report "unknown". */
+            type: string;
+            /** @description 0-based amplifier (0 = level I). */
+            amplifier: number;
+            /** @description Remaining duration in game ticks (20 per second); -1 for infinite on newer versions. */
+            durationTicks: number;
+        } & {
+            [key: string]: unknown;
+        };
+        McPlayerDetailItem: {
+            /** @description Slot index; present on inventory.items and enderChest entries, absent on armor/offHand. Inventory - 0-8 hotbar, 9-35 main storage; Paper/Spigot also emits 36-39 (boots, leggings, chestplate, helmet) and 40 (off hand), which duplicate the armor/offHand fields. Ender chest - 0-26. */
+            slot?: number;
+            /** @description Lowercase item id without the minecraft namespace */
+            type: string;
+            /** @description Stack size (at least 1). */
+            count: number;
+            /** @description Custom display name */
+            name?: string;
+            /** @description Enchantment id (lowercase, no namespace) to level. Omitted when unenchanted. */
+            enchants?: {
+                [key: string]: number;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Equipped armor; each key is omitted when that slot is empty. */
+        McPlayerDetailArmor: {
+            helmet?: components["schemas"]["McPlayerDetailItem"];
+            chestplate?: components["schemas"]["McPlayerDetailItem"];
+            leggings?: components["schemas"]["McPlayerDetailItem"];
+            boots?: components["schemas"]["McPlayerDetailItem"];
+        } & {
+            [key: string]: unknown;
+        };
+        McPlayerDetailInventory: {
+            /** @description Selected hotbar slot */
+            heldSlot?: number;
+            /** @description Non-empty inventory slots only, each with its slot index. */
+            items: components["schemas"]["McPlayerDetailItem"][];
+            armor: components["schemas"]["McPlayerDetailArmor"];
+            offHand?: components["schemas"]["McPlayerDetailItem"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Curated statistics; each key is omitted if the server version lacks it. The whole object is omitted when none could be read. */
+        McPlayerDetailStatistics: {
+            /**
+             * Format: double
+             * @description Play time in hours (from ticks)
+             */
+            playtimeHours?: number;
+            /** Format: int64 */
+            deaths?: number;
+            /** Format: int64 */
+            mobKills?: number;
+            /** Format: int64 */
+            playerKills?: number;
+            /** Format: int64 */
+            jumps?: number;
+            /**
+             * Format: double
+             * @description Health points
+             */
+            damageDealt?: number;
+            /**
+             * Format: double
+             * @description Health points
+             */
+            damageTaken?: number;
+            /**
+             * Format: double
+             * @description Blocks (raw centimetres / 100)
+             */
+            walkedBlocks?: number;
+            /**
+             * Format: double
+             * @description Blocks (raw centimetres / 100)
+             */
+            sprintedBlocks?: number;
+            /**
+             * Format: double
+             * @description Blocks (raw centimetres / 100)
+             */
+            flownBlocks?: number;
+        } & {
+            [key: string]: unknown;
         };
         AuditEntry: {
             /** Format: int64 */
@@ -9163,7 +10314,7 @@ export interface components {
         };
         SwitchOverview: {
             /** @description switchui.ctl runtime_state (port rules by name, pins, blocks, pending), plus portNumbers (port name to number); each pin gains portNumber. Read every 60 s and after each rule change. */
-            runtime: components["schemas"]["SwitchObject"] | null;
+            runtime: components["schemas"]["SwitchRuntime"] | null;
             pending: components["schemas"]["SwitchPending"];
             writable: components["schemas"]["SwitchWritable"];
             /**
@@ -9176,22 +10327,22 @@ export interface components {
                 [key: string]: string;
             };
             /** @description switchui status; each temperatures entry gains portNumber. */
-            status: components["schemas"]["SwitchObject"] | null;
+            status: components["schemas"]["SwitchStatus"] | null;
             ports: components["schemas"]["SwitchPort"][];
             /** @description switchui lldp; each neighbour gains localPortNumber. */
-            lldp: components["schemas"]["SwitchObject"] | null;
+            lldp: components["schemas"]["SwitchLldp"] | null;
             /** @description switchui vlans, plus portNumbers (port name to number). */
-            vlans: components["schemas"]["SwitchObject"] | null;
+            vlans: components["schemas"]["SwitchVlans"] | null;
             /** @description switchui.ctl stp_status; each port gains portNumber. */
-            stp: components["schemas"]["SwitchObject"] | null;
+            stp: components["schemas"]["SwitchStp"] | null;
             /** @description switchui.ctl fan_status. */
-            fan: components["schemas"]["SwitchObject"] | null;
+            fan: components["schemas"]["SwitchFan"] | null;
             /** @description switchui.ctl health (the self-check). */
-            health: components["schemas"]["SwitchObject"] | null;
+            health: components["schemas"]["SwitchHealth"] | null;
             /** @description switchui optics; each module gains portNumber. */
-            optics: components["schemas"]["SwitchObject"] | null;
+            optics: components["schemas"]["SwitchOptics"] | null;
             /** @description switchui.ctl history_list. */
-            settingsHistory: components["schemas"]["SwitchObject"] | null;
+            settingsHistory: components["schemas"]["SwitchSettingsHistory"] | null;
             /** @description The port toward the gateway, worked out from the switch's own data. */
             uplinkPort: number | null;
             /**
@@ -9257,7 +10408,7 @@ export interface components {
             /** Format: date-time */
             fetchedAt: string | null;
             /** @description switchui-stats devices rows (mac, vlan, port, first, last, gone), plus portNumber, vendor (null when the switch's registry has no name), identity (the switch's names entry for the MAC, or null), ip (identity's address, or null) and alias (the owner's name for the device on the switch, or null). */
-            devices: components["schemas"]["SwitchObject"][];
+            devices: components["schemas"]["SwitchClientDevice"][];
         };
         SwitchEntry: {
             /**
@@ -9275,7 +10426,7 @@ export interface components {
             type: string;
             portNumber: number | null;
             /** @description The switch's entry as it sent it (DESIGN.md §4.3.2). */
-            entry: components["schemas"]["SwitchObject"];
+            entry: components["schemas"]["SwitchLogEntry"];
         };
         SwitchEvents: {
             entries: components["schemas"]["SwitchEntry"][];
@@ -12670,6 +13821,29 @@ export interface operations {
             };
         };
     };
+    dnsGetInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsInstance"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     dnsOverview: {
         parameters: {
             query?: never;
@@ -16058,6 +17232,34 @@ export interface operations {
             502: components["responses"]["UpstreamError"];
         };
     };
+    apertureMediaToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     apertureCoverage: {
         parameters: {
             query?: {
@@ -16539,9 +17741,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["McPlayerDetail"];
                 };
             };
             404: components["responses"]["NotFound"];
@@ -18786,6 +19986,1052 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    uploadWorkspaceFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description Slash-joined folder path, leading/trailing slashes trimmed; every segment must be a valid file name. Applies to the file parts that follow it. */
+                    folder?: string;
+                    /** @description One part per file; the part's filename is the stored name. */
+                    file?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The stored files, in upload order, without content. A body with no file part answers the JSON literal null rather than an empty array. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceFile"][] | null;
+                };
+            };
+            /** @description Not multipart (bad_request "multipart form expected"), a malformed part or a body over the request cap (bad_request), an invalid folder (bad_folder), an invalid file name (bad_name), a read error inside the first 1 MiB of a file (upload_failed), or a file over 512 MiB (too_large). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthenticated) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description The per-user 2 GiB workspace quota would be exceeded (code quota_exceeded) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description Storage failed (code upload_failed). Also what a binary file that breaks off mid-stream, including one cut by the request body cap, answers. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    downloadWorkspaceFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Byte range; honoured for binary files only. */
+                Range?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The requested range (binary files only) */
+            206: {
+                headers: {
+                    "Content-Range"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Not modified since If-Modified-Since (binary files only) */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in (body "sign in first") */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not a uuid, or no such file owned by the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Range not satisfiable (binary files only) */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The binary file's blob is missing on disk (body "blob missing") */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    sftpUploadFile: {
+        parameters: {
+            query: {
+                /** @description Absolute remote path of the file to write; cleaned like path.Clean. */
+                path: string;
+                /** @description "1" replaces an existing file; anything else refuses with 409. */
+                overwrite?: "1";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Written */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description path missing or not absolute (code invalid_path), or the transfer failed (code sftp_failed: target is a folder or the root, short body, remote permission or disk errors, with a friendly message). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthenticated; text/plain Content-Type) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown or ended session, or the caller may no longer use its host (code not_found; text/plain Content-Type) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file exists and overwrite was not 1 (code exists) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sftpDownloadFile: {
+        parameters: {
+            query: {
+                /** @description Absolute remote path of the file. */
+                path: string;
+            };
+            header?: {
+                Range?: string;
+            };
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Accept-Ranges"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The requested range */
+            206: {
+                headers: {
+                    "Content-Range"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description path missing or not absolute (code invalid_path), or the file cannot be opened or is not a regular file (code sftp_failed). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthenticated; text/plain Content-Type) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown or ended session, or no longer permitted (code not_found; text/plain Content-Type) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description Range not satisfiable */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sftpZipGet: {
+        parameters: {
+            query: {
+                /** @description Absolute remote path; repeat for several. */
+                path: string[];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archive */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description No path, a relative path, or a malformed request (code invalid_path) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthenticated; text/plain Content-Type) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown or ended session, or no longer permitted (code not_found; text/plain Content-Type) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sftpZipPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    /** @description Absolute remote paths, one field per path. */
+                    path: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The archive */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description No path, a relative path, or a malformed form (code invalid_path) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthenticated; text/plain Content-Type) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown or ended session, or no longer permitted (code not_found; text/plain Content-Type) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    apertureHls: {
+        parameters: {
+            query?: {
+                /** @description Window start, epoch milliseconds, non-negative; absent or 0 leaves it to Aperture. */
+                from?: number;
+                /** @description Window end, epoch milliseconds, non-negative; absent or 0 leaves it to Aperture. */
+                to?: number;
+                /** @description Media token for a player that cannot send the session cookie. */
+                mt?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                /** @description Raw Aperture camera id (32 hex). */
+                cameraId: components["parameters"]["apertureCameraId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The playlist */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            /** @description from or to not a non-negative integer, or Aperture refused the request (code bad_input) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthorized) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["ApertureForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    apertureSegmentFile: {
+        parameters: {
+            query?: {
+                /** @description Media token for a player that cannot send the session cookie. */
+                mt?: string;
+            };
+            header?: {
+                /** @description Forwarded to Aperture as is. */
+                Range?: string;
+            };
+            path: {
+                id: components["parameters"]["idParam"];
+                /** @description Raw Aperture camera id (32 hex). */
+                cameraId: components["parameters"]["apertureCameraId"];
+                /** @description Segment id (32 lowercase hex) with an optional .ts suffix. */
+                segFile: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole segment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp2t": string;
+                };
+            };
+            /** @description The requested range */
+            206: {
+                headers: {
+                    "Content-Range"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp2t": string;
+                };
+            };
+            /** @description Aperture refused the request (code bad_input) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthorized) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["ApertureForbidden"];
+            /** @description Unknown system, camera or segment, or a segment id that is not 32 hex */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    apertureSnapshot: {
+        parameters: {
+            query?: {
+                /** @description Media token for a player that cannot send the session cookie. */
+                mt?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                /** @description Raw Aperture camera id (32 hex). */
+                cameraId: components["parameters"]["apertureCameraId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The still */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Aperture refused the request (code bad_input) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthorized) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["ApertureForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    apertureFrame: {
+        parameters: {
+            query: {
+                /** @description The moment, epoch milliseconds; must be a positive integer. */
+                t: number;
+                /** @description Media token for a player that cannot send the session cookie. */
+                mt?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                /** @description Raw Aperture camera id (32 hex). */
+                cameraId: components["parameters"]["apertureCameraId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The still */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description t missing, zero, negative or not an integer, or Aperture refused it (code bad_input) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthorized) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["ApertureForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    apertureEventThumb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                /** @description Raw Aperture event id (32 lowercase hex); anything else is a 404. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thumbnail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Aperture refused the request (code bad_input) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in (code unauthorized) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["ApertureForbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    moonrakerWebcamStream: {
+        parameters: {
+            query: {
+                /** @description The webcam's name as Moonraker lists it (exact match). */
+                name: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live stream, as the webcam server sends it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "multipart/x-mixed-replace": string;
+                };
+            };
+            /** @description name missing (body "camera name required") */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not signed in (body "sign in first") */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not a uuid, unknown or hidden instance, no connection, the webcam list could not be read, or no webcam of that name with a usable URL */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description The camera URL is unusable ("bad camera url") or the camera did not answer ("camera unreachable") */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Any other status the webcam server answered, passed through with its body */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    moonrakerWebcamSnapshot: {
+        parameters: {
+            query: {
+                /** @description The webcam's name as Moonraker lists it (exact match). */
+                name: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The still, as the webcam server sends it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description name missing (body "camera name required") */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not signed in (body "sign in first") */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not a uuid, unknown or hidden instance, no connection, the webcam list could not be read, or no webcam of that name with a usable URL */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description The camera URL is unusable ("bad camera url") or the camera did not answer ("camera unreachable") */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Any other status the webcam server answered, passed through with its body */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    runNetscan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description First IPv4 address of the range */
+                    start: string;
+                    /** @description Last IPv4 address, not below start */
+                    end: string;
+                    /** @description TCP ports to probe; see above for defaults and limits. */
+                    ports?: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description The scan as it runs, one JSON object per line */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": components["schemas"]["NetscanStreamEvent"];
+                };
+            };
+            /** @description Body not JSON or over 64 KiB ("bad request"), start or end not IPv4, or the range reversed or over 65536 addresses */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+            /** @description No control permission on tools */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+            /** @description Three scans are already running */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+            /** @description The connection cannot stream ("streaming unsupported") */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+        };
+    };
+    assistantChatStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The question, trimmed. Required unless regenerate; ignored when regenerating. */
+                    message?: string;
+                    /** @description Per-app-session conversation id the turn belongs to (as in getAssistantHistory). */
+                    conversation?: string;
+                    /**
+                     * Format: int64
+                     * @description The caller's message this turn follows (the branch being read). Sending the parent of an earlier question forks a sibling branch. Absent starts a thread. Must be the caller's own message.
+                     */
+                    parentId?: number | null;
+                    /** @description Answer parentId (a stored user message) again instead of asking something new. */
+                    regenerate?: boolean;
+                    /** @description Per-turn model from the configured provider's catalog, or "auto" to route between the basic and advanced lanes. Empty uses the instance default. */
+                    model?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The turn as it runs, one JSON object per line */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": components["schemas"]["AssistantStreamEvent"];
+                };
+            };
+            /** @description Body not JSON or over 64 KiB ("bad request"), no message ("say something"), regenerate without parentId ("nothing to regenerate"), or a parentId that is not the caller's ("unknown message") */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+            /** @description The connection cannot stream ("streaming unsupported") */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+        };
+    };
+    applyAssistantActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The actions from a confirm event that the user approved, sent back as received. */
+                    actions: components["schemas"]["AssistantPendingAction"][];
+                    /** @description Per-app-session conversation id. */
+                    conversation?: string;
+                    /**
+                     * Format: int64
+                     * @description The assistant message that queued the actions (the confirm event's messageId); the resumed answer hangs off it. Must be the caller's own message.
+                     */
+                    parentId?: number | null;
+                    /** @description As in assistantChatStream. */
+                    model?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Action results and the resumed turn, one JSON object per line */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": components["schemas"]["AssistantStreamEvent"];
+                };
+            };
+            /** @description Body not JSON, over 256 KiB or without actions ("no actions to apply"), or a parentId that is not the caller's ("unknown message") */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
+            };
+            /** @description The connection cannot stream ("streaming unsupported") */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["StreamErrorLine"];
+                };
             };
         };
     };

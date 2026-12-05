@@ -2791,6 +2791,23 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/DnsInstance" }
 
+  /dns/{id}:
+    get:
+      operationId: dnsGetInstance
+      summary: One DNS instance with live stats
+      description: The same entry /dns/instances lists, for one instance; stats are null when it is unreachable.
+      tags: [dns]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: The instance
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DnsInstance" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /dns/{id}/overview:
     get:
       operationId: dnsOverview
@@ -5765,6 +5782,38 @@ paths:
         "502":
           $ref: "#/components/responses/UpstreamError"
 
+  /nvr/{id}/cameras/{cameraId}/media-token:
+    post:
+      operationId: apertureMediaToken
+      summary: Mint a media token for one camera's recordings and stills
+      description: >
+        For players that cannot send headers (AVPlayer, <video>): a token for
+        GET requests under /nvr/{id}/cameras/{cameraId}/ only (hls, seg,
+        snapshot.jpg, frame.jpg), passed as ?mt=<token>. The HLS playlist
+        fetched with ?mt carries it into every segment URL. It stands for the
+        caller's session: revoking or signing out ends it, permissions are
+        checked on every request as usual, and it expires after 6 hours.
+      tags: [aperture]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: cameraId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresAt]
+                properties:
+                  token: { type: string }
+                  expiresAt: { type: string, format: date-time }
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /nvr/{id}/cameras/{cameraId}/coverage:
     get:
       operationId: apertureCoverage
@@ -6215,8 +6264,8 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: true
+                allOf: [{ $ref: "#/components/schemas/McPlayerDetail" }]
+                x-go-type: "map[string]interface{}"
         "404": { $ref: "#/components/responses/NotFound" }
         "502": { $ref: "#/components/responses/UpstreamError" }
 
@@ -7829,6 +7878,957 @@ paths:
       responses:
         "204":
           description: Logged
+
+  /files/upload:
+    post:
+      operationId: uploadWorkspaceFiles
+      summary: Upload files of any type into the workspace (raw route)
+      description: >-
+        Streamed multipart upload into the caller's own workspace; any signed-in
+        user may upload (no RBAC resource check). Parts are read in order: a
+        `folder` part sets the target folder for the `file` parts AFTER it
+        (default the root; it is not checked to exist), and every `file` part is
+        stored under its own filename (basename only). A name already taken in
+        the folder gets " (2)", " (3)"... before the extension. A file of at most
+        1 MiB that is valid UTF-8 without NUL bytes becomes an editable text
+        file; anything else is a binary blob on disk with its part Content-Type,
+        or a type guessed from the extension, as mime. Limits: 512 MiB per file,
+        513 MiB for the whole request body, 2 GiB stored per user. Other part
+        names are ignored. Files stored before a failing part stay stored. Error
+        bodies have the Error shape (code, message) but are written with
+        http.Error, so their Content-Type is text/plain.
+      tags: [files, raw]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                folder:
+                  type: string
+                  maxLength: 1024
+                  description: >-
+                    Slash-joined folder path, leading/trailing slashes trimmed;
+                    every segment must be a valid file name. Applies to the file
+                    parts that follow it.
+                file:
+                  type: array
+                  description: One part per file; the part's filename is the stored name.
+                  items: { type: string, format: binary }
+      responses:
+        "200":
+          description: >-
+            The stored files, in upload order, without content. A body with no
+            file part answers the JSON literal null rather than an empty array.
+          content:
+            application/json:
+              schema:
+                type: array
+                nullable: true
+                items: { $ref: "#/components/schemas/WorkspaceFile" }
+        "400":
+          description: >-
+            Not multipart (bad_request "multipart form expected"), a malformed
+            part or a body over the request cap (bad_request), an invalid folder
+            (bad_folder), an invalid file name (bad_name), a read error inside the
+            first 1 MiB of a file (upload_failed), or a file over 512 MiB
+            (too_large).
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthenticated)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: The per-user 2 GiB workspace quota would be exceeded (code quota_exceeded)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500":
+          description: >-
+            Storage failed (code upload_failed). Also what a binary file that
+            breaks off mid-stream, including one cut by the request body cap,
+            answers.
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /files/{id}/download:
+    get:
+      operationId: downloadWorkspaceFile
+      summary: Download one workspace file verbatim (raw route)
+      description: >-
+        Only the caller's own files. Always an attachment
+        (Content-Disposition attachment with the file name, double quotes
+        removed) with X-Content-Type-Options nosniff. Content-Type is the stored
+        mime, or text/plain; charset=utf-8 when none is stored. A text file is
+        written whole with Content-Length and no Range support. A binary file is
+        served with http.ServeContent: Range (206, 416), If-Range,
+        If-Modified-Since (304) and Last-Modified from updatedAt. Error bodies
+        are plain text.
+      tags: [files, raw]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: Range
+          in: header
+          required: false
+          description: Byte range; honoured for binary files only.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The whole file
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "206":
+          description: The requested range (binary files only)
+          headers:
+            Content-Range: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "304":
+          description: Not modified since If-Modified-Since (binary files only)
+        "401":
+          description: Not signed in (body "sign in first")
+          content:
+            text/plain:
+              schema: { type: string }
+        "404":
+          description: Not a uuid, or no such file owned by the caller
+          content:
+            text/plain:
+              schema: { type: string }
+        "416":
+          description: Range not satisfiable (binary files only)
+        "500":
+          description: The binary file's blob is missing on disk (body "blob missing")
+          content:
+            text/plain:
+              schema: { type: string }
+
+  /sftp/sessions/{id}/upload:
+    put:
+      operationId: sftpUploadFile
+      summary: Stream the request body to a remote file (raw route)
+      description: >-
+        The raw body is the file. Written to a hidden temporary file next to the
+        target and moved into place when complete, so a broken upload never
+        leaves a partial target; missing parent folders are created. When
+        Content-Length is sent and fewer bytes arrive, the upload fails. An
+        overwritten file keeps its permission bits. HomeHub applies no size cap
+        to this route. Needs the right to use the session's host: shell level on
+        that SSH host, or shell on ssh-hosts for a manual connection; a grant
+        taken away ends the session, which then answers 404. Audited as
+        sftp.upload with the path and bytes.
+      tags: [sftp, raw]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+        - name: path
+          in: query
+          required: true
+          description: Absolute remote path of the file to write; cleaned like path.Clean.
+          schema: { type: string }
+        - name: overwrite
+          in: query
+          required: false
+          description: "\"1\" replaces an existing file; anything else refuses with 409."
+          schema: { type: string, enum: ["1"] }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "204":
+          description: Written
+        "400":
+          description: >-
+            path missing or not absolute (code invalid_path), or the transfer
+            failed (code sftp_failed: target is a folder or the root, short body,
+            remote permission or disk errors, with a friendly message).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthenticated; text/plain Content-Type)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: >-
+            Unknown or ended session, or the caller may no longer use its host
+            (code not_found; text/plain Content-Type)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: The file exists and overwrite was not 1 (code exists)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /sftp/sessions/{id}/download:
+    get:
+      operationId: sftpDownloadFile
+      summary: Stream one remote file (raw route)
+      description: >-
+        Regular files only. Always an attachment (Content-Disposition with an
+        ASCII filename and an RFC 5987 filename*), Content-Type
+        application/octet-stream, X-Content-Type-Options nosniff. Without a
+        Range header the whole file streams with Content-Length and
+        Accept-Ranges bytes; with one it goes through http.ServeContent (206,
+        416, If-Range), so a browser can resume. Same session permission rule as
+        the upload. Audited as sftp.download with the path and size.
+      tags: [sftp, raw]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+        - name: path
+          in: query
+          required: true
+          description: Absolute remote path of the file.
+          schema: { type: string }
+        - name: Range
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: The whole file
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Accept-Ranges: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "206":
+          description: The requested range
+          headers:
+            Content-Range: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "400":
+          description: >-
+            path missing or not absolute (code invalid_path), or the file cannot
+            be opened or is not a regular file (code sftp_failed).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthenticated; text/plain Content-Type)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Unknown or ended session, or no longer permitted (code not_found; text/plain Content-Type)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "416":
+          description: Range not satisfiable
+
+  /sftp/sessions/{id}/zip:
+    get:
+      operationId: sftpZipGet
+      summary: Stream folders and files as one zip (raw route)
+      description: >-
+        Streams a deflated zip built on the fly; nothing is buffered and there
+        is no Content-Length. Each path becomes a top-level entry named after its
+        last segment, folders recursively; links and special files are skipped.
+        Download name: <name>.zip for a single path other than /, else
+        selection.zip (attachment, nosniff). A failure partway aborts the
+        connection instead of ending the zip cleanly, so a truncated archive
+        never looks complete. GET serves a drag out to the desktop; POST takes a
+        selection too long for a URL. Same session permission rule as the
+        upload. Audited as sftp.download with the paths.
+      tags: [sftp, raw]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+        - name: path
+          in: query
+          required: true
+          description: Absolute remote path; repeat for several.
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+      responses:
+        "200":
+          description: The archive
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "400":
+          description: No path, a relative path, or a malformed request (code invalid_path)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthenticated; text/plain Content-Type)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Unknown or ended session, or no longer permitted (code not_found; text/plain Content-Type)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+    post:
+      operationId: sftpZipPost
+      summary: Stream a long selection as one zip (raw route)
+      description: >-
+        Same as the GET, with the paths in a form body (parsed by
+        Request.ParseForm, so path values in the query string count too). The
+        body falls under the generic 8 MiB API body cap.
+      tags: [sftp, raw]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path:
+                  type: array
+                  description: Absolute remote paths, one field per path.
+                  items: { type: string }
+            encoding:
+              path: { style: form, explode: true }
+      responses:
+        "200":
+          description: The archive
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "400":
+          description: No path, a relative path, or a malformed form (code invalid_path)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthenticated; text/plain Content-Type)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Unknown or ended session, or no longer permitted (code not_found; text/plain Content-Type)
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /nvr/{id}/cameras/{cameraId}/hls:
+    get:
+      operationId: apertureHls
+      summary: Recorded VOD playlist of one camera (raw route)
+      description: >-
+        Aperture's HLS VOD playlist for the window, with every segment URI
+        rewritten to /api/nvr/{id}/cameras/{cameraId}/seg/{segId}.ts on
+        HomeHub's origin (a playlist pointing anywhere else is refused, 502).
+        Cache-Control private, no-cache. Needs view on the Aperture system and
+        on aperture/{id}/camera/{cameraId}; a hidden camera is a 404 like an
+        unknown one. Needs the media:read scope on HomeHub's Aperture token.
+        Signed in by session, or by ?mt= (see apertureMediaToken), in which case
+        each segment URI carries the same mt.
+      tags: [aperture, raw]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - $ref: "#/components/parameters/apertureCameraId"
+        - name: from
+          in: query
+          required: false
+          description: Window start, epoch milliseconds, non-negative; absent or 0 leaves it to Aperture.
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: to
+          in: query
+          required: false
+          description: Window end, epoch milliseconds, non-negative; absent or 0 leaves it to Aperture.
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: mt
+          in: query
+          required: false
+          description: Media token for a player that cannot send the session cookie.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The playlist
+          content:
+            application/vnd.apple.mpegurl:
+              schema: { type: string }
+        "400":
+          description: from or to not a non-negative integer, or Aperture refused the request (code bad_input)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthorized)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          $ref: "#/components/responses/ApertureForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /nvr/{id}/cameras/{cameraId}/seg/{segFile}:
+    get:
+      operationId: apertureSegmentFile
+      summary: One recorded MPEG-TS segment (raw route)
+      description: >-
+        Streams the segment from Aperture with the Range header forwarded;
+        Content-Length, Content-Range, Accept-Ranges and Last-Modified are
+        copied from Aperture and the status is Aperture's (200 or 206). An
+        error status from Aperture, 416 included, maps like the other Aperture
+        calls (an unmapped one is 502). Cache-Control private, max-age=86400,
+        immutable. Same permission and token rules as the playlist.
+      tags: [aperture, raw]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - $ref: "#/components/parameters/apertureCameraId"
+        - name: segFile
+          in: path
+          required: true
+          description: Segment id (32 lowercase hex) with an optional .ts suffix.
+          schema: { type: string, pattern: "^[0-9a-f]{32}(\\.ts)?$" }
+        - name: mt
+          in: query
+          required: false
+          description: Media token for a player that cannot send the session cookie.
+          schema: { type: string }
+        - name: Range
+          in: header
+          required: false
+          description: Forwarded to Aperture as is.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The whole segment
+          content:
+            video/mp2t:
+              schema: { type: string, format: binary }
+        "206":
+          description: The requested range
+          headers:
+            Content-Range: { schema: { type: string } }
+          content:
+            video/mp2t:
+              schema: { type: string, format: binary }
+        "400":
+          description: Aperture refused the request (code bad_input)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthorized)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          $ref: "#/components/responses/ApertureForbidden"
+        "404":
+          description: Unknown system, camera or segment, or a segment id that is not 32 hex
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /nvr/{id}/cameras/{cameraId}/snapshot.jpg:
+    get:
+      operationId: apertureSnapshot
+      summary: The camera's current still (raw route)
+      description: >-
+        Aperture's current full-resolution still, cached by HomeHub for up to
+        10 s. Content-Type is Aperture's when it is an image/* type, else
+        image/jpeg; Last-Modified passed through; Cache-Control private,
+        no-store. Takes no query parameters besides mt. Same permission and
+        token rules as the playlist.
+      tags: [aperture, raw]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - $ref: "#/components/parameters/apertureCameraId"
+        - name: mt
+          in: query
+          required: false
+          description: Media token for a player that cannot send the session cookie.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The still
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "400":
+          description: Aperture refused the request (code bad_input)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthorized)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          $ref: "#/components/responses/ApertureForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /nvr/{id}/cameras/{cameraId}/frame.jpg:
+    get:
+      operationId: apertureFrame
+      summary: The recorded 320 px still at one moment (raw route)
+      description: >-
+        Extracted by Aperture from the recording at t, floored to the whole
+        second (requests within one second share one extraction; at most two
+        extractions run at once per Aperture system). Content-Type as for the
+        snapshot; Cache-Control private, max-age=1800. Same permission and token
+        rules as the playlist.
+      tags: [aperture, raw]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - $ref: "#/components/parameters/apertureCameraId"
+        - name: t
+          in: query
+          required: true
+          description: The moment, epoch milliseconds; must be a positive integer.
+          schema: { type: integer, format: int64, minimum: 1 }
+        - name: mt
+          in: query
+          required: false
+          description: Media token for a player that cannot send the session cookie.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The still
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "400":
+          description: t missing, zero, negative or not an integer, or Aperture refused it (code bad_input)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthorized)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          $ref: "#/components/responses/ApertureForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /nvr/{id}/events/{eventId}/thumb.jpg:
+    get:
+      operationId: apertureEventThumb
+      summary: An event's stored thumbnail (raw route)
+      description: >-
+        The URL ApertureEvent.thumbUrl points at. Needs view on the Aperture
+        system and on the camera the event belongs to (looked up from Aperture,
+        which needs the events:read scope); an event on a hidden camera is a
+        404. Content-Type as for the snapshot; Cache-Control private,
+        max-age=86400. Session only: media tokens cover /cameras/{cameraId}/
+        paths, not this one.
+      tags: [aperture, raw]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: eventId
+          in: path
+          required: true
+          description: Raw Aperture event id (32 lowercase hex); anything else is a 404.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The thumbnail
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "400":
+          description: Aperture refused the request (code bad_input)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: Not signed in (code unauthorized)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          $ref: "#/components/responses/ApertureForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: Aperture rate limit (code rate_limited); Retry-After in seconds when Aperture gave one
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /moonraker/{id}/webcam/stream:
+    get:
+      operationId: moonrakerWebcamStream
+      summary: Proxy a printer webcam's live MJPEG stream (raw route)
+      description: >-
+        Fetches the named webcam's stream URL (as configured in Moonraker,
+        resolved against the printer host) and pipes it through, flushing every
+        chunk, until the client disconnects; no timeout. No Moonraker API key
+        is forwarded, and redirects to another host are refused. The upstream
+        status code and Content-Type are passed through unchanged (normally
+        200 multipart/x-mixed-replace), with Cache-Control no-store. Needs view
+        on the Moonraker instance (a hidden one is a 404). All of HomeHub's own
+        error bodies are plain text.
+      tags: [moonraker, raw]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: name
+          in: query
+          required: true
+          description: The webcam's name as Moonraker lists it (exact match).
+          schema: { type: string }
+      responses:
+        "200":
+          description: The live stream, as the webcam server sends it
+          content:
+            multipart/x-mixed-replace:
+              schema: { type: string, format: binary }
+        "400":
+          description: name missing (body "camera name required")
+          content:
+            text/plain:
+              schema: { type: string }
+        "401":
+          description: Not signed in (body "sign in first")
+          content:
+            text/plain:
+              schema: { type: string }
+        "404":
+          description: >-
+            Not a uuid, unknown or hidden instance, no connection, the webcam
+            list could not be read, or no webcam of that name with a usable URL
+          content:
+            text/plain:
+              schema: { type: string }
+        "502":
+          description: The camera URL is unusable ("bad camera url") or the camera did not answer ("camera unreachable")
+          content:
+            text/plain:
+              schema: { type: string }
+        default:
+          description: Any other status the webcam server answered, passed through with its body
+
+  /moonraker/{id}/webcam/snapshot:
+    get:
+      operationId: moonrakerWebcamSnapshot
+      summary: Proxy one still from a printer webcam (raw route)
+      description: >-
+        Like the stream, but fetches the webcam's snapshot URL, falling back to
+        its stream URL when it has none (then the body is the MJPEG stream,
+        cut off after the 15 s fetch timeout). The whole fetch is bounded by
+        15 s. Status and Content-Type pass through (normally 200 image/jpeg),
+        Cache-Control no-store.
+      tags: [moonraker, raw]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: name
+          in: query
+          required: true
+          description: The webcam's name as Moonraker lists it (exact match).
+          schema: { type: string }
+      responses:
+        "200":
+          description: The still, as the webcam server sends it
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "400":
+          description: name missing (body "camera name required")
+          content:
+            text/plain:
+              schema: { type: string }
+        "401":
+          description: Not signed in (body "sign in first")
+          content:
+            text/plain:
+              schema: { type: string }
+        "404":
+          description: >-
+            Not a uuid, unknown or hidden instance, no connection, the webcam
+            list could not be read, or no webcam of that name with a usable URL
+          content:
+            text/plain:
+              schema: { type: string }
+        "502":
+          description: The camera URL is unusable ("bad camera url") or the camera did not answer ("camera unreachable")
+          content:
+            text/plain:
+              schema: { type: string }
+        default:
+          description: Any other status the webcam server answered, passed through with its body
+
+  /netscan:
+    post:
+      operationId: runNetscan
+      summary: Scan an IPv4 range, streaming results as NDJSON (raw route)
+      description: >-
+        Sweeps start..end (inclusive, at most 65536 addresses) from the HomeHub
+        server: ping, MAC/vendor, reverse DNS and a TCP connect on each port.
+        The response is application/x-ndjson; each line is one JSON object
+        (NetscanStreamEvent): first a meta line, then one host line per
+        address as it completes (in completion order, not address order), then
+        done, or aborted when the client disconnected (which also stops the
+        scan). Needs control on tools; a denial is audited. At most 3 scans run
+        at once across all users. Ports outside 1..65535 are dropped, only the
+        first 500 entries are considered, and an empty list (or one with no
+        valid port left) means the default list of 39 common ports. Errors
+        before the stream starts are one line of the same shape,
+        {"type":"error","message":...}, written with http.Error (Content-Type
+        text/plain).
+      tags: [tools, raw]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [start, end]
+              properties:
+                start: { type: string, description: First IPv4 address of the range }
+                end: { type: string, description: "Last IPv4 address, not below start" }
+                ports:
+                  type: array
+                  description: TCP ports to probe; see above for defaults and limits.
+                  items: { type: integer }
+      responses:
+        "200":
+          description: The scan as it runs, one JSON object per line
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/NetscanStreamEvent" }
+        "400":
+          description: >-
+            Body not JSON or over 64 KiB ("bad request"), start or end not IPv4,
+            or the range reversed or over 65536 addresses
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+        "401":
+          description: Not signed in
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+        "403":
+          description: No control permission on tools
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+        "429":
+          description: Three scans are already running
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+        "500":
+          description: The connection cannot stream ("streaming unsupported")
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+
+  /assistant/chat/stream:
+    post:
+      operationId: assistantChatStream
+      summary: One assistant turn, streamed as NDJSON (raw route)
+      description: >-
+        The streaming, branching counterpart of assistantChat. The response is
+        application/x-ndjson; each line is one JSON object
+        (AssistantStreamEvent): user (the stored id of the new question; absent
+        when regenerating), then per model round an optional text and a
+        tool/tool_result pair per tool call, then confirm if the model queued
+        write actions (they are NOT run; the user approves them through
+        /assistant/actions/apply), then done with the stored answer's id. A
+        failure after the stream started is an error line, with no done after
+        it, and the status stays 200; this includes the assistant being
+        disabled or unconfigured, an unknown model, and Auto without lane
+        models. Tools run under the caller's own permissions; no extra
+        permission is checked here. Audited as assistant.chat with the tools
+        used. Errors before the stream starts are one line
+        {"type":"error","message":...} written with http.Error (Content-Type
+        text/plain).
+      tags: [assistant, raw]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: At most 64 KiB.
+              properties:
+                message:
+                  type: string
+                  description: The question, trimmed. Required unless regenerate; ignored when regenerating.
+                conversation:
+                  type: string
+                  description: Per-app-session conversation id the turn belongs to (as in getAssistantHistory).
+                parentId:
+                  type: integer
+                  format: int64
+                  nullable: true
+                  description: >-
+                    The caller's message this turn follows (the branch being
+                    read). Sending the parent of an earlier question forks a
+                    sibling branch. Absent starts a thread. Must be the
+                    caller's own message.
+                regenerate:
+                  type: boolean
+                  description: Answer parentId (a stored user message) again instead of asking something new.
+                model:
+                  type: string
+                  description: >-
+                    Per-turn model from the configured provider's catalog, or
+                    "auto" to route between the basic and advanced lanes. Empty
+                    uses the instance default.
+      responses:
+        "200":
+          description: The turn as it runs, one JSON object per line
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/AssistantStreamEvent" }
+        "400":
+          description: >-
+            Body not JSON or over 64 KiB ("bad request"), no message ("say
+            something"), regenerate without parentId ("nothing to regenerate"),
+            or a parentId that is not the caller's ("unknown message")
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+        "401":
+          description: Not signed in
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+        "500":
+          description: The connection cannot stream ("streaming unsupported")
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+
+  /assistant/actions/apply:
+    post:
+      operationId: applyAssistantActions
+      summary: Run approved assistant actions and resume the turn, streamed as NDJSON (raw route)
+      description: >-
+        Runs each approved action in order under the caller's identity by
+        replaying it through the matching REST handler, so that handler's
+        permission check and audit entry apply (ssh.run re-checks shell access
+        on the host at apply time). The response is application/x-ndjson; each
+        line is one JSON object (AssistantStreamEvent): one action_result per
+        action (a failed action is reported, not fatal), then, when parentId is
+        given, the resumed answer streamed like assistantChatStream (text,
+        tool, tool_result, confirm, done; no user line). Without parentId it
+        ends with done right after the action results. A failure while resuming
+        is an error line with no done. With model "auto" the resumed answer
+        keeps the model that wrote the paused one. Audited as assistant.apply
+        with the count applied. Errors before the stream starts are one line
+        {"type":"error","message":...} written with http.Error (Content-Type
+        text/plain).
+      tags: [assistant, raw]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actions]
+              description: At most 256 KiB.
+              properties:
+                actions:
+                  type: array
+                  minItems: 1
+                  description: The actions from a confirm event that the user approved, sent back as received.
+                  items: { $ref: "#/components/schemas/AssistantPendingAction" }
+                conversation:
+                  type: string
+                  description: Per-app-session conversation id.
+                parentId:
+                  type: integer
+                  format: int64
+                  nullable: true
+                  description: >-
+                    The assistant message that queued the actions (the confirm
+                    event's messageId); the resumed answer hangs off it. Must be
+                    the caller's own message.
+                model:
+                  type: string
+                  description: As in assistantChatStream.
+      responses:
+        "200":
+          description: Action results and the resumed turn, one JSON object per line
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/AssistantStreamEvent" }
+        "400":
+          description: >-
+            Body not JSON, over 256 KiB or without actions ("no actions to
+            apply"), or a parentId that is not the caller's ("unknown message")
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+        "401":
+          description: Not signed in
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
+        "500":
+          description: The connection cannot stream ("streaming unsupported")
+          content:
+            text/plain:
+              schema: { $ref: "#/components/schemas/StreamErrorLine" }
 
   /grab/{id}/retry:
     post:
@@ -9685,7 +10685,7 @@ components:
       type: object
       required: [name, platform]
       properties:
-        name: { type: string, minLength: 1, maxLength: 100, description: "The device's name, e.g. Theo's iPhone" }
+        name: { type: string, minLength: 1, maxLength: 100, description: "The device's name, e.g. Alex's iPhone" }
         platform: { type: string, enum: [ios, ipados, macos, android], description: The app's platform }
         model: { type: string, maxLength: 100, description: "Hardware model, e.g. iPhone17,1" }
 
@@ -9724,6 +10724,735 @@ components:
         teamId: { type: string, description: "The 10-character team ID" }
         bundleId: { type: string }
         p8: { type: string, description: "Contents of the AuthKey_XXXXXXXXXX.p8 file; omit to keep the stored key" }
+
+    StreamErrorLine:
+      type: object
+      description: >-
+        The error line of an NDJSON route. Also the whole body when the request
+        is refused before the stream starts (then written with http.Error, so
+        Content-Type text/plain and a trailing newline).
+      required: [type, message]
+      properties:
+        type: { type: string, enum: [error] }
+        message: { type: string, description: Human-readable explanation }
+
+    NetscanStreamEvent:
+      description: >-
+        One line of the /netscan NDJSON stream; `type` tells the shapes apart.
+        Order: meta, host per address in completion order, then done or aborted.
+      oneOf:
+        - type: object
+          description: First line.
+          required: [type, total, ports]
+          properties:
+            type: { type: string, enum: [meta] }
+            total: { type: integer, description: Number of addresses in the range }
+            ports: { type: integer, description: Number of TCP ports probed per address }
+        - type: object
+          description: >-
+            One address, emitted for every address whether alive or not. alive
+            is true when it answered ping, has an open port, or has a MAC in the
+            ARP cache. Every key is always present; empty values are "" or 0.
+          required: [type, ip, hostname, mac, vendor, alive, rttMs, openPorts]
+          properties:
+            type: { type: string, enum: [host] }
+            ip: { type: string }
+            hostname:
+              type: string
+              description: Reverse DNS name, looked up only for alive hosts; empty when none
+            mac:
+              type: string
+              description: From the server's ARP cache (same L2 segment only); empty when unknown
+            vendor:
+              type: string
+              description: OUI vendor of the MAC; empty when unknown
+            alive: { type: boolean }
+            rttMs:
+              type: number
+              format: double
+              description: Ping round trip in ms; 0 when ping did not answer
+            openPorts:
+              type: array
+              description: Open TCP ports, ascending
+              items: { type: integer }
+        - type: object
+          description: Last line of a completed scan.
+          required: [type]
+          properties:
+            type: { type: string, enum: [done] }
+        - type: object
+          description: Last line when the client disconnected and the scan stopped (rarely seen by that client).
+          required: [type]
+          properties:
+            type: { type: string, enum: [aborted] }
+
+    AssistantPendingAction:
+      type: object
+      description: >-
+        A write the model queued for approval. Sent back unchanged to
+        /assistant/actions/apply. Known kinds: calendar.delete_event,
+        calendar.update_event, calendar.create_calendar, ssh.trust_host_key,
+        ssh.run, ha.call_service, docker.container_action, pve.guest_action,
+        amp.instance_action, mc.power, mc.command, signals.dismiss. An unknown
+        kind fails as that action's result.
+      required: [kind, summary, params]
+      properties:
+        kind: { type: string }
+        summary: { type: string, description: "What the action will do, for the confirmation card" }
+        params:
+          type: object
+          additionalProperties: true
+          description: Kind-specific arguments, opaque to the client
+
+    AssistantActionOutcome:
+      type: object
+      description: What one approved action did.
+      required: [summary]
+      properties:
+        summary: { type: string }
+        output:
+          type: string
+          description: Command output or a note; for a failure also the error text. Absent when empty.
+        failed: { type: boolean, description: Present (true) only when the action failed }
+
+    AssistantStreamEvent:
+      description: >-
+        One line of the assistant NDJSON streams; `type` tells the shapes apart.
+        Keys holding false, 0, empty or null values are left out.
+      oneOf:
+        - type: object
+          description: The new user question was stored (chat stream only, not when regenerating).
+          required: [type, messageId]
+          properties:
+            type: { type: string, enum: [user] }
+            messageId: { type: integer, format: int64 }
+        - type: object
+          description: >-
+            Assistant text from one model round, trimmed; rounds with no text
+            send none. final is true on the round that ends the turn.
+          required: [type, text]
+          properties:
+            type: { type: string, enum: [text] }
+            text: { type: string }
+            final: { type: boolean }
+        - type: object
+          description: The model called a tool (a spinner starts).
+          required: [type, tool]
+          properties:
+            type: { type: string, enum: [tool] }
+            tool: { type: string }
+            input:
+              description: The tool's arguments as the model sent them (any JSON value)
+        - type: object
+          description: >-
+            The tool finished; its output is not streamed. isError when it
+            failed. A tool that queued a write is a success here.
+          required: [type, tool]
+          properties:
+            type: { type: string, enum: [tool_result] }
+            tool: { type: string }
+            isError: { type: boolean }
+        - type: object
+          description: >-
+            The model queued write actions; they have NOT run. messageId is the
+            stored answer that queued them, to pass as parentId to
+            /assistant/actions/apply. Always followed by done.
+          required: [type, actions, messageId]
+          properties:
+            type: { type: string, enum: [confirm] }
+            actions:
+              type: array
+              items: { $ref: "#/components/schemas/AssistantPendingAction" }
+            messageId: { type: integer, format: int64 }
+        - type: object
+          description: One approved action ran (/assistant/actions/apply only).
+          required: [type, outcome]
+          properties:
+            type: { type: string, enum: [action_result] }
+            outcome: { $ref: "#/components/schemas/AssistantActionOutcome" }
+        - type: object
+          description: >-
+            The turn ended. messageId is the stored answer; absent on the apply
+            route's done when no parentId was given (nothing was resumed).
+          required: [type]
+          properties:
+            type: { type: string, enum: [done] }
+            messageId: { type: integer, format: int64 }
+        - $ref: "#/components/schemas/StreamErrorLine"
+
+    # ---- switchui: the switch's own objects inside SwitchOverview / SwitchClients / SwitchEntry ----
+    # Each object keeps additionalProperties: true — firmware may add fields, and HomeHub
+    # passes the switch's JSON through (internal/integrations/switchui/views.go:14-17,
+    # model.go:43-45). Fields marked "Added by HomeHub" are written by views.go.
+    SwitchStatus:
+      type: object
+      description: switchui status (SwitchOverview.status). Only temperatures[].portNumber is added by HomeHub.
+      additionalProperties: true
+      properties:
+        hostname: { type: string }
+        description: { type: string }
+        model: { type: string }
+        board: { type: string }
+        release: { $ref: "#/components/schemas/SwitchRelease" }
+        kernel: { type: string }
+        mac: { type: string }
+        uptime: { type: number, format: double, description: Seconds since boot. }
+        cpu: { type: number, format: double, description: CPU in percent. }
+        memory: { type: number, format: double, description: Memory in percent. }
+        temperatures:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchTemperature" }
+        fans:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchStatusFan" }
+        management:
+          allOf: [{ $ref: "#/components/schemas/SwitchManagement" }]
+          nullable: true
+        time: { type: integer, format: int64, description: "The switch's clock, unix seconds (0 when it has no time yet)." }
+    SwitchRelease:
+      type: object
+      additionalProperties: true
+      properties:
+        distribution: { type: string }
+        version: { type: string }
+        revision: { type: string }
+        description: { type: string }
+    SwitchTemperature:
+      type: object
+      additionalProperties: true
+      required: [name, portNumber]
+      properties:
+        name: { type: string, description: "Sensor name, e.g. cpu-thermal, Port 5 module, Port 1 PHY." }
+        celsius: { type: number, format: double, nullable: true }
+        max: { type: number, format: double, nullable: true, description: The sensor's limit, or null. }
+        fan_chip: { type: boolean, description: Present (true) on the fan controller's own sensor. }
+        portNumber: { type: integer, nullable: true, description: "Added by HomeHub: the port a \"Port N ...\" sensor belongs to, else null." }
+    SwitchStatusFan:
+      type: object
+      additionalProperties: true
+      properties:
+        name: { type: string }
+        rpm: { type: number, format: double, nullable: true }
+    SwitchManagement:
+      type: object
+      additionalProperties: true
+      properties:
+        interface: { type: string }
+        device: { type: string }
+        vlan: { type: integer, nullable: true }
+        mode: { type: string, description: "e.g. static (dhcp presumed otherwise)." }
+        ip: { type: string }
+        prefix: { type: integer }
+        gateway: { type: string }
+        dns: { type: array, items: { type: string } }
+    SwitchLldp:
+      type: object
+      description: switchui lldp (SwitchOverview.lldp). A port-only grant sees only its ports' neighbors.
+      additionalProperties: true
+      properties:
+        available: { type: boolean, description: Whether the switch runs LLDP. }
+        neighbors:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchLldpEntry" }
+    SwitchLldpEntry:
+      type: object
+      additionalProperties: true
+      required: [localPort, localPortNumber]
+      properties:
+        localPort: { type: string, description: "Backend port name, e.g. lan3." }
+        localPortNumber: { type: integer, nullable: true, description: Added by HomeHub; null when localPort is not a port name. }
+        chassisId: { type: string }
+        name: { type: string, description: The neighbor's system name. }
+        description: { type: string, description: The neighbor's system description. }
+        portId: { type: string }
+        portDescription: { type: string }
+        ttl: { type: integer, description: Seconds. }
+    SwitchVlans:
+      type: object
+      description: switchui vlans (SwitchOverview.vlans).
+      additionalProperties: true
+      required: [portNumbers]
+      properties:
+        bridge: { type: string }
+        vlans:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchVlan" }
+        ports:
+          type: object
+          description: Backend port name to its VLAN memberships.
+          additionalProperties:
+            type: array
+            items: { $ref: "#/components/schemas/SwitchVlanMember" }
+        portNumbers:
+          type: object
+          description: Added by HomeHub; backend port name to port number.
+          additionalProperties: { type: integer }
+    SwitchVlan:
+      type: object
+      additionalProperties: true
+      required: [id]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        section: { type: string, description: "The UCI section, e.g. vlan20." }
+        local: { type: boolean, description: The switch itself has an address on this VLAN. }
+    SwitchVlanMember:
+      type: object
+      additionalProperties: true
+      required: [id, tagged, pvid]
+      properties:
+        id: { type: integer }
+        tagged: { type: boolean }
+        pvid: { type: boolean }
+    SwitchStp:
+      type: object
+      description: switchui.ctl stp_status (SwitchOverview.stp).
+      additionalProperties: true
+      properties:
+        bridge: { type: string }
+        enabled: { type: boolean }
+        bridgeId: { type: string }
+        rootId: { type: string }
+        rootPort:
+          nullable: true
+          description: 0 when this switch is root. The web client also allows a string or null (type ambiguous).
+        rootCost: { type: integer }
+        topologyChanges: { type: integer }
+        priority: { type: integer }
+        forwardDelay: { type: integer, description: Seconds. }
+        helloTime: { type: integer, description: Seconds. }
+        maxAge: { type: integer, description: Seconds. }
+        ageingTime: { type: integer, description: Seconds. }
+        snooping: { type: boolean, description: IGMP snooping. }
+        querier: { type: boolean }
+        queryInterval: { type: integer, description: Seconds. }
+        mtu: { type: integer }
+        ports:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchStpPort" }
+    SwitchStpPort:
+      type: object
+      additionalProperties: true
+      required: [port, portNumber]
+      properties:
+        port: { type: string, description: "Backend port name, e.g. lan1." }
+        portNumber: { type: integer, nullable: true, description: Added by HomeHub; null when port is not a string port name. }
+        state: { type: string, description: "disabled, listening, learning, forwarding or blocking (open set)." }
+        cost: { type: integer }
+        designatedRoot: { type: string }
+        designatedBridge: { type: string }
+    SwitchFan:
+      type: object
+      description: switchui.ctl fan_status (SwitchOverview.fan; also the result of switchSetFan).
+      additionalProperties: true
+      properties:
+        present: { type: boolean }
+        config: { $ref: "#/components/schemas/SwitchFanConfig" }
+        state:
+          allOf: [{ $ref: "#/components/schemas/SwitchFanState" }]
+          nullable: true
+        profiles:
+          type: object
+          description: Profile name (quiet, balanced, cool) to its curve.
+          additionalProperties: { $ref: "#/components/schemas/SwitchFanProfile" }
+    SwitchFanConfig:
+      type: object
+      additionalProperties: true
+      properties:
+        mode: { type: string, description: "auto, full or fixed." }
+        profile: { type: string, description: "quiet, balanced or cool." }
+        fixed: { type: integer, description: Fixed duty in percent (20-100). }
+        pwm: { type: integer, description: PWM output 1-3. }
+        freq: { type: integer, description: PWM frequency in Hz. }
+    SwitchFanState:
+      type: object
+      additionalProperties: true
+      properties:
+        at: { type: integer, format: int64, description: Unix seconds. }
+        chip: { type: string }
+        mode: { type: string }
+        profile: { type: string }
+        pwm: { type: integer }
+        duty: { type: number, format: double, description: Current duty in percent. }
+        wanted: { type: number, format: double, description: Target duty in percent. }
+        by: { nullable: true, description: What drives the duty (null in the only sample; type unknown). }
+        celsius: { type: number, format: double, nullable: true }
+        limit: { type: number, format: double, nullable: true }
+        reason: { type: string, nullable: true }
+        fans:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchFanReading" }
+        ok: { type: boolean }
+        frequency: { type: integer, description: Hz. }
+    SwitchFanReading:
+      type: object
+      additionalProperties: true
+      properties:
+        n: { type: integer, description: Fan number, 1-based. }
+        rpm: { type: number, format: double }
+    SwitchFanProfile:
+      type: object
+      additionalProperties: true
+      properties:
+        window: { type: integer }
+        min: { type: integer, description: Minimum duty in percent. }
+    SwitchHealth:
+      type: object
+      description: switchui.ctl health, the switch's self-check (SwitchOverview.health).
+      additionalProperties: true
+      properties:
+        health: { $ref: "#/components/schemas/SwitchHealthCheck" }
+        repairs:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchRepair" }
+        running: { nullable: true, description: A check in progress; null in the only sample, shape unknown. }
+    SwitchHealthCheck:
+      type: object
+      additionalProperties: true
+      properties:
+        at: { type: integer, format: int64, description: Unix seconds of the last check. }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchHealthItem" }
+    SwitchHealthItem:
+      type: object
+      additionalProperties: true
+      required: [id, title, state]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        state: { type: string, description: "ok, fixed or problem (open set)." }
+        detail: { type: string }
+    SwitchRepair:
+      type: object
+      additionalProperties: true
+      properties:
+        at: { type: integer, format: int64, description: Unix seconds. }
+        what: { type: string }
+    SwitchOptics:
+      type: object
+      description: switchui optics (SwitchOverview.optics). A port-only grant sees only its ports' modules.
+      additionalProperties: true
+      properties:
+        modules:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchOpticsModule" }
+    SwitchOpticsModule:
+      type: object
+      description: One SFP cage. The DOM readings are preformatted strings and are empty when unknown.
+      additionalProperties: true
+      required: [port, portNumber]
+      properties:
+        port: { type: string }
+        portNumber: { type: integer, nullable: true, description: Added by HomeHub. }
+        present: { type: boolean }
+        identifier: { type: string }
+        vendor: { type: string }
+        part: { type: string }
+        serial: { type: string }
+        connector: { type: string }
+        wavelength: { type: string }
+        temperature: { type: string }
+        voltage: { type: string }
+        bias: { type: string }
+        txPower: { type: string }
+        rxPower: { type: string }
+    SwitchSettingsHistory:
+      type: object
+      description: switchui.ctl history_list (SwitchOverview.settingsHistory).
+      additionalProperties: true
+      properties:
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchSettingsVersion" }
+        keep: { type: integer, description: How many versions the switch keeps. }
+    SwitchSettingsVersion:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { type: integer }
+        t: { type: integer, format: int64, description: Unix seconds. }
+        source: { type: string, description: "Who made it, e.g. start, app." }
+        what: { type: string, nullable: true }
+        changes:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchSettingsChange" }
+    SwitchSettingsChange:
+      type: object
+      additionalProperties: true
+      properties:
+        file: { type: string, description: UCI config file. }
+        section: { type: string }
+        type: { type: string, description: UCI section type. }
+        kind: { type: string, description: "e.g. changed." }
+        option: { type: string }
+        from: { type: string, nullable: true }
+        to: { type: string, nullable: true }
+        vlan: { type: integer, nullable: true }
+    SwitchRuntime:
+      type: object
+      description: switchui.ctl runtime_state (SwitchOverview.runtime), the port rules.
+      additionalProperties: true
+      required: [portNumbers]
+      properties:
+        ports:
+          type: object
+          description: Backend port name to its rules.
+          additionalProperties: { $ref: "#/components/schemas/SwitchPortRule" }
+        pins:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchPin" }
+        blocks:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchBlock" }
+        pending: { type: boolean, description: A rule change waits to be kept (undone after 60 s otherwise). }
+        tc: { type: boolean, description: Traffic control (rate limits) available. }
+        bridge: { type: boolean }
+        portNumbers:
+          type: object
+          description: Added by HomeHub; backend port name to port number.
+          additionalProperties: { type: integer }
+    SwitchPortRule:
+      type: object
+      additionalProperties: true
+      properties:
+        egressKbps: { type: number, format: double, description: 0 for no limit. }
+        ingressKbps: { type: number, format: double, description: 0 for no limit. }
+        mirrorFrom: { type: string, description: Port name mirrored to this one, empty for none. }
+    SwitchPin:
+      type: object
+      additionalProperties: true
+      required: [portNumber]
+      properties:
+        mac: { type: string }
+        port: { type: string }
+        vlan: { type: integer }
+        portNumber: { type: integer, nullable: true, description: Added by HomeHub. }
+    SwitchBlock:
+      type: object
+      additionalProperties: true
+      properties:
+        mac: { type: string }
+        note: { type: string }
+    SwitchClientDevice:
+      type: object
+      description: One switchui-stats devices row (one per MAC and VLAN), plus HomeHub's fields (SwitchClients.devices).
+      additionalProperties: true
+      required: [mac, port, portNumber, gone, vendor, alias, ip, identity]
+      properties:
+        mac: { type: string }
+        vlan: { type: integer, nullable: true }
+        port: { type: string, description: Backend port name. }
+        first: { type: integer, format: int64, description: First seen, unix seconds. }
+        last: { type: integer, format: int64, description: Last seen, unix seconds. }
+        gone: { type: boolean, description: "The switch's own verdict; HomeHub fills false when absent." }
+        portNumber: { type: integer, nullable: true, description: Added by HomeHub. }
+        vendor: { type: string, nullable: true, description: "Added by HomeHub: the maker from the switch's OUI registry." }
+        alias: { type: string, nullable: true, description: "Added by HomeHub: the owner's name for the device, set on the switch." }
+        ip: { type: string, nullable: true, description: "Added by HomeHub: identity.ip, or null." }
+        identity:
+          allOf: [{ $ref: "#/components/schemas/SwitchDeviceIdentity" }]
+          nullable: true
+          description: "Added by HomeHub: the switch's names entry for this MAC."
+    SwitchDeviceIdentity:
+      type: object
+      description: What a device announced (DHCP, mDNS, ARP), heard by the switch (switchui-stats devices names[]).
+      additionalProperties: true
+      properties:
+        mac: { type: string }
+        seen: { type: integer, format: int64, description: Unix seconds. }
+        ip: { type: string }
+        ipFrom: { type: string, description: "Where the address came from, e.g. arp, dhcp." }
+        arpAt: { type: integer, format: int64 }
+        mdnsHost: { type: string }
+        mdnsAt: { type: integer, format: int64 }
+        services: { type: array, items: { type: string } }
+        hostname: { type: string }
+        fqdn: { type: string }
+        vendorClass: { type: string }
+        friendly: { type: string }
+        model: { type: string }
+    SwitchLogEntry:
+      type: object
+      description: >-
+        One switch log or events entry as the switch sent it (SwitchEntry.entry;
+        DESIGN.md §4.3.2). Which fields appear depends on type. t and type are
+        always present (HomeHub drops entries without them). Known types - log -
+        boot, config, link-up, link-down, link-flap, errors, temp-high, temp-ok,
+        fan-stopped, fan-ok, signin, signin-denied, password, firmware, repair,
+        wake, backup, certificate; events - start, device-new, device-seen,
+        device-gone, device-moved.
+      additionalProperties: true
+      required: [t, type]
+      properties:
+        t: { type: integer, format: int64, description: "Unix seconds, the switch's own time." }
+        type: { type: string }
+        port: { type: string, description: "Backend port name (link-*, errors, device-*)." }
+        speed: { type: integer, nullable: true, description: Mbit/s (link-up; null on link-down). }
+        count: { type: integer, description: "How many times (link-flap, signin, signin-denied); rewritten in place." }
+        minutes: { type: integer, description: Window length (link-flap, errors). }
+        damaged: { type: integer, description: Damaged frames (errors). }
+        dropped: { type: integer, description: Dropped frames (errors). }
+        sensor: { type: string, description: temp-high / temp-ok. }
+        celsius: { type: number, format: double }
+        limit: { type: number, format: double }
+        fan: { description: "Fan name or number (fan-stopped, fan-ok); type not fixed." }
+        rpm: { type: number, format: double }
+        user: { type: string, description: signin, signin-denied, password. }
+        from:
+          description: "signin* - the client address (string); device-moved - the previous port name; firmware - the previous version. String in practice; the web also allows a number."
+        to: { type: string, description: firmware - the new version. }
+        method: { type: string, description: "signin - apikey, sso or ssh." }
+        via: { type: string, description: "signin with an API key - e.g. mcp." }
+        role: { type: string }
+        mac: { type: string, description: device-*, wake. }
+        vlan: { description: "device-* - VLAN id (integer); type not fixed for other entries." }
+        source: { type: string, description: "config - e.g. app, restore, rollback, outside." }
+        what: { type: string, description: "config/repair - what changed; backup/certificate - failed or ok." }
+        error: { type: string, description: backup failure text. }
+        domain: { type: string, description: certificate. }
+        version: { description: Firmware version on some entries; type not fixed. }
+        until: { type: integer, format: int64, description: "Rewritten in place by the switch (DESIGN §4.3.4); meaning not documented in this repo." }
+    # ---- Minecraft companion: response of mcPlayerDetail ----
+    McPlayerDetail:
+      type: object
+      description: >-
+        Live snapshot of one online player, built by the companion plugin and
+        relayed unchanged. Every section is built in its own guarded block, so any
+        section may be missing if a version-sensitive API failed. Only Paper/Spigot
+        and Fabric produce it; Forge and Velocity companions always answer
+        "player is not online" (502).
+      additionalProperties: true
+      required: [name, uuid]
+      properties:
+        name: { type: string, description: Player name (profile name). }
+        uuid: { type: string, description: Player UUID in dashed form. }
+        gameMode:
+          type: string
+          description: Lowercase game mode, e.g. survival, creative, adventure, spectator.
+        position: { $ref: "#/components/schemas/McPlayerDetailPosition" }
+        vitals: { $ref: "#/components/schemas/McPlayerDetailVitals" }
+        effects:
+          type: array
+          description: Active potion effects. Omitted (not empty) when there are none.
+          items: { $ref: "#/components/schemas/McPlayerDetailEffect" }
+        inventory: { $ref: "#/components/schemas/McPlayerDetailInventory" }
+        enderChest:
+          type: array
+          description: Non-empty ender chest slots (slot 0-26). Omitted when the ender chest is empty.
+          items: { $ref: "#/components/schemas/McPlayerDetailItem" }
+        statistics: { $ref: "#/components/schemas/McPlayerDetailStatistics" }
+        firstPlayed:
+          type: integer
+          format: int64
+          description: First join, unix epoch milliseconds. Paper/Spigot only.
+        lastPlayed:
+          type: integer
+          format: int64
+          description: Last seen, unix epoch milliseconds (0 when unknown). Paper/Spigot only.
+        op:
+          type: boolean
+          description: Whether the player is a server operator. Paper/Spigot only; Fabric omits it.
+    McPlayerDetailPosition:
+      type: object
+      additionalProperties: true
+      required: [x, y, z, yaw, pitch]
+      properties:
+        world:
+          type: string
+          description: >-
+            Paper/Spigot - the world folder name (e.g. "world", "world_nether");
+            Fabric - the namespaced dimension id (e.g. "minecraft:overworld").
+        x: { type: number, format: double, description: Block coordinate, rounded to 2 decimals. }
+        y: { type: number, format: double, description: Block coordinate, rounded to 2 decimals. }
+        z: { type: number, format: double, description: Block coordinate, rounded to 2 decimals. }
+        yaw: { type: number, format: double, description: Degrees, rounded to 1 decimal. }
+        pitch: { type: number, format: double, description: Degrees, rounded to 1 decimal. }
+    McPlayerDetailVitals:
+      type: object
+      additionalProperties: true
+      required: [health, level, exp, totalExperience]
+      properties:
+        health: { type: number, format: double, description: Half-hearts (20 = full), rounded to 1 decimal. }
+        maxHealth: { type: number, format: double, description: Half-hearts, rounded to 1 decimal. }
+        food: { type: integer, description: Hunger points 0-20. }
+        saturation: { type: number, format: double, description: Saturation level, rounded to 1 decimal. }
+        level: { type: integer, description: Experience level. }
+        exp: { type: number, format: double, description: Progress toward the next level, 0-1, rounded to 2 decimals. }
+        totalExperience: { type: integer, description: Total experience points. }
+        remainingAir: { type: integer, description: Remaining air in ticks (300 = full). }
+        maximumAir: { type: integer, description: Maximum air in ticks. }
+        pingMs: { type: integer, description: Connection latency in milliseconds. Paper 1.16+ / Fabric; absent on old Spigot. }
+    McPlayerDetailEffect:
+      type: object
+      additionalProperties: true
+      required: [type, amplifier, durationTicks]
+      properties:
+        type:
+          type: string
+          description: >-
+            Lowercase effect id without namespace. Fabric - registry id (e.g. "speed",
+            "strength"); Paper/Spigot - Bukkit legacy name (e.g. "speed",
+            "increase_damage", "fast_digging"). Fabric 1.20 may report "unknown".
+        amplifier: { type: integer, description: 0-based amplifier (0 = level I). }
+        durationTicks: { type: integer, description: Remaining duration in game ticks (20 per second); -1 for infinite on newer versions. }
+    McPlayerDetailItem:
+      type: object
+      additionalProperties: true
+      required: [type, count]
+      properties:
+        slot:
+          type: integer
+          description: >-
+            Slot index; present on inventory.items and enderChest entries, absent on
+            armor/offHand. Inventory - 0-8 hotbar, 9-35 main storage; Paper/Spigot also
+            emits 36-39 (boots, leggings, chestplate, helmet) and 40 (off hand), which
+            duplicate the armor/offHand fields. Ender chest - 0-26.
+        type: { type: string, description: Lowercase item id without the minecraft namespace, e.g. diamond_sword. }
+        count: { type: integer, description: Stack size (at least 1). }
+        name: { type: string, description: Custom display name, only when the item has one. }
+        enchants:
+          type: object
+          description: Enchantment id (lowercase, no namespace) to level. Omitted when unenchanted.
+          additionalProperties: { type: integer }
+    McPlayerDetailArmor:
+      type: object
+      description: Equipped armor; each key is omitted when that slot is empty.
+      additionalProperties: true
+      properties:
+        helmet: { $ref: "#/components/schemas/McPlayerDetailItem" }
+        chestplate: { $ref: "#/components/schemas/McPlayerDetailItem" }
+        leggings: { $ref: "#/components/schemas/McPlayerDetailItem" }
+        boots: { $ref: "#/components/schemas/McPlayerDetailItem" }
+    McPlayerDetailInventory:
+      type: object
+      additionalProperties: true
+      required: [items, armor]
+      properties:
+        heldSlot: { type: integer, description: Selected hotbar slot, 0-8. }
+        items:
+          type: array
+          description: Non-empty inventory slots only, each with its slot index.
+          items: { $ref: "#/components/schemas/McPlayerDetailItem" }
+        armor: { $ref: "#/components/schemas/McPlayerDetailArmor" }
+        offHand: { $ref: "#/components/schemas/McPlayerDetailItem" }
+    McPlayerDetailStatistics:
+      type: object
+      description: >-
+        Curated statistics; each key is omitted if the server version lacks it.
+        The whole object is omitted when none could be read.
+      additionalProperties: true
+      properties:
+        playtimeHours: { type: number, format: double, description: Play time in hours (from ticks), rounded to 1 decimal. }
+        deaths: { type: integer, format: int64 }
+        mobKills: { type: integer, format: int64 }
+        playerKills: { type: integer, format: int64 }
+        jumps: { type: integer, format: int64 }
+        damageDealt: { type: number, format: double, description: Health points, i.e. half-hearts (raw stat is tenths), rounded to 1 decimal. }
+        damageTaken: { type: number, format: double, description: Health points, i.e. half-hearts (raw stat is tenths), rounded to 1 decimal. }
+        walkedBlocks: { type: number, format: double, description: Blocks (raw centimetres / 100), rounded to 1 decimal. }
+        sprintedBlocks: { type: number, format: double, description: Blocks (raw centimetres / 100), rounded to 1 decimal. }
+        flownBlocks: { type: number, format: double, description: Blocks (raw centimetres / 100), rounded to 1 decimal. }
 
     AuditEntry:
       type: object
@@ -13133,7 +14862,8 @@ components:
       required: [fetchedAt, readAt, status, ports, lldp, vlans, stp, fan, health, optics, settingsHistory, runtime, uplinkPort, uplinkBy, pending, writable]
       properties:
         runtime:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchRuntime" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui.ctl runtime_state (port rules by name, pins, blocks, pending), plus portNumbers (port name to number); each pin gains portNumber. Read every 60 s and after each rule change.
         pending: { $ref: "#/components/schemas/SwitchPending" }
@@ -13148,38 +14878,46 @@ components:
           description: When each part was last read, by name (status, ports, devices, lldp, vlans, stp, fan, optics, health, history_list).
           additionalProperties: { type: string, format: date-time }
         status:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchStatus" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui status; each temperatures entry gains portNumber.
         ports:
           type: array
           items: { $ref: "#/components/schemas/SwitchPort" }
         lldp:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchLldp" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui lldp; each neighbour gains localPortNumber.
         vlans:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchVlans" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui vlans, plus portNumbers (port name to number).
         stp:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchStp" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui.ctl stp_status; each port gains portNumber.
         fan:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchFan" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui.ctl fan_status.
         health:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchHealth" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui.ctl health (the self-check).
         optics:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchOptics" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui optics; each module gains portNumber.
         settingsHistory:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchSettingsHistory" }]
+          x-go-type: SwitchObject
           nullable: true
           description: switchui.ctl history_list.
         uplinkPort:
@@ -13246,13 +14984,14 @@ components:
         fetchedAt: { type: string, format: date-time, nullable: true }
         devices:
           type: array
+          x-go-type: "[]SwitchObject"
           description: >-
             switchui-stats devices rows (mac, vlan, port, first, last, gone),
             plus portNumber, vendor (null when the switch's registry has no
             name), identity (the switch's names entry for the MAC, or null),
             ip (identity's address, or null) and alias (the owner's name for
             the device on the switch, or null).
-          items: { $ref: "#/components/schemas/SwitchObject" }
+          items: { $ref: "#/components/schemas/SwitchClientDevice" }
     SwitchEntry:
       type: object
       required: [seq, stream, t, type, portNumber, entry]
@@ -13263,7 +15002,8 @@ components:
         type: { type: string }
         portNumber: { type: integer, nullable: true }
         entry:
-          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          allOf: [{ $ref: "#/components/schemas/SwitchLogEntry" }]
+          x-go-type: SwitchObject
           description: The switch's entry as it sent it (DESIGN.md §4.3.2).
     SwitchEvents:
       type: object

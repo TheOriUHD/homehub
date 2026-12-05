@@ -242,6 +242,13 @@ func sessionMiddleware(deps Deps) func(http.Handler) http.Handler {
 					deps.Logger.Error("session validation failed", "error", verr)
 				}
 			}
+			// A player with no headers (AVPlayer, <video>) reading a camera's
+			// recordings brings a media token in the query instead.
+			if httpctx.IdentityFrom(r.Context()) == nil && strings.HasPrefix(r.URL.Path, "/api/nvr/") {
+				if id := deps.API.MediaIdentity(r); id != nil {
+					r = r.WithContext(httpctx.WithIdentity(r.Context(), id))
+				}
+			}
 			next.ServeHTTP(w, r)
 		})
 	}

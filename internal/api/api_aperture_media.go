@@ -330,6 +330,11 @@ func (s *Server) HandleApertureHLS(w http.ResponseWriter, r *http.Request) {
 		writeApertureError(w, err)
 		return
 	}
+	if tok := r.URL.Query().Get("mt"); tok != "" {
+		// A player that fetched the playlist with a media token gets
+		// segment URLs that carry it too, since it sends no headers.
+		playlist = withMediaToken(playlist, segBase, tok)
+	}
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("X-Content-Type-Options", "nosniff")

@@ -102,24 +102,7 @@ func (s *Server) DnsListInstances(ctx context.Context, _ DnsListInstancesRequest
 		wg.Add(1)
 		go func(row store.Integration) {
 			defer wg.Done()
-			instance := DnsInstance{
-				Id:            row.ID,
-				Name:          row.Name,
-				Type:          DnsInstanceType(row.Type),
-				Status:        DnsInstanceStatus(row.Status),
-				StatusMessage: row.StatusMessage,
-			}
-			if conn, cerr := s.integrations.Connection(row.ID); cerr == nil {
-				if provider, ok := conn.(dnscore.Provider); ok {
-					instance.Capabilities = toAPIDnsCapabilities(provider.Capabilities())
-					statsCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-					if stats, serr := provider.Stats(statsCtx); serr == nil {
-						apiStats := toAPIDnsStats(stats)
-						instance.Stats = &apiStats
-					}
-					cancel()
-				}
-			}
+			instance := s.dnsInstance(ctx, row)
 			mu.Lock()
 			out = append(out, instance)
 			mu.Unlock()
@@ -127,6 +110,41 @@ func (s *Server) DnsListInstances(ctx context.Context, _ DnsListInstancesRequest
 	}
 	wg.Wait()
 	return DnsListInstances200JSONResponse(out), nil
+}
+
+// dnsInstance is one instance's entry with its live stats.
+func (s *Server) dnsInstance(ctx context.Context, row store.Integration) DnsInstance {
+	instance := DnsInstance{
+		Id:            row.ID,
+		Name:          row.Name,
+		Type:          DnsInstanceType(row.Type),
+		Status:        DnsInstanceStatus(row.Status),
+		StatusMessage: row.StatusMessage,
+	}
+	if conn, cerr := s.integrations.Connection(row.ID); cerr == nil {
+		if provider, ok := conn.(dnscore.Provider); ok {
+			instance.Capabilities = toAPIDnsCapabilities(provider.Capabilities())
+			statsCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			if stats, serr := provider.Stats(statsCtx); serr == nil {
+				apiStats := toAPIDnsStats(stats)
+				instance.Stats = &apiStats
+			}
+			cancel()
+		}
+	}
+	return instance
+}
+
+func (s *Server) DnsGetInstance(ctx context.Context, req DnsGetInstanceRequestObject) (DnsGetInstanceResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	row, err := s.store.GetIntegration(ctx, req.Id)
+	if err != nil || !isDNSType(row.Type) || !row.Enabled || !s.visibleUnder(ctx, id, row.Type+"/"+row.ID.String()) {
+		return DnsGetInstance404JSONResponse{notFoundErr("DNS instance")}, nil
+	}
+	return DnsGetInstance200JSONResponse(s.dnsInstance(ctx, *row)), nil
 }
 
 func (s *Server) DnsQueryLog(ctx context.Context, req DnsQueryLogRequestObject) (DnsQueryLogResponseObject, error) {

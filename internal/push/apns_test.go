@@ -77,7 +77,7 @@ func TestSendSignsAndShapesTheRequest(t *testing.T) {
 		body, _ := io.ReadAll(r.Body)
 		var p struct {
 			APS struct {
-				Alert struct{ Title, Body string }
+				Alert  struct{ Title, Body string }
 				Thread string `json:"thread-id"`
 				Level  string `json:"interruption-level"`
 			} `json:"aps"`
