@@ -17,8 +17,8 @@ export function PopoverContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          "bg-overlay border-edge z-[70] w-60 rounded-lg border p-3 shadow-2",
-          "animate-[hh-pop-in_140ms_var(--ease-out-quick)]",
+          "bg-overlay border-edge shadow-overlay z-[70] w-60 rounded-xl border p-3",
+          "animate-[hh-pop-in_120ms_var(--ease-out-quick)]",
           className,
         )}
         {...props}

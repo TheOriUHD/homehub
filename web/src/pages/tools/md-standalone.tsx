@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Moon, Sun } from "lucide-react";
 import { api, isApiError, unwrap } from "@/lib/api";
+import { loginPath } from "@/lib/next";
 import { extractHeadings } from "@/components/markdown-doc";
 import { TocNav, useScrollSpy } from "@/components/md-toc";
 import { PageLoader } from "@/ui/misc";
@@ -22,6 +24,7 @@ const THEME_KEY = "hh-mdpage-theme";
  * contents, and a small light/dark toggle. That's it.
  */
 export function MdStandalonePage() {
+  const { t } = useTranslation();
   const { fileId } = useParams({ from: "/md/$fileId" });
   const navigate = useNavigate();
   const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) !== "light");
@@ -48,7 +51,7 @@ export function MdStandalonePage() {
   // Unauthenticated readers land on the login page and come back after.
   useEffect(() => {
     if (file.isError && isApiError(file.error) && file.error.status === 401) {
-      void navigate({ to: "/login" });
+      void navigate({ href: loginPath(window.location.pathname + window.location.search) });
     }
   }, [file.isError, file.error, navigate]);
 
@@ -58,12 +61,12 @@ export function MdStandalonePage() {
 
   return (
     <div className="bg-bg min-h-dvh">
-      {/* floating theme toggle — the page's only control */}
+      {/* floating theme toggle, the page's only control */}
       <button
         type="button"
         onClick={() => setDark((d) => !d)}
-        className="text-fg-subtle hover:text-fg bg-surface/80 border-edge fixed top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full border shadow-1 backdrop-blur"
-        aria-label="Toggle theme"
+        className="text-fg-muted hover:text-fg bg-surface border-edge fixed top-4 right-4 z-10 flex size-8 cursor-pointer items-center justify-center rounded-md border"
+        aria-label={t("tools.mdView.toggleTheme")}
       >
         {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
       </button>
@@ -71,7 +74,7 @@ export function MdStandalonePage() {
       {file.isLoading ? (
         <PageLoader className="py-24" />
       ) : file.isError || !file.data ? (
-        <p className="text-fg-muted py-24 text-center text-sm">This document does not exist.</p>
+        <p className="text-fg-muted py-24 text-center text-sm">{t("tools.mdView.notFound")}</p>
       ) : (
         <div className="mx-auto flex max-w-6xl items-start gap-10 px-5 py-10 sm:px-8 sm:py-14">
           <article className="min-w-0 flex-1">
@@ -83,7 +86,7 @@ export function MdStandalonePage() {
             <TocNav
               toc={toc}
               active={activeHeading}
-              title="Contents"
+              title={t("tools.mdView.contents")}
               className="sticky top-10 hidden w-56 shrink-0 lg:block"
             />
           )}

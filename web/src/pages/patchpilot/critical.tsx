@@ -13,13 +13,13 @@ function CriticalBanner({ names, tone }: { names: string[]; tone: "danger" | "wa
       : "border-warning/40 bg-warning-soft";
   const head = tone === "danger" ? "text-danger" : "text-warning-soft-fg";
   return (
-    <div className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 ${box}`}>
+    <div className={`flex items-start gap-2 rounded-lg border px-3 py-2 ${box}`}>
       <AlertTriangle className={`mt-px size-4 shrink-0 ${head}`} />
       <div className="min-w-0">
-        <p className={`text-[11.5px] font-semibold tracking-wide uppercase ${head}`}>
+        <p className={`text-xs font-medium ${head}`}>
           {t("patchpilot.critical.label", { count: names.length })}
         </p>
-        <p className="text-fg mt-0.5 text-[13.5px] font-medium break-words">{names.join(", ")}</p>
+        <p className="text-fg text-sm font-medium break-words">{names.join(", ")}</p>
       </div>
     </div>
   );
@@ -88,9 +88,9 @@ export function CriticalRunConfirm({
       >
         <div className="space-y-3">
           <CriticalBanner names={criticalNames} tone="danger" />
-          <p className="text-fg-muted text-[13px]">{t("patchpilot.critical.runWarn2")}</p>
+          <p className="text-fg-muted text-sm">{t("patchpilot.critical.runWarn2")}</p>
           {canSkip && (
-            <p className="text-fg-subtle text-[12.5px]">
+            <p className="text-fg-muted text-xs">
               {t("patchpilot.critical.skipNote", { count: skipCount })}
             </p>
           )}
@@ -136,7 +136,7 @@ export function CriticalScheduleConfirm({
       >
         <div className="space-y-3">
           <CriticalBanner names={hostNames} tone="warning" />
-          <p className="text-fg-muted text-[13px]">{t("patchpilot.critical.scheduleWarn")}</p>
+          <p className="text-fg-muted text-sm">{t("patchpilot.critical.scheduleWarn")}</p>
         </div>
       </DialogContent>
     </Dialog>

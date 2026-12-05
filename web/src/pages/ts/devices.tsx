@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import {
   ArrowUpCircle,
   Check,
-  Globe,
   Laptop,
   MonitorSmartphone,
   MoreHorizontal,
@@ -20,9 +19,10 @@ import {
 import { api, isApiError, unwrap, type TsDevice } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatRelative } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { MiniStat } from "@/components/mini-stat";
+import { Badge, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
-import { Card, CardBody } from "@/ui/card";
+import { Card } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/ui/dropdown";
@@ -68,79 +68,45 @@ export function TsDevicesPage() {
   const pending = rows.filter((d) => !d.authorized).length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard icon={Network} value={`${online} / ${rows.length}`} label={t("ts.devices.online")} />
-        <StatCard icon={ArrowUpCircle} value={String(updates)} label={t("ts.devices.updatesAvailable")} />
-        <StatCard
+        <MiniStat icon={Network} label={t("ts.devices.online")} value={online} sub={`/ ${rows.length}`} />
+        <MiniStat icon={ArrowUpCircle} label={t("ts.devices.updatesAvailable")} value={updates} />
+        <MiniStat
           icon={ShieldAlert}
-          value={String(pending)}
           label={t("ts.devices.pendingApproval")}
+          value={pending}
           tone={pending > 0 ? "warning" : undefined}
         />
       </div>
 
       {rows.length === 0 ? (
         <Card>
-          <EmptyState icon={Network} title={t("ts.devices.emptyTitle")} body={t("ts.devices.emptyBody")} />
+          <EmptyState title={t("ts.devices.emptyTitle")} body={t("ts.devices.emptyBody")} />
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>{t("ts.devices.device")}</TH>
-                  <TH>{t("ts.devices.status")}</TH>
-                  <TH>{t("ts.devices.address")}</TH>
-                  <TH>{t("ts.devices.version")}</TH>
-                  <TH>{t("ts.devices.owner")}</TH>
-                  <TH>{t("ts.devices.routes")}</TH>
-                  <TH aria-label={t("common.actions")} />
-                </TR>
-              </THead>
-              <TBody>
-                {rows.map((d) => (
-                  <DeviceRow key={d.id} instanceId={instanceId} device={d} />
-                ))}
-              </TBody>
-            </Table>
-          </div>
+        <Card className="overflow-hidden">
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("ts.devices.device")}</TH>
+                <TH>{t("ts.devices.status")}</TH>
+                <TH>{t("ts.devices.address")}</TH>
+                <TH>{t("ts.devices.version")}</TH>
+                <TH>{t("ts.devices.owner")}</TH>
+                <TH>{t("ts.devices.routes")}</TH>
+                <TH aria-label={t("common.actions")} />
+              </TR>
+            </THead>
+            <TBody>
+              {rows.map((d) => (
+                <DeviceRow key={d.id} instanceId={instanceId} device={d} />
+              ))}
+            </TBody>
+          </Table>
         </Card>
       )}
     </div>
-  );
-}
-
-function StatCard({
-  icon: Icon,
-  value,
-  label,
-  tone,
-}: {
-  icon: typeof Network;
-  value: string;
-  label: string;
-  tone?: "warning";
-}) {
-  return (
-    <Card>
-      <CardBody className="flex items-center gap-4">
-        <span
-          className={
-            tone === "warning"
-              ? "bg-warning-soft text-warning-soft-fg flex size-11 shrink-0 items-center justify-center rounded-xl"
-              : "bg-accent-soft text-accent-soft-fg flex size-11 shrink-0 items-center justify-center rounded-xl"
-          }
-        >
-          <Icon className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-fg text-2xl font-semibold tracking-tight">{value}</p>
-          <p className="text-fg-muted text-[13px]">{label}</p>
-        </div>
-      </CardBody>
-    </Card>
   );
 }
 
@@ -222,66 +188,56 @@ function DeviceRow({ instanceId, device }: { instanceId: string; device: TsDevic
     <>
       <TR>
         <TD>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <OsIcon className="text-fg-muted size-4 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-fg truncate font-medium">{device.name}</p>
-              <p className="text-fg-muted truncate text-[12px]">{device.hostname}</p>
+            <div className="max-w-56 min-w-0 py-0.5">
+              <p className="text-fg truncate font-medium" title={device.name}>
+                {device.name}
+              </p>
+              <p className="text-fg-muted truncate text-xs">{device.hostname}</p>
             </div>
             {!device.authorized && <Badge tone="warning">{t("ts.devices.unauthorized")}</Badge>}
           </div>
         </TD>
         <TD>
-          <span className="flex items-center gap-1.5 text-[13px]">
-            <StatusDot tone={device.online ? "success" : "neutral"} />
+          <StatusText tone={device.online ? "success" : "neutral"}>
             {device.online
               ? t("ts.devices.onlineNow")
               : device.lastSeen
                 ? formatRelative(device.lastSeen)
                 : "—"}
-          </span>
+          </StatusText>
         </TD>
         <TD>
-          <span className="font-mono text-[12.5px]">{ipv4}</span>
+          <span className="font-mono text-xs">{ipv4}</span>
         </TD>
         <TD>
-          <span className="flex items-center gap-1.5 text-[13px]">
+          <span className="flex items-center gap-2 whitespace-nowrap">
             {device.os} · {device.clientVersion.split("-")[0]}
-            {device.updateAvailable && (
-              <Badge tone="info">
-                <ArrowUpCircle className="size-3" />
-                {t("ts.devices.update")}
-              </Badge>
-            )}
+            {device.updateAvailable && <Badge tone="info">{t("ts.devices.update")}</Badge>}
           </span>
         </TD>
         <TD>
           {device.tags.length > 0 ? (
-            <span className="flex flex-wrap gap-1">
-              {device.tags.map((tag) => (
-                <Badge key={tag} tone="neutral">
-                  {tag.replace(/^tag:/, "")}
-                </Badge>
-              ))}
+            <span className="text-fg-muted font-mono text-xs">
+              {device.tags.map((tag) => tag.replace(/^tag:/, "")).join(", ")}
             </span>
           ) : (
-            <span className="text-fg-muted text-[13px]">{device.user}</span>
+            <span className="text-fg-muted block max-w-48 truncate" title={device.user}>
+              {device.user}
+            </span>
           )}
         </TD>
         <TD>
           {advertisesExit || advertisedSubnets.length > 0 ? (
-            <span className="flex flex-wrap items-center gap-1 text-[12.5px]">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {advertisesExit && (
-                <Badge tone={exitEnabled ? "success" : "neutral"}>
-                  <Globe className="size-3" />
-                  {t("ts.devices.exitNode")}
-                </Badge>
+                <StatusText tone={exitEnabled ? "success" : "neutral"}>{t("ts.devices.exitNode")}</StatusText>
               )}
               {advertisedSubnets.length > 0 && (
-                <Badge tone={enabledSubnets.length > 0 ? "success" : "neutral"}>
-                  <Route className="size-3" />
+                <StatusText tone={enabledSubnets.length > 0 ? "success" : "neutral"}>
                   {t("ts.devices.subnets", { enabled: enabledSubnets.length, total: advertisedSubnets.length })}
-                </Badge>
+                </StatusText>
               )}
             </span>
           ) : (
@@ -299,27 +255,27 @@ function DeviceRow({ instanceId, device }: { instanceId: string; device: TsDevic
               <DropdownContent align="end">
                 {!device.authorized && (
                   <DropdownItem onSelect={() => authorize.mutate(true)}>
-                    <UserCheck className="size-3.5" />
+                    <UserCheck className="size-4" />
                     {t("ts.devices.authorize")}
                   </DropdownItem>
                 )}
                 {(advertisesExit || advertisedSubnets.length > 0) && (
                   <DropdownItem onSelect={() => setRoutesOpen(true)}>
-                    <Route className="size-3.5" />
+                    <Route className="size-4" />
                     {t("ts.devices.editRoutes")}
                   </DropdownItem>
                 )}
                 <DropdownItem onSelect={() => keyExpiry.mutate(!device.keyExpiryDisabled)}>
-                  <Check className="size-3.5" />
+                  <Check className="size-4" />
                   {device.keyExpiryDisabled ? t("ts.devices.enableKeyExpiry") : t("ts.devices.disableKeyExpiry")}
                 </DropdownItem>
                 <DropdownItem onSelect={() => setConfirm("expire")}>
-                  <ShieldAlert className="size-3.5" />
+                  <ShieldAlert className="size-4" />
                   {t("ts.devices.expireKey")}
                 </DropdownItem>
                 <DropdownSeparator />
                 <DropdownItem destructive onSelect={() => setConfirm("delete")}>
-                  <Trash2 className="size-3.5" />
+                  <Trash2 className="size-4" />
                   {t("ts.devices.remove")}
                 </DropdownItem>
               </DropdownContent>
@@ -423,7 +379,7 @@ function RoutesDialog({
           )}
           {advertisedSubnets.length > 0 && (
             <div className="space-y-2">
-              <p className="text-fg text-[13px] font-medium">{t("ts.devices.subnetRoutes")}</p>
+              <p className="text-fg text-sm font-medium">{t("ts.devices.subnetRoutes")}</p>
               {advertisedSubnets.map((route) => (
                 <Checkbox
                   key={route}

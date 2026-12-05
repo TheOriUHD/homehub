@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "@/components/language";
 import { startRegistration } from "@simplewebauthn/browser";
 import QRCode from "qrcode";
-import { Bell, ChevronDown, Fingerprint, Laptop, ShieldCheck, Smartphone } from "lucide-react";
-import { api, unwrap, isApiError, type NotificationPrefs, type SessionInfo } from "@/lib/api";
+import { ChevronDown, Laptop, Smartphone } from "lucide-react";
+import { api, unwrap, isApiError, type NotificationPrefs, type SessionInfo, type UserIdentity } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { takeQueryParams } from "@/lib/next";
 import { formatRelative } from "@/lib/utils";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Button } from "@/ui/button";
@@ -16,21 +17,20 @@ import { Badge } from "@/ui/badge";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Checkbox, Secret } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { Switch } from "@/ui/switch";
-import { ErrorState } from "@/ui/states";
+import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
+import { Table, TBody, TD, TR } from "@/ui/table";
 import { Tooltip } from "@/ui/tooltip";
 import { useToast } from "@/ui/toast";
 
 export function AccountPage() {
   const { t } = useTranslation();
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-fg text-xl font-semibold tracking-tight">{t("account.title")}</h1>
-        <p className="text-fg-muted mt-1 text-sm">{t("account.subtitle")}</p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title={t("account.title")} context={t("account.subtitle")} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <LanguageCard />
@@ -40,6 +40,7 @@ export function AccountPage() {
         </div>
         <div className="space-y-4">
           <PasskeysCard />
+          <ConnectedSignInCard />
           <SessionsCard />
         </div>
       </div>
@@ -78,7 +79,7 @@ function PasswordCard() {
       setCurrent("");
       setNext("");
       setConfirm("");
-      toast("success", t("account.password"), t("account.passwordIntro"));
+      toast("success", t("account.passwordChanged"));
     },
   });
 
@@ -199,12 +200,7 @@ function TotpCard() {
   return (
     <Card>
       <CardHeader
-        title={
-          <span className="flex items-center gap-2">
-            <ShieldCheck className="text-fg-subtle size-4" />
-            {t("account.twoFactor")}
-          </span>
-        }
+        title={t("account.twoFactor")}
         description={enabled ? t("account.totpOn") : t("account.totpOff")}
         actions={
           enabled ? (
@@ -217,17 +213,12 @@ function TotpCard() {
               </Button>
             </div>
           ) : (
-            <Button size="sm" variant="primary" loading={enroll.isPending} onClick={() => enroll.mutate()}>
+            <Button size="sm" variant="secondary" loading={enroll.isPending} onClick={() => enroll.mutate()}>
               {t("account.enableTotp")}
             </Button>
           )
         }
       />
-      {enabled && (
-        <CardBody>
-          <Badge tone="success">{t("common.enabled")}</Badge>
-        </CardBody>
-      )}
 
       <Dialog open={setupOpen} onOpenChange={(open) => !open && closeSetup()}>
         {recoveryCodes ? (
@@ -242,7 +233,7 @@ function TotpCard() {
           >
             <div className="grid grid-cols-2 gap-2">
               {recoveryCodes.map((rc) => (
-                <code key={rc} className="bg-bg-subtle border-edge rounded-md border px-2.5 py-1.5 text-center font-mono text-[13px] select-all">
+                <code key={rc} className="bg-bg-subtle border-edge rounded-md border px-2 py-1 text-center font-mono text-xs select-all">
                   {rc}
                 </code>
               ))}
@@ -265,10 +256,10 @@ function TotpCard() {
           >
             <div className="space-y-4">
               <div className="flex justify-center">
-                <img src={enrollment.qr} alt="TOTP QR code" className="border-edge rounded-lg border bg-white p-2" width={180} height={180} />
+                <img src={enrollment.qr} alt={t("account.totpSetup.qrAlt")} className="border-edge rounded-lg border bg-white p-2" width={180} height={180} />
               </div>
               <div>
-                <p className="text-fg-subtle mb-1 text-xs font-medium uppercase">{t("account.totpSetup.secret")}</p>
+                <p className="text-fg mb-1 text-sm font-medium">{t("account.totpSetup.secret")}</p>
                 <Secret value={enrollment.secret} />
               </div>
               <Field label={t("account.totpSetup.enterCode")} error={flowError}>
@@ -279,7 +270,7 @@ function TotpCard() {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder="000000"
-                    className="text-center font-mono tracking-[0.2em]"
+                    className="text-center font-mono"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     onKeyDown={(e) => {
@@ -316,7 +307,7 @@ function TotpCard() {
           setRegenOpen(open);
           if (!open) setFlowError(null);
         }}
-        title={t("account.regenerate")}
+        title={t("account.regenerateTitle")}
         body={t("account.regenerateConfirm")}
         confirmLabel={t("account.regenerate")}
         tone="primary"
@@ -383,49 +374,43 @@ function PasskeysCard() {
   return (
     <Card>
       <CardHeader
-        title={
-          <span className="flex items-center gap-2">
-            <Fingerprint className="text-fg-subtle size-4" />
-            {t("account.passkeysTitle")}
-          </span>
-        }
+        title={t("account.passkeysTitle")}
         description={
           window.isSecureContext ? t("account.passkeysIntro") : t("account.passkeysInsecureContext")
         }
         actions={
           window.isSecureContext ? (
-            <Button size="sm" variant="primary" onClick={() => setNameOpen(true)}>
+            <Button size="sm" variant="secondary" onClick={() => setNameOpen(true)}>
               {t("account.addPasskey")}
             </Button>
           ) : undefined
         }
       />
-      <CardBody className="px-0 py-0">
-        {passkeys.isLoading ? (
-          <SkeletonRows rows={2} className="p-5" />
-        ) : !passkeys.data || passkeys.data.length === 0 ? (
-          <p className="text-fg-subtle px-5 py-6 text-center text-[13px]">{t("account.noPasskeys")}</p>
-        ) : (
-          <ul>
+      {passkeys.isLoading ? (
+        <SkeletonRows rows={2} className="p-4" />
+      ) : !passkeys.data || passkeys.data.length === 0 ? (
+        <EmptyState title={t("account.noPasskeys")} />
+      ) : (
+        <Table className="table-fixed">
+          <TBody>
             {passkeys.data.map((pk) => (
-              <li key={pk.id} className="border-edge flex items-center gap-3 border-b px-5 py-3 last:border-b-0">
-                <Fingerprint className="text-fg-subtle size-4 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-fg truncate text-sm font-medium">{pk.name}</p>
-                  <p className="text-fg-subtle text-xs">
-                    {pk.lastUsedAt
-                      ? t("account.passkeyLastUsed", { when: formatRelative(pk.lastUsedAt) })
-                      : t("account.passkeyNever")}
-                  </p>
-                </div>
-                <Button size="sm" variant="danger-ghost" onClick={() => setRemoving({ id: pk.id, name: pk.name })}>
-                  {t("account.removePasskey")}
-                </Button>
-              </li>
+              <TR key={pk.id}>
+                <TD className="text-fg truncate font-medium">{pk.name}</TD>
+                <TD className="text-fg-muted hidden w-48 truncate text-xs sm:table-cell">
+                  {pk.lastUsedAt
+                    ? t("account.passkeyLastUsed", { when: formatRelative(pk.lastUsedAt) })
+                    : t("account.passkeyNever")}
+                </TD>
+                <TD className="w-32 text-right">
+                  <Button size="sm" variant="danger-ghost" className="whitespace-nowrap" onClick={() => setRemoving({ id: pk.id, name: pk.name })}>
+                    {t("account.removePasskey")}
+                  </Button>
+                </TD>
+              </TR>
             ))}
-          </ul>
-        )}
-      </CardBody>
+          </TBody>
+        </Table>
+      )}
 
       <Dialog open={nameOpen} onOpenChange={setNameOpen}>
         <DialogContent
@@ -460,9 +445,117 @@ function PasskeysCard() {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title={t("account.removePasskey")}
+        title={t("account.removePasskeyTitle")}
         body={removing ? t("account.removePasskeyConfirm", { name: removing.name }) : ""}
         confirmLabel={t("account.removePasskey")}
+        loading={remove.isPending}
+        onConfirm={() => removing && remove.mutate(removing.id)}
+      />
+    </Card>
+  );
+}
+
+// ---- connected sign-in -----------------------------------------------------
+
+function issuerName(issuer: string): string {
+  try {
+    return new URL(issuer).host;
+  } catch {
+    return issuer;
+  }
+}
+
+function ConnectedSignInCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [removing, setRemoving] = useState<UserIdentity | null>(null);
+
+  const config = useQuery({
+    queryKey: ["oidc-login-config"],
+    queryFn: async () => unwrap(await api.GET("/auth/oidc/config")),
+  });
+  const identities = useQuery({
+    queryKey: ["identities"],
+    queryFn: async () => unwrap(await api.GET("/auth/identities")),
+  });
+
+  // The provider returns here with the outcome of a Connect sign-in.
+  useEffect(() => {
+    const outcome = takeQueryParams("oidcConnected", "oidcError");
+    const code = outcome.get("oidcError");
+    if (code) {
+      toast("error", t(`login.oidcError.${code}`, { defaultValue: t("login.oidcError.failed") }));
+    } else if (outcome.has("oidcConnected")) {
+      toast("success", t("account.connectedDone"));
+    }
+  }, [t, toast]);
+
+  const connect = useMutation({
+    mutationFn: async () => unwrap(await api.POST("/auth/oidc/connect")),
+    onSuccess: ({ authUrl }) => window.location.assign(authUrl),
+    onError: (err) => toast("error", isApiError(err) ? err.message : t("common.unknownError")),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/auth/identities/{id}", { params: { path: { id } } })),
+    onSuccess: () => {
+      setRemoving(null);
+      toast("success", t("account.disconnected"));
+      void queryClient.invalidateQueries({ queryKey: ["identities"] });
+    },
+    onError: (err) => {
+      setRemoving(null);
+      toast("error", isApiError(err) ? err.message : t("common.unknownError"));
+    },
+  });
+
+  const linked = identities.data ?? [];
+  if (!config.data?.enabled && linked.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader
+        title={t("account.connectedTitle")}
+        description={t("account.connectedIntro")}
+        actions={
+          config.data?.enabled ? (
+            <Button size="sm" variant="secondary" loading={connect.isPending} onClick={() => connect.mutate()}>
+              {t("account.connectSignIn")}
+            </Button>
+          ) : undefined
+        }
+      />
+      {identities.isLoading ? (
+        <SkeletonRows rows={1} className="p-4" />
+      ) : linked.length === 0 ? (
+        <EmptyState title={t("account.connectedNone")} />
+      ) : (
+        <Table className="table-fixed">
+          <TBody>
+            {linked.map((identity) => (
+              <TR key={identity.id}>
+                <TD className="text-fg truncate font-medium">{issuerName(identity.issuer)}</TD>
+                <TD className="text-fg-muted hidden w-48 truncate text-xs sm:table-cell">
+                  {t("account.connectedSince", { when: formatRelative(identity.createdAt) })}
+                </TD>
+                <TD className="w-32 text-right">
+                  <Button size="sm" variant="danger-ghost" className="whitespace-nowrap" onClick={() => setRemoving(identity)}>
+                    {t("account.disconnect")}
+                  </Button>
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title={t("account.disconnect")}
+        body={removing ? t("account.disconnectConfirm", { name: issuerName(removing.issuer) }) : ""}
+        confirmLabel={t("account.disconnect")}
         loading={remove.isPending}
         onConfirm={() => removing && remove.mutate(removing.id)}
       />
@@ -512,21 +605,17 @@ function NotificationPrefsCard() {
   return (
     <Card>
       <CardHeader
-        title={
-          <span className="flex items-center gap-2">
-            <Bell className="text-fg-subtle size-4" />
-            {t("notifPrefs.title")}
-          </span>
-        }
+        title={t("notifPrefs.title")}
         description={t("notifPrefs.intro")}
       />
       <CardBody className="px-0 py-0">
         {prefs.isLoading ? (
-          <SkeletonRows rows={3} className="p-5" />
+          <SkeletonRows rows={3} className="p-4" />
         ) : prefs.isError ? (
           <ErrorState error={prefs.error} onRetry={() => void prefs.refetch()} />
         ) : (
-          <ul>
+          <Table className="table-fixed">
+            <TBody>
             {(data?.eventTypes ?? []).map((eventType) => {
               const pref = data?.prefs.find((p) => p.eventType === eventType) ?? {
                 eventType,
@@ -535,27 +624,23 @@ function NotificationPrefsCard() {
               };
               const channels = data?.channels ?? [];
               return (
-                <li
-                  key={eventType}
-                  className="border-edge flex items-center gap-3 border-b px-5 py-3 last:border-b-0"
-                >
-                  <p className="text-fg min-w-0 flex-1 text-sm">
+                <TR key={eventType}>
+                  <TD className="text-fg truncate">
                     {t(`notifPrefs.events.${eventType}`, { defaultValue: eventType })}
-                  </p>
+                  </TD>
+                  <TD className="w-40 text-right">
                   {channels.length > 0 && (
                     <Popover>
                       <PopoverTrigger asChild>
-                        <Button size="sm" variant="ghost">
+                        <Button size="sm" variant="ghost" className="whitespace-nowrap">
                           {pref.channelIds.length > 0
                             ? t("notifPrefs.channelCount", { count: pref.channelIds.length })
                             : t("notifPrefs.channels")}
-                          <ChevronDown className="size-3.5" />
+                          <ChevronDown className="size-4" />
                         </Button>
                       </PopoverTrigger>
-                      <PopoverContent className="space-y-2.5">
-                        <p className="text-fg-subtle text-xs font-semibold uppercase">
-                          {t("notifPrefs.channels")}
-                        </p>
+                      <PopoverContent className="space-y-2">
+                        <p className="text-fg-muted text-xs font-medium">{t("notifPrefs.channels")}</p>
                         {channels.map((channel) => (
                           <Checkbox
                             key={channel.id}
@@ -573,6 +658,9 @@ function NotificationPrefsCard() {
                       </PopoverContent>
                     </Popover>
                   )}
+                  </TD>
+                  <TD className="w-14">
+                  <div className="flex justify-end">
                   <Tooltip label={t("notifPrefs.inapp")}>
                     <Switch
                       checked={pref.inapp}
@@ -584,10 +672,13 @@ function NotificationPrefsCard() {
                       }
                     />
                   </Tooltip>
-                </li>
+                  </div>
+                  </TD>
+                </TR>
               );
             })}
-          </ul>
+            </TBody>
+          </Table>
         )}
       </CardBody>
     </Card>
@@ -631,17 +722,17 @@ function SessionsCard() {
           ) : undefined
         }
       />
-      <CardBody className="px-0 py-0">
-        {sessions.isLoading ? (
-          <SkeletonRows rows={2} className="p-5" />
-        ) : (
-          <ul>
+      {sessions.isLoading ? (
+        <SkeletonRows rows={2} className="p-4" />
+      ) : (
+        <Table>
+          <TBody>
             {(sessions.data ?? []).map((sess) => (
               <SessionRow key={sess.id} session={sess} onRevoke={() => revoke.mutate(sess.id)} revoking={revoke.isPending} />
             ))}
-          </ul>
-        )}
-      </CardBody>
+          </TBody>
+        </Table>
+      )}
     </Card>
   );
 }
@@ -659,31 +750,34 @@ function SessionRow({
   const isMobile = /mobile|android|iphone|ipad/i.test(session.userAgent);
   const Icon = isMobile ? Smartphone : Laptop;
   return (
-    <li className="border-edge flex items-center gap-3 border-b px-5 py-3 last:border-b-0">
-      <Icon className="text-fg-subtle size-4 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="text-fg flex items-center gap-2 text-sm font-medium">
-          {browserLabel(session.userAgent)}
+    <TR>
+      <TD>
+        <span className="flex min-w-0 items-center gap-2">
+          <Icon className="text-fg-subtle size-4 shrink-0" />
+          <span className="text-fg truncate font-medium">{browserLabel(session.userAgent, t)}</span>
           {session.current && <Badge tone="accent">{t("account.currentSession")}</Badge>}
-        </p>
-        <p className="text-fg-subtle text-xs">
-          {session.ip} · {t("account.sessionSeen", { when: formatRelative(session.lastSeenAt) })}
-        </p>
-      </div>
-      {!session.current && (
-        <Button size="sm" variant="danger-ghost" loading={revoking} onClick={onRevoke}>
-          {t("account.revoke")}
-        </Button>
-      )}
-    </li>
+        </span>
+      </TD>
+      <TD className="text-fg-muted hidden max-w-32 truncate font-mono text-xs sm:table-cell">{session.ip}</TD>
+      <TD className="text-fg-muted hidden text-xs whitespace-nowrap md:table-cell">
+        {t("account.sessionSeen", { when: formatRelative(session.lastSeenAt) })}
+      </TD>
+      <TD className="w-28 text-right">
+        {!session.current && (
+          <Button size="sm" variant="danger-ghost" className="whitespace-nowrap" loading={revoking} onClick={onRevoke}>
+            {t("account.revoke")}
+          </Button>
+        )}
+      </TD>
+    </TR>
   );
 }
 
-function browserLabel(userAgent: string): string {
+function browserLabel(userAgent: string, t: (key: string) => string): string {
   if (/edg\//i.test(userAgent)) return "Edge";
   if (/firefox/i.test(userAgent)) return "Firefox";
   if (/chrome/i.test(userAgent)) return "Chrome";
   if (/safari/i.test(userAgent)) return "Safari";
-  if (/curl|wget|python|go-http/i.test(userAgent)) return "API client";
-  return userAgent.slice(0, 40) || "Unknown client";
+  if (/curl|wget|python|go-http/i.test(userAgent)) return t("account.apiClient");
+  return userAgent.slice(0, 40) || t("account.unknownClient");
 }

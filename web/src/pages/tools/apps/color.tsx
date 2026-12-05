@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Blend, Check, Contrast, Hash, Palette, Pipette, Shuffle, Sliders, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
@@ -204,9 +205,7 @@ function Chan({
   };
   return (
     <div>
-      <label className="text-fg-subtle mb-1 block text-center text-[11px] font-semibold tracking-wide uppercase">
-        {label}
-      </label>
+      <label className="text-fg-muted mb-1 block text-center text-xs font-medium">{label}</label>
       <Input
         value={shown}
         inputMode={step < 1 ? "decimal" : "numeric"}
@@ -236,6 +235,7 @@ function Chan({
 
 /** The one hex input — accepts every shorthand, reflects alpha as HEX8. */
 function HexField({ rgba, onApply }: { rgba: RGBA; onApply: (c: RGBA) => void }) {
+  const { t } = useTranslation();
   const canonical = rgba.a < 1 ? toHex8(rgba) : toHex(rgba);
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -244,7 +244,7 @@ function HexField({ rgba, onApply }: { rgba: RGBA; onApply: (c: RGBA) => void })
       spellCheck={false}
       autoComplete="off"
       autoCapitalize="off"
-      aria-label="Hex color"
+      aria-label={t("tools.utility.color.hexColor")}
       className="font-mono"
       onFocus={() => setDraft(canonical)}
       onChange={(e) => {
@@ -260,31 +260,32 @@ function HexField({ rgba, onApply }: { rgba: RGBA; onApply: (c: RGBA) => void })
 function Pass({ ok, label }: { ok: boolean; label: string }) {
   return (
     <Badge tone={ok ? "success" : "danger"} className={cn(!ok && "opacity-60")}>
-      {ok ? <Check className="size-3" /> : <X className="size-3" />}
+      {ok ? <Check className="size-4" /> : <X className="size-4" />}
       {label}
     </Badge>
   );
 }
 
 function ContrastLine({ label, bg, color, ratio }: { label: string; bg: string; color: string; ratio: number }) {
+  const { t } = useTranslation();
   return (
     <div className="border-edge flex flex-wrap items-center gap-3 rounded-lg border p-3">
       <div
-        className="flex size-11 shrink-0 items-center justify-center rounded-md text-base font-bold"
+        className="border-edge flex size-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold"
         style={{ background: bg, color }}
       >
         Aa
       </div>
       <div>
-        <div className="text-fg-muted text-[12px]">{label}</div>
-        <div className="text-fg font-mono text-[15px] font-semibold tabular-nums">
+        <div className="text-fg-muted text-xs">{label}</div>
+        <div className="text-fg font-mono text-base font-semibold tabular-nums">
           {ratio.toFixed(2)}
           <span className="text-fg-subtle">:1</span>
         </div>
       </div>
       <span className="flex-1" />
       <div className="flex flex-wrap items-center justify-end gap-1.5">
-        <Pass ok={ratio >= 3} label="AA Large" />
+        <Pass ok={ratio >= 3} label={t("tools.utility.color.aaLarge")} />
         <Pass ok={ratio >= 4.5} label="AA" />
         <Pass ok={ratio >= 7} label="AAA" />
       </div>
@@ -297,6 +298,7 @@ function ContrastLine({ label, bg, color, ratio }: { label: string; bg: string; 
 // ---------------------------------------------------------------------------
 
 export default function Tool() {
+  const { t } = useTranslation();
   const [rgba, setRgba] = useState<RGBA>({ r: 59, g: 130, b: 246, a: 1 });
   const [hsl, setHsl] = useState<HSL>(() => rgbToHsl(59, 130, 246));
 
@@ -371,45 +373,45 @@ export default function Tool() {
         title={
           <span className="flex items-center gap-2">
             <Palette className="text-fg-muted size-4" />
-            Color
+            {t("tools.utility.color.colorTitle")}
           </span>
         }
         right={
           <div className="flex items-center gap-1.5">
             {EyeDropper && (
-              <Button size="sm" variant="ghost" onClick={pickEyedropper} title="Pick a color from anywhere on screen">
-                <Pipette className="size-3.5" />
-                Pick
+              <Button size="sm" variant="ghost" onClick={pickEyedropper} title={t("tools.utility.color.pickHint")}>
+                <Pipette className="size-4" />
+                {t("tools.utility.color.pick")}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={randomize} title="Random color">
-              <Shuffle className="size-3.5" />
-              Random
+            <Button size="sm" variant="ghost" onClick={randomize}>
+              <Shuffle className="size-4" />
+              {t("tools.utility.color.random")}
             </Button>
           </div>
         }
       >
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_1fr]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,14rem)_1fr]">
           {/* Large swatch over a checkerboard */}
-          <div className="border-edge relative h-40 overflow-hidden rounded-xl border" style={CHECKER}>
+          <div className="border-edge relative h-40 overflow-hidden rounded-lg border" style={CHECKER}>
             <div className="absolute inset-0" style={{ backgroundColor: cssRgba(rgba) }} />
             <div
-              className="absolute inset-x-0 top-0 flex h-14 items-center justify-center text-[26px] font-bold"
+              className="absolute inset-x-0 top-0 flex h-14 items-center justify-center text-xl font-semibold"
               style={{ color: onColor }}
             >
               Aa
             </div>
-            <div className="absolute bottom-2 left-2 flex items-center gap-0.5 rounded-md bg-black/45 py-0.5 pr-0.5 pl-2 backdrop-blur-sm">
-              <span className="font-mono text-[12.5px] font-semibold text-white">{hexLabel}</span>
-              <CopyIconButton value={hexLabel} label="Copy hex" className="text-white/80 hover:bg-white/15 hover:text-white" />
+            <div className="absolute bottom-2 left-2 flex items-center gap-0.5 rounded-md bg-black/60 py-0.5 pr-0.5 pl-2">
+              <span className="font-mono text-sm font-semibold text-white">{hexLabel}</span>
+              <CopyIconButton value={hexLabel} label={t("tools.utility.color.copyHex")} className="text-white/80 hover:bg-white/15 hover:text-white" />
             </div>
           </div>
 
           {/* Native picker + alpha */}
           <div className="flex flex-col justify-center gap-3">
             <div>
-              <label htmlFor="hh-picker" className="text-fg-subtle mb-1.5 block text-[12px] font-medium">
-                Picker
+              <label htmlFor="hh-picker" className="text-fg-muted mb-1 block text-xs font-medium">
+                {t("tools.utility.color.picker")}
               </label>
               <input
                 id="hh-picker"
@@ -419,16 +421,16 @@ export default function Tool() {
                   const p = parseHex(e.target.value);
                   if (p) applyRgb({ ...p, a: rgba.a });
                 }}
-                className="border-edge bg-surface h-10 w-full cursor-pointer rounded-md border p-1"
-                aria-label="Native color picker"
+                className="border-edge bg-surface h-8 w-full cursor-pointer rounded-md border p-1"
+                aria-label={t("tools.utility.color.picker")}
               />
             </div>
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="hh-alpha" className="text-fg-subtle text-[12px] font-medium">
-                  Alpha
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="hh-alpha" className="text-fg-muted text-xs font-medium">
+                  {t("tools.utility.color.alpha")}
                 </label>
-                <span className="text-fg-muted font-mono text-[12px] tabular-nums">{fmtA(rgba.a)}</span>
+                <span className="text-fg-muted font-mono text-xs tabular-nums">{fmtA(rgba.a)}</span>
               </div>
               <div className="border-edge relative h-8 overflow-hidden rounded-md border" style={CHECKER}>
                 <div
@@ -444,10 +446,10 @@ export default function Tool() {
                   value={rgba.a}
                   onChange={(e) => setAlpha(parseFloat(e.target.value))}
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  aria-label="Alpha"
+                  aria-label={t("tools.utility.color.alpha")}
                 />
                 <div
-                  className="pointer-events-none absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow ring-1 ring-black/40"
+                  className="pointer-events-none absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-white ring-1 ring-black/40"
                   style={{ left: `calc(${rgba.a} * (100% - 1rem) + 0.5rem)`, backgroundColor: solid }}
                 />
               </div>
@@ -461,22 +463,19 @@ export default function Tool() {
         title={
           <span className="flex items-center gap-2">
             <Sliders className="text-fg-muted size-4" />
-            Edit values
+            {t("tools.utility.color.editValues")}
           </span>
         }
       >
         <div className="space-y-4">
           <div>
-            <label className="text-fg-subtle mb-1.5 block text-[11px] font-semibold tracking-wide uppercase">Hex</label>
+            <label className="text-fg-muted mb-1 block text-xs font-medium">Hex</label>
             <HexField rgba={rgba} onApply={applyRgb} />
-            <p className="text-fg-subtle mt-1 text-[11.5px]">
-              Accepts <span className="font-mono">#rgb</span>, <span className="font-mono">#rgba</span>,{" "}
-              <span className="font-mono">#rrggbb</span> or <span className="font-mono">#rrggbbaa</span> — “#” optional.
-            </p>
+            <p className="text-fg-subtle mt-1 text-xs">{t("tools.utility.color.hexHint")}</p>
           </div>
 
           <div>
-            <label className="text-fg-subtle mb-1.5 block text-[11px] font-semibold tracking-wide uppercase">RGBA</label>
+            <label className="text-fg-muted mb-1 block text-xs font-medium">RGBA</label>
             <div className="grid grid-cols-4 gap-2">
               <Chan label="R" value={rgba.r} min={0} max={255} onCommit={(n) => applyRgb({ ...rgba, r: n })} />
               <Chan label="G" value={rgba.g} min={0} max={255} onCommit={(n) => applyRgb({ ...rgba, g: n })} />
@@ -486,7 +485,7 @@ export default function Tool() {
           </div>
 
           <div>
-            <label className="text-fg-subtle mb-1.5 block text-[11px] font-semibold tracking-wide uppercase">HSLA</label>
+            <label className="text-fg-muted mb-1 block text-xs font-medium">HSLA</label>
             <div className="grid grid-cols-4 gap-2">
               <Chan label="H" value={hsl.h} min={0} max={360} onCommit={(n) => applyHsl({ ...hsl, h: n })} />
               <Chan label="S" value={hsl.s} min={0} max={100} onCommit={(n) => applyHsl({ ...hsl, s: n })} />
@@ -502,14 +501,14 @@ export default function Tool() {
         title={
           <span className="flex items-center gap-2">
             <Hash className="text-fg-muted size-4" />
-            CSS formats
+            {t("tools.utility.color.cssFormats")}
           </span>
         }
-        right={<CopyIconButton value={allFormats} label="Copy all formats" />}
+        right={<CopyIconButton value={allFormats} label={t("tools.utility.color.copyAllFormats")} />}
       >
         <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
           <ResultRow label="HEX" value={hex} />
-          <ResultRow label="HEX8 · with alpha" value={hex8} />
+          <ResultRow label={t("tools.utility.color.hex8")} value={hex8} />
           <ResultRow label="rgb()" value={rgbStr} />
           <ResultRow label="rgba()" value={rgbaStr} />
           <ResultRow label="hsl()" value={hslStr} />
@@ -522,21 +521,18 @@ export default function Tool() {
         title={
           <span className="flex items-center gap-2">
             <Contrast className="text-fg-muted size-4" />
-            Contrast &amp; legibility
+            {t("tools.utility.color.contrastTitle")}
           </span>
         }
       >
         <div className="mb-3">
-          <ResultRow label="Relative luminance" value={lum.toFixed(4)} />
+          <ResultRow label={t("tools.utility.color.luminance")} value={lum.toFixed(4)} />
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <ContrastLine label="On white" bg="#ffffff" color={solid} ratio={cWhite} />
-          <ContrastLine label="On black" bg="#000000" color={solid} ratio={cBlack} />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ContrastLine label={t("tools.utility.color.onWhite")} bg="#ffffff" color={solid} ratio={cWhite} />
+          <ContrastLine label={t("tools.utility.color.onBlack")} bg="#000000" color={solid} ratio={cBlack} />
         </div>
-        <p className="text-fg-subtle mt-3 text-[11.5px] leading-relaxed">
-          WCAG 2.1 — normal text needs 4.5:1 (AA) or 7:1 (AAA); large text needs 3:1 (AA Large). The ratio uses the
-          opaque color, so alpha is not factored in.
-        </p>
+        <p className="text-fg-subtle mt-3 text-xs">{t("tools.utility.color.wcag")}</p>
       </ToolCard>
 
       {/* Tints & shades --------------------------------------------------- */}
@@ -544,10 +540,10 @@ export default function Tool() {
         title={
           <span className="flex items-center gap-2">
             <Blend className="text-fg-muted size-4" />
-            Tints &amp; shades
+            {t("tools.utility.color.tintsTitle")}
           </span>
         }
-        right={<CopyIconButton value={scaleCopy} label="Copy all swatches" />}
+        right={<CopyIconButton value={scaleCopy} label={t("tools.utility.color.copySwatches")} />}
       >
         <div className="flex gap-2 overflow-x-auto pb-1">
           {scale.map((s, i) => (
@@ -555,25 +551,23 @@ export default function Tool() {
               key={i}
               type="button"
               onClick={() => applyRgb({ r: s.r, g: s.g, b: s.b, a: rgba.a })}
-              title={`${s.hex} — click to use`}
+              title={t("tools.utility.color.swatchUse", { hex: s.hex })}
               className="group flex shrink-0 cursor-pointer flex-col items-center gap-1"
             >
               <span
                 className={cn(
-                  "size-12 rounded-md border transition-transform group-hover:scale-105",
-                  s.base ? "border-accent ring-accent/40 ring-2" : "border-edge/60",
+                  "size-12 rounded-md border",
+                  s.base ? "border-accent ring-accent ring-1" : "border-edge group-hover:border-edge-strong",
                 )}
                 style={{ backgroundColor: s.hex }}
               />
-              <span className={cn("font-mono text-[10px]", s.base ? "text-fg font-semibold" : "text-fg-subtle")}>
+              <span className={cn("font-mono text-xs", s.base ? "text-fg font-semibold" : "text-fg-subtle")}>
                 {s.hex}
               </span>
             </button>
           ))}
         </div>
-        <p className="text-fg-subtle mt-2 text-[11.5px]">
-          Mixed toward black (shades) and white (tints). Click any swatch to make it the current color.
-        </p>
+        <p className="text-fg-subtle mt-2 text-xs">{t("tools.utility.color.tintsHint")}</p>
       </ToolCard>
     </div>
   );

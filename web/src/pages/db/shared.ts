@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Database, Leaf, type LucideIcon } from "lucide-react";
 import { api, unwrap, type DbInstance } from "@/lib/api";
 
 /** RBAC/metrics resource for an instance, e.g. "mysql/<id>" or "mongodb/<id>". */
@@ -19,12 +18,6 @@ export function dbDatabaseResource(
 export const engineLabel: Record<DbInstance["engine"], string> = {
   mysql: "MySQL / MariaDB",
   mongodb: "MongoDB",
-};
-
-/** Per-engine icon: the classic cylinder for SQL, Mongo's leaf for MongoDB. */
-export const engineIcon: Record<DbInstance["engine"], LucideIcon> = {
-  mysql: Database,
-  mongodb: Leaf,
 };
 
 /** connectionIdentity renders "user@host" from whatever the server reported. */
@@ -83,21 +76,6 @@ export function useDbObjectSchema(instanceId: string, database: string, object: 
     staleTime: 30_000,
   });
 }
-
-/**
- * Data panes (console results, the browse grid, document lists) are a fixed
- * dark surface in BOTH themes — like a terminal, not a themed card —
- * mirroring the Minecraft console's palette.
- */
-export const PANE = {
-  bg: "#101319",
-  chrome: "#161a22",
-  edge: "#262b36",
-  text: "#ccd2de",
-  dim: "#5b6272",
-  warn: "#fbbf24",
-  error: "#f87171",
-};
 
 /** prettyDocument re-indents an extended-JSON document for display. */
 export function prettyDocument(doc: string): string {

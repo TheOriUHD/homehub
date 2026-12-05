@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Plus, Power, Radio, Server, Trash2, Zap } from "lucide-react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { AlertTriangle, Plus, Power, Trash2 } from "lucide-react";
 import { api, isApiError, unwrap, type ApiSchemas } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState } from "@/ui/states";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { CopyIconButton, ToolCard } from "../kit";
 
@@ -17,7 +18,7 @@ import { CopyIconButton, ToolCard } from "../kit";
  * MAC + broadcast/port kept server-side) or a one-off "quick wake" that
  * fires a magic packet without saving anything. MAC format is validated in
  * the browser for instant feedback; the server validates again and is the
- * authority — its 400s surface inline just like the local checks.
+ * authority, and its 400s surface inline just like the local checks.
  */
 
 type WolTarget = ApiSchemas["WolTarget"];
@@ -28,22 +29,22 @@ const DEFAULT_PORT = "9";
 // Six hex pairs joined by ":" or "-" (mixed separators are rejected below).
 const MAC_RE = /^([0-9a-fA-F]{2}([:-])){5}[0-9a-fA-F]{2}$/;
 
-function macError(raw: string): string | null {
+function macError(t: TFunction, raw: string): string | null {
   const mac = raw.trim();
-  if (!mac) return "Enter a MAC address.";
-  if (!MAC_RE.test(mac)) return "Not a valid MAC — use 6 hex pairs, e.g. AA:BB:CC:DD:EE:FF.";
+  if (!mac) return t("tools.utility.wol.errorMacEmpty");
+  if (!MAC_RE.test(mac)) return t("tools.utility.wol.errorMacInvalid");
   // Guard against a mixed "AA:BB-CC" that the alternation above would allow.
-  if (mac.includes(":") && mac.includes("-")) return "Use one separator throughout — all “:” or all “-”.";
+  if (mac.includes(":") && mac.includes("-")) return t("tools.utility.wol.errorMacMixed");
   return null;
 }
 
 /** Validate an optional port; empty means "use the default". */
-function portError(raw: string): string | null {
+function portError(t: TFunction, raw: string): string | null {
   const v = raw.trim();
   if (!v) return null;
-  if (!/^\d+$/.test(v)) return "Port must be a whole number.";
+  if (!/^\d+$/.test(v)) return t("tools.utility.wol.errorPortNumber");
   const n = Number(v);
-  if (n < 1 || n > 65535) return "Port must be between 1 and 65535.";
+  if (n < 1 || n > 65535) return t("tools.utility.wol.errorPortRange");
   return null;
 }
 
@@ -60,7 +61,7 @@ function InlineError({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      className="border-danger/40 bg-danger-soft/40 text-danger mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px]"
+      className="bg-danger-soft text-danger-soft-fg mt-3 flex items-start gap-2 rounded-md px-3 py-2 text-sm"
     >
       <AlertTriangle className="mt-0.5 size-4 shrink-0" />
       <span className="min-w-0">{message}</span>
@@ -69,6 +70,7 @@ function InlineError({ message }: { message: string }) {
 }
 
 export default function Tool() {
+  const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
 
@@ -89,7 +91,7 @@ export default function Tool() {
       if (v.key === "quick") setQuickError(null);
       else setListError(null);
     },
-    onSuccess: (_res, v) => toast("success", `Magic packet sent to ${v.label}`),
+    onSuccess: (_res, v) => toast("success", t("tools.utility.wol.sent", { name: v.label })),
     onError: (err, v) => {
       const m = msgOf(err);
       if (v.key === "quick") setQuickError(m);
@@ -118,9 +120,9 @@ export default function Tool() {
   const [addTouched, setAddTouched] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
-  const addNameErr = name.trim() ? null : "Give the device a name.";
-  const addMacErr = macError(mac);
-  const addPortErr = portError(port);
+  const addNameErr = name.trim() ? null : t("tools.utility.wol.errorName");
+  const addMacErr = macError(t, mac);
+  const addPortErr = portError(t, port);
   const addValid = !addNameErr && !addMacErr && !addPortErr;
 
   const create = useMutation({
@@ -134,7 +136,7 @@ export default function Tool() {
       return unwrap(await api.POST("/tools/wol/targets", { body }));
     },
     onSuccess: (created) => {
-      toast("success", `Saved ${created.name}`);
+      toast("success", t("tools.utility.wol.saved", { name: created.name }));
       setName("");
       setMac("");
       setBroadcast("");
@@ -163,8 +165,8 @@ export default function Tool() {
   const [qPort, setQPort] = useState("");
   const [qTouched, setQTouched] = useState(false);
 
-  const qMacErr = macError(qMac);
-  const qPortErr = portError(qPort);
+  const qMacErr = macError(t, qMac);
+  const qPortErr = portError(t, qPort);
 
   const submitQuick = () => {
     setQTouched(true);
@@ -182,38 +184,43 @@ export default function Tool() {
     <div className="space-y-4">
       {/* -------- Saved targets -------- */}
       <ToolCard
-        title={
-          <span className="flex items-center gap-2">
-            <Server className="text-fg-muted size-4" />
-            Saved devices
-          </span>
-        }
-        right={list.length > 0 ? <Badge tone="neutral">{list.length}</Badge> : undefined}
+        title={t("tools.utility.wol.savedDevices")}
+        right={list.length > 0 ? <span className="text-fg-muted text-xs tabular-nums">{list.length}</span> : undefined}
+        className="overflow-hidden"
       >
         {targets.isLoading ? (
           <PageLoader className="py-10" />
         ) : targets.isError ? (
           <InlineError message={msgOf(targets.error)} />
         ) : list.length === 0 ? (
-          <EmptyState
-            icon={Radio}
-            title="No saved devices yet"
-            body="Add a device below to keep its MAC handy, then wake it with one click."
-          />
+          <EmptyState className="py-4" title={t("tools.utility.wol.empty")} />
         ) : (
-          <div className="border-edge divide-edge divide-y overflow-hidden rounded-lg border">
-            {list.map((tgt) => (
-              <TargetRow
-                key={tgt.id}
-                target={tgt}
-                waking={isWaking(tgt.id)}
-                deleting={remove.isPending && remove.variables === tgt.id}
-                onWake={() =>
-                  wake.mutate({ key: tgt.id, label: tgt.name, body: { targetId: tgt.id } })
-                }
-                onDelete={() => remove.mutate(tgt.id)}
-              />
-            ))}
+          <div className="border-edge -mx-4 -mb-4 border-t">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{t("common.name")}</TH>
+                  <TH>{t("tools.utility.wol.macAddress")}</TH>
+                  <TH>{t("tools.utility.wol.broadcast")}</TH>
+                  <TH className="text-right">{t("tools.utility.wol.port")}</TH>
+                  <TH />
+                </TR>
+              </THead>
+              <TBody>
+                  {list.map((tgt) => (
+                    <TargetRow
+                      key={tgt.id}
+                      target={tgt}
+                      waking={isWaking(tgt.id)}
+                      deleting={remove.isPending && remove.variables === tgt.id}
+                      onWake={() =>
+                        wake.mutate({ key: tgt.id, label: tgt.name, body: { targetId: tgt.id } })
+                      }
+                      onDelete={() => remove.mutate(tgt.id)}
+                    />
+                  ))}
+              </TBody>
+            </Table>
           </div>
         )}
         {listError && <InlineError message={listError} />}
@@ -221,22 +228,17 @@ export default function Tool() {
 
       {/* -------- Add a device -------- */}
       <ToolCard
-        title={
-          <span className="flex items-center gap-2">
-            <Plus className="text-fg-muted size-4" />
-            Add a device
-          </span>
-        }
+        title={t("tools.utility.wol.addDevice")}
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
             submitAdd();
           }}
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
         >
           <div className="sm:col-span-2">
-            <Field label="Device name" error={addTouched ? addNameErr : null}>
+            <Field label={t("tools.utility.wol.deviceName")} error={addTouched ? addNameErr : null}>
               {(p) => (
                 <Input
                   {...p}
@@ -250,9 +252,9 @@ export default function Tool() {
           </div>
           <div className="sm:col-span-2">
             <Field
-              label="MAC address"
+              label={t("tools.utility.wol.macAddress")}
               error={addTouched ? addMacErr : null}
-              hint={addTouched && addMacErr ? undefined : "AA:BB:CC:DD:EE:FF or AA-BB-CC-DD-EE-FF"}
+              hint={addTouched && addMacErr ? undefined : t("tools.utility.wol.macHint")}
             >
               {(p) => (
                 <Input
@@ -268,7 +270,7 @@ export default function Tool() {
               )}
             </Field>
           </div>
-          <Field label="Broadcast" optional="optional">
+          <Field label={t("tools.utility.wol.broadcast")} optional={t("common.optional")}>
             {(p) => (
               <Input
                 {...p}
@@ -281,7 +283,7 @@ export default function Tool() {
               />
             )}
           </Field>
-          <Field label="Port" optional="optional" error={addTouched ? addPortErr : null}>
+          <Field label={t("tools.utility.wol.port")} optional={t("common.optional")} error={addTouched ? addPortErr : null}>
             {(p) => (
               <Input
                 {...p}
@@ -295,9 +297,9 @@ export default function Tool() {
             )}
           </Field>
           <div className="flex justify-end sm:col-span-2">
-            <Button type="submit" variant="primary" size="sm" loading={create.isPending}>
-              <Plus className="size-3.5" />
-              Add device
+            <Button type="submit" variant="primary" loading={create.isPending}>
+              <Plus className="size-4" />
+              {t("tools.utility.wol.addDeviceButton")}
             </Button>
           </div>
         </form>
@@ -306,17 +308,10 @@ export default function Tool() {
 
       {/* -------- Quick wake -------- */}
       <ToolCard
-        title={
-          <span className="flex items-center gap-2">
-            <Zap className="text-fg-muted size-4" />
-            Quick wake
-          </span>
-        }
+        title={t("tools.utility.wol.quickWake")}
       >
-        <p className="text-fg-muted mb-3 text-[13px]">
-          Fire a magic packet to any MAC without saving it. Broadcast defaults to{" "}
-          <span className="font-mono">{DEFAULT_BROADCAST}</span> and port to{" "}
-          <span className="font-mono">{DEFAULT_PORT}</span>.
+        <p className="text-fg-muted mb-3 text-xs">
+          {t("tools.utility.wol.quickHint", { broadcast: DEFAULT_BROADCAST, port: DEFAULT_PORT })}
         </p>
         <form
           onSubmit={(e) => {
@@ -327,9 +322,9 @@ export default function Tool() {
         >
           <div className="min-w-0 flex-1">
             <Field
-              label="MAC address"
+              label={t("tools.utility.wol.macAddress")}
               error={qTouched ? qMacErr : null}
-              hint={qTouched && qMacErr ? undefined : "6 hex pairs"}
+              hint={qTouched && qMacErr ? undefined : t("tools.utility.wol.macHintShort")}
             >
               {(p) => (
                 <Input
@@ -346,7 +341,7 @@ export default function Tool() {
             </Field>
           </div>
           <div className="sm:w-40">
-            <Field label="Broadcast" optional="optional">
+            <Field label={t("tools.utility.wol.broadcast")} optional={t("common.optional")}>
               {(p) => (
                 <Input
                   {...p}
@@ -361,7 +356,7 @@ export default function Tool() {
             </Field>
           </div>
           <div className="sm:w-24">
-            <Field label="Port" optional="optional" error={qTouched ? qPortErr : null}>
+            <Field label={t("tools.utility.wol.port")} optional={t("common.optional")} error={qTouched ? qPortErr : null}>
               {(p) => (
                 <Input
                   {...p}
@@ -375,16 +370,15 @@ export default function Tool() {
               )}
             </Field>
           </div>
-          <div className="sm:pt-[26px]">
+          <div className="sm:mt-6">
             <Button
               type="submit"
               variant="primary"
-              size="sm"
               loading={isWaking("quick")}
               className="w-full sm:w-auto"
             >
-              <Power className="size-3.5" />
-              Wake now
+              <Power className="size-4" />
+              {t("tools.utility.wol.wakeNow")}
             </Button>
           </div>
         </form>
@@ -409,41 +403,36 @@ function TargetRow({
   onWake: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <div className="group hover:bg-bg-subtle/60 flex items-center gap-3 px-3 py-2.5 transition-colors">
-      <span className="bg-accent-soft text-accent-soft-fg flex size-9 shrink-0 items-center justify-center rounded-lg">
-        <Server className="size-4" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1">
-          <span className="text-fg truncate text-sm font-medium">{target.name}</span>
-          <CopyIconButton value={target.mac} label="Copy MAC" />
-        </div>
-        <p className="text-fg-subtle truncate font-mono text-[12px]">
+    <TR>
+      <TD className="text-fg font-medium">{target.name}</TD>
+      <TD className="text-fg-muted font-mono text-xs">
+        <span className="flex items-center gap-1">
           {target.mac}
-          <span className="text-fg-subtle/70">
-            {" · "}
-            {target.broadcast}:{target.port}
-          </span>
-        </p>
-      </div>
-      <Button size="sm" variant="primary" loading={waking} onClick={onWake}>
-        <Power className="size-3.5" />
-        Wake
-      </Button>
-      <button
-        type="button"
-        onClick={onDelete}
-        disabled={deleting}
-        aria-label={`Delete ${target.name}`}
-        title="Delete"
-        className={cn(
-          "text-fg-subtle hover:text-danger hover:bg-bg-subtle rounded-md p-1.5 transition-colors",
-          "disabled:pointer-events-none disabled:opacity-50",
-        )}
-      >
-        <Trash2 className="size-4" />
-      </button>
-    </div>
+          <CopyIconButton value={target.mac} label={t("tools.utility.wol.copyMac")} />
+        </span>
+      </TD>
+      <TD className="text-fg-muted font-mono text-xs">{target.broadcast}</TD>
+      <TD className="text-fg-muted text-right font-mono text-xs">{target.port}</TD>
+      <TD className="w-px whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1">
+          <Button size="sm" loading={waking} onClick={onWake}>
+            <Power className="size-4" />
+            {t("tools.utility.wol.wake")}
+          </Button>
+          <Button
+            size="icon"
+            variant="danger-ghost"
+            onClick={onDelete}
+            disabled={deleting}
+            aria-label={t("tools.utility.wol.deleteName", { name: target.name })}
+            title={t("common.delete")}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </div>
+      </TD>
+    </TR>
   );
 }

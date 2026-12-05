@@ -29,19 +29,19 @@ export function ChangePasswordPage() {
       ),
     onSuccess: async () => {
       await refresh();
-      void navigate({ to: "/" });
+      void navigate({ to: "/overview" });
     },
   });
 
   if (!loading && !me) return <Navigate to="/login" />;
-  if (!loading && me && !me.user.mustChangePassword) return <Navigate to="/" />;
+  if (!loading && me && !me.user.mustChangePassword) return <Navigate to="/overview" />;
 
   const apiError = change.error && isApiError(change.error) ? change.error.message : null;
 
   return (
     <AuthLayout>
-      <h1 className="text-fg text-lg font-semibold">{t("changePassword.title")}</h1>
-      <p className="text-fg-muted mt-1.5 mb-5 text-[13px]">{t("changePassword.intro")}</p>
+      <h1 className="text-fg text-xl font-semibold">{t("changePassword.title")}</h1>
+      <p className="text-fg-muted mt-1 mb-4 text-sm">{t("changePassword.intro")}</p>
       <form
         className="space-y-4"
         onSubmit={(e) => {

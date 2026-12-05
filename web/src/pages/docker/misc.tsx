@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Database, Download, KeyRound, Layers, Network, Package, RefreshCw, Trash2 } from "lucide-react";
+import { Download, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import {
   api,
   unwrap,
@@ -19,7 +19,7 @@ import { useLiveInvalidate } from "@/lib/live";
 import { formatBytes, formatRelative } from "@/lib/utils";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Badge, StatusText } from "@/ui/badge";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Field } from "@/ui/field";
@@ -30,7 +30,7 @@ import { SkeletonRows } from "@/ui/skeleton";
 import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { Tooltip } from "@/ui/tooltip";
-import { containerStateTone } from "./containers";
+import { containerStateLabel, containerStateTone } from "./containers";
 
 // ---- stacks ----------------------------------------------------------------
 
@@ -39,6 +39,7 @@ export function DockerStacksPage() {
   const { instanceId } = useParams({ from: "/shell/docker/$instanceId/stacks" });
   const { can } = useAuth();
   const canControl = can(`docker/${instanceId}`, "control");
+  const navigate = useNavigate();
 
   const stacks = useQuery({
     queryKey: ["docker", instanceId, "stacks"],
@@ -61,56 +62,73 @@ export function DockerStacksPage() {
   if (stacks.data!.length === 0) {
     return (
       <Card>
-        <EmptyState icon={Layers} title={t("docker.stacks.empty.title")} body={t("docker.stacks.empty.body")} />
+        <EmptyState title={t("docker.stacks.empty.title")} body={t("docker.stacks.empty.body")} />
       </Card>
     );
   }
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="space-y-4">
       {stacks.data!.map((stack) => {
         const containerCount = stack.services.reduce((sum, s) => sum + s.containers.length, 0);
         return (
-          <Card key={stack.project}>
+          <Card key={stack.project} className="overflow-hidden">
             <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  <Layers className="text-fg-subtle size-4" />
-                  {stack.project}
-                </span>
-              }
+              title={stack.project}
               description={t("docker.stacks.summary", { services: stack.services.length, containers: containerCount })}
               actions={
                 canControl ? (
                   <Button variant="secondary" size="sm" onClick={() => setRedeploying(stack)}>
-                    <RefreshCw className="size-3.5" />
+                    <RefreshCw className="size-4" />
                     {t("docker.stacks.redeploy")}
                   </Button>
                 ) : undefined
               }
             />
-            <CardBody className="space-y-3">
-              {stack.services.map((service) => (
-                <div key={service.service}>
-                  <p className="text-fg-subtle mb-1.5 text-xs font-semibold tracking-wide uppercase">{service.service}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {service.containers.map((container) => (
-                      <Link
-                        key={container.id}
-                        to="/docker/$instanceId/containers/$name"
-                        params={{ instanceId, name: container.name }}
-                        className="border-edge text-fg hover:border-accent hover:bg-surface-hover flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
-                      >
-                        <StatusDot
+            <Table>
+              <THead>
+                <tr>
+                  <TH>{t("docker.stacks.service")}</TH>
+                  <TH>{t("docker.containers.columns.container")}</TH>
+                  <TH>{t("docker.containers.columns.state")}</TH>
+                </tr>
+              </THead>
+              <TBody>
+                {stack.services.flatMap((service) =>
+                  service.containers.map((container) => (
+                    <TR
+                      key={container.id}
+                      interactive
+                      onClick={() =>
+                        void navigate({
+                          to: "/docker/$instanceId/containers/$name",
+                          params: { instanceId, name: container.name },
+                        })
+                      }
+                    >
+                      <TD className="text-fg-muted whitespace-nowrap">{service.service}</TD>
+                      <TD className="font-medium">
+                        <Link
+                          to="/docker/$instanceId/containers/$name"
+                          params={{ instanceId, name: container.name }}
+                          className="text-fg hover:text-accent transition-colors"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {container.name}
+                        </Link>
+                      </TD>
+                      <TD>
+                        <StatusText
                           tone={containerStateTone[container.state as keyof typeof containerStateTone] ?? "neutral"}
-                        />
-                        {container.name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </CardBody>
+                        >
+                          {containerStateLabel(t, container.state)}
+                        </StatusText>
+                      </TD>
+                    </TR>
+                  )),
+                )}
+              </TBody>
+            </Table>
           </Card>
         );
       })}
@@ -245,39 +263,35 @@ export function DockerImagesPage() {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader
-          title={t("docker.images.title")}
-          actions={
-            <>
-              <Button variant="secondary" size="sm" loading={check.isPending} onClick={() => check.mutate()}>
-                <RefreshCw className="size-3.5" />
-                {t("docker.images.checkUpdates")}
-              </Button>
-              {canControl && (
-                <Button variant="primary" size="sm" onClick={() => setPullOpen(true)}>
-                  <Download className="size-3.5" />
-                  {t("docker.images.pull")}
-                </Button>
-              )}
-              {canDelete && (
-                <Button variant="danger-ghost" size="sm" onClick={() => setConfirmPrune(true)}>
-                  <Trash2 className="size-3.5" />
-                  {t("docker.images.prune")}
-                </Button>
-              )}
-            </>
-          }
-        />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {canDelete && (
+          <Button variant="danger-ghost" onClick={() => setConfirmPrune(true)}>
+            <Trash2 className="size-4" />
+            {t("docker.images.prune")}
+          </Button>
+        )}
+        <Button variant="secondary" loading={check.isPending} onClick={() => check.mutate()}>
+          <RefreshCw className="size-4" />
+          {t("docker.images.checkUpdates")}
+        </Button>
+        {canControl && (
+          <Button variant="primary" onClick={() => setPullOpen(true)}>
+            <Download className="size-4" />
+            {t("docker.images.pull")}
+          </Button>
+        )}
+      </div>
+
+      <Card className="overflow-hidden">
         <CardBody className="px-0 py-0">
           {images.data!.length === 0 ? (
-            <EmptyState icon={Package} title={t("docker.images.empty.title")} body={t("docker.images.empty.body")} />
+            <EmptyState title={t("docker.images.empty.title")} body={t("docker.images.empty.body")} />
           ) : (
             <Table>
               <THead>
                 <tr>
                   <TH>{t("docker.images.columns.image")}</TH>
-                  <TH>{t("docker.images.columns.size")}</TH>
+                  <TH className="text-right">{t("docker.images.columns.size")}</TH>
                   <TH className="hidden md:table-cell">{t("docker.images.columns.created")}</TH>
                   <TH>{t("docker.images.columns.status")}</TH>
                   {checks && <TH>{t("docker.images.columns.updates")}</TH>}
@@ -295,7 +309,7 @@ export function DockerImagesPage() {
                           <p className="text-fg max-w-72 truncate font-medium">
                             {image.tags[0] ?? t("docker.images.untagged")}
                           </p>
-                          <p className="text-fg-subtle font-mono text-xs">
+                          <p className="text-fg-muted font-mono text-xs">
                             {shortId}
                             {image.tags.length > 1 && (
                               <span className="ml-1.5 font-sans">
@@ -305,14 +319,14 @@ export function DockerImagesPage() {
                           </p>
                         </div>
                       </TD>
-                      <TD className="text-fg-muted whitespace-nowrap">{formatBytes(image.sizeBytes)}</TD>
+                      <TD className="text-fg-muted text-right whitespace-nowrap">{formatBytes(image.sizeBytes)}</TD>
                       <TD className="text-fg-muted hidden whitespace-nowrap md:table-cell">
                         {formatRelative(image.created)}
                       </TD>
                       <TD>
                         <span className="flex gap-1.5">
-                          {image.inUse && <Badge tone="accent">{t("docker.images.inUse")}</Badge>}
-                          {image.dangling && <Badge tone="warning">{t("docker.images.dangling")}</Badge>}
+                          {image.inUse && <StatusText tone="success">{t("docker.images.inUse")}</StatusText>}
+                          {image.dangling && <StatusText tone="warning">{t("docker.images.dangling")}</StatusText>}
                         </span>
                       </TD>
                       {checks && (
@@ -321,13 +335,13 @@ export function DockerImagesPage() {
                             (result.message ? (
                               <Tooltip label={result.message}>
                                 <span className="inline-flex">
-                                  <Badge tone="warning">{t("docker.images.checkFailed")}</Badge>
+                                  <StatusText tone="warning">{t("docker.images.checkFailed")}</StatusText>
                                 </span>
                               </Tooltip>
                             ) : result.updateAvailable ? (
-                              <Badge tone="info">{t("docker.images.updateAvailable")}</Badge>
+                              <StatusText tone="info">{t("docker.images.updateAvailable")}</StatusText>
                             ) : (
-                              <Badge tone="success">{t("docker.images.upToDate")}</Badge>
+                              <StatusText tone="success">{t("docker.images.upToDate")}</StatusText>
                             ))}
                         </TD>
                       )}
@@ -435,7 +449,7 @@ function PullImageDialog({ instanceId, onClose }: { instanceId: string; onClose:
             <Input
               {...p}
               autoFocus
-              className="font-mono text-[13px]"
+              className="font-mono text-xs"
               placeholder="nginx:latest"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
@@ -478,39 +492,47 @@ function RegistriesCard({ instanceId }: { instanceId: string }) {
   });
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader
         title={t("docker.registries.title")}
         description={t("docker.registries.intro")}
         actions={
-          <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
-            <KeyRound className="size-3.5" />
+          <Button variant="secondary" onClick={() => setAddOpen(true)}>
+            <KeyRound className="size-4" />
             {t("docker.registries.add")}
           </Button>
         }
       />
       <CardBody className="px-0 py-0">
         {registries.isLoading ? (
-          <SkeletonRows rows={2} className="px-5 py-4" />
+          <SkeletonRows rows={2} className="px-4 py-3" />
         ) : registries.isError ? (
           <ErrorState error={registries.error} onRetry={() => void registries.refetch()} className="py-8" />
         ) : registries.data!.length === 0 ? (
-          <p className="text-fg-subtle px-5 py-8 text-center text-[13px]">{t("docker.registries.empty")}</p>
+          <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("docker.registries.empty")}</p>
         ) : (
-          <ul>
-            {registries.data!.map((cred) => (
-              <li key={cred.registry} className="border-edge flex items-center gap-3 border-b px-5 py-3 last:border-b-0">
-                <KeyRound className="text-fg-subtle size-4 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-fg truncate font-mono text-[13px] font-medium">{cred.registry}</p>
-                  <p className="text-fg-subtle text-xs">{cred.username}</p>
-                </div>
-                <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(cred)}>
-                  {t("docker.registries.remove")}
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <Table>
+            <THead>
+              <tr>
+                <TH>{t("docker.registries.registry")}</TH>
+                <TH>{t("docker.registries.username")}</TH>
+                <TH className="w-10" />
+              </tr>
+            </THead>
+            <TBody>
+              {registries.data!.map((cred) => (
+                <TR key={cred.registry}>
+                  <TD className="text-fg font-mono text-xs">{cred.registry}</TD>
+                  <TD className="text-fg-muted">{cred.username}</TD>
+                  <TD className="text-right whitespace-nowrap">
+                    <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(cred)}>
+                      {t("docker.registries.remove")}
+                    </Button>
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
         )}
       </CardBody>
 
@@ -574,7 +596,7 @@ function AddRegistryDialog({ instanceId, onClose }: { instanceId: string; onClos
         <div className="space-y-4">
           <Field label={t("docker.registries.registry")} hint={t("docker.registries.registryHint")}>
             {(p) => (
-              <Input {...p} autoFocus className="font-mono text-[13px]" placeholder="ghcr.io" value={registry} onChange={(e) => setRegistry(e.target.value)} />
+              <Input {...p} autoFocus className="font-mono text-xs" placeholder="ghcr.io" value={registry} onChange={(e) => setRegistry(e.target.value)} />
             )}
           </Field>
           <Field label={t("docker.registries.username")}>
@@ -646,21 +668,18 @@ export function DockerVolumesPage() {
   }
 
   return (
-    <Card>
-      <CardHeader
-        title={t("docker.volumes.title")}
-        actions={
-          canDelete ? (
-            <Button variant="danger-ghost" size="sm" onClick={() => setConfirmPrune(true)}>
-              <Trash2 className="size-3.5" />
-              {t("docker.volumes.prune")}
-            </Button>
-          ) : undefined
-        }
-      />
-      <CardBody className="px-0 py-0">
+    <div className="space-y-4">
+      {canDelete && (
+        <div className="flex justify-end">
+          <Button variant="danger-ghost" onClick={() => setConfirmPrune(true)}>
+            <Trash2 className="size-4" />
+            {t("docker.volumes.prune")}
+          </Button>
+        </div>
+      )}
+      <Card className="overflow-hidden">
         {volumes.data!.length === 0 ? (
-          <EmptyState icon={Database} title={t("docker.volumes.empty.title")} body={t("docker.volumes.empty.body")} />
+          <EmptyState title={t("docker.volumes.empty.title")} body={t("docker.volumes.empty.body")} />
         ) : (
           <Table>
             <THead>
@@ -678,7 +697,7 @@ export function DockerVolumesPage() {
                   <TD>
                     <div className="min-w-0">
                       <p className="text-fg max-w-72 truncate font-medium">{volume.name}</p>
-                      <p className="text-fg-subtle text-xs">{volume.driver}</p>
+                      <p className="text-fg-muted text-xs">{volume.driver}</p>
                     </div>
                   </TD>
                   <TD className="text-fg-muted hidden max-w-72 truncate font-mono text-xs md:table-cell">
@@ -689,9 +708,9 @@ export function DockerVolumesPage() {
                   </TD>
                   <TD>
                     {volume.inUse ? (
-                      <Badge tone="accent">{t("docker.volumes.inUse")}</Badge>
+                      <StatusText tone="success">{t("docker.volumes.inUse")}</StatusText>
                     ) : (
-                      <Badge tone="neutral">{t("docker.volumes.unused")}</Badge>
+                      <StatusText tone="neutral">{t("docker.volumes.unused")}</StatusText>
                     )}
                   </TD>
                   {canDelete && (
@@ -715,7 +734,7 @@ export function DockerVolumesPage() {
             </TBody>
           </Table>
         )}
-      </CardBody>
+      </Card>
 
       <ConfirmDialog
         open={confirmPrune}
@@ -735,7 +754,7 @@ export function DockerVolumesPage() {
         loading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.name)}
       />
-    </Card>
+    </div>
   );
 }
 
@@ -782,9 +801,9 @@ export function DockerNetworksPage() {
   }
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       {networks.data!.length === 0 ? (
-        <EmptyState icon={Network} title={t("docker.networks.empty.title")} body={t("docker.networks.empty.body")} />
+        <EmptyState title={t("docker.networks.empty.title")} body={t("docker.networks.empty.body")} />
       ) : (
         <Table>
           <THead>
@@ -792,7 +811,7 @@ export function DockerNetworksPage() {
               <TH>{t("docker.networks.columns.network")}</TH>
               <TH>{t("docker.networks.columns.driver")}</TH>
               <TH className="hidden sm:table-cell">{t("docker.networks.columns.scope")}</TH>
-              <TH className="hidden md:table-cell">{t("docker.networks.columns.containers")}</TH>
+              <TH className="hidden text-right md:table-cell">{t("docker.networks.columns.containers")}</TH>
               {canDelete && <TH className="w-10" />}
             </tr>
           </THead>
@@ -801,14 +820,13 @@ export function DockerNetworksPage() {
               <TR key={network.id}>
                 <TD>
                   <span className="text-fg flex items-center gap-2 font-medium">
-                    <Network className="text-fg-subtle size-4" />
                     {network.name}
                     {network.builtin && <Badge tone="neutral">{t("docker.networks.builtin")}</Badge>}
                   </span>
                 </TD>
                 <TD className="text-fg-muted">{network.driver}</TD>
                 <TD className="text-fg-muted hidden sm:table-cell">{network.scope}</TD>
-                <TD className="text-fg-muted hidden md:table-cell">{network.containers}</TD>
+                <TD className="text-fg-muted hidden text-right md:table-cell">{network.containers}</TD>
                 {canDelete && (
                   <TD>
                     {!network.builtin && (

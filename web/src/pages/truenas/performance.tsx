@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ChartSpline, ThermometerSun } from "lucide-react";
+import { ChartSpline } from "lucide-react";
 import { useMetricSeries } from "@/lib/metrics";
 import type { TruenasDisk } from "@/lib/api";
 import { formatBytes } from "@/lib/utils";
@@ -118,7 +118,7 @@ function StatsGrid({ instanceId }: { instanceId: string }) {
     <div className="grid gap-4 lg:grid-cols-2">
       {cpuPoints.length > 0 && (
         <Card className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
+          <p className="text-fg mb-2 text-base font-semibold">
             {t("truenas.stats.cpu")}
           </p>
           <TimeSeriesChart points={cpuPoints} kind="percent" height={170} />
@@ -126,7 +126,7 @@ function StatsGrid({ instanceId }: { instanceId: string }) {
       )}
       {loadSeries.length > 0 && (
         <Card className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
+          <p className="text-fg mb-2 text-base font-semibold">
             {t("truenas.stats.load")}
           </p>
           <MultiSeriesChart series={loadSeries} height={170} />
@@ -134,7 +134,7 @@ function StatsGrid({ instanceId }: { instanceId: string }) {
       )}
       {memSeries.length > 0 && (
         <Card className="p-4 lg:col-span-2">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
+          <p className="text-fg mb-2 text-base font-semibold">
             {t("truenas.stats.memory", {
               total: data.totalMemoryBytes > 0 ? formatBytes(data.totalMemoryBytes) : "",
             })}
@@ -161,7 +161,7 @@ function PoolCapacityCard({ instanceId, pool }: { instanceId: string; pool: stri
 
   return (
     <Card className="p-4">
-      <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
+      <p className="text-fg mb-2 text-base font-semibold">
         {t("truenas.performance.poolCapacity", { pool })}
       </p>
       {points.length === 0 ? (
@@ -190,7 +190,7 @@ function DiskTemperatureCard({ instanceId, disks }: { instanceId: string; disks:
 
   return (
     <Card className="p-4">
-      <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
+      <p className="text-fg mb-2 text-base font-semibold">
         {t("truenas.performance.diskTemps")}
       </p>
       {disks.map((disk, i) => (
@@ -205,8 +205,7 @@ function DiskTemperatureCard({ instanceId, disks }: { instanceId: string; disks:
       {hasData ? (
         <MultiSeriesChart series={ordered} height={220} />
       ) : unavailable ? (
-        <div className="text-fg-subtle flex h-[120px] flex-col items-center justify-center gap-1.5 text-[13px]">
-          <ThermometerSun className="size-5" />
+        <div className="text-fg-muted flex h-30 items-center justify-center text-sm">
           {t("truenas.performance.tempsUnavailable")}
         </div>
       ) : (
@@ -246,7 +245,7 @@ function DiskTempLoader({
 function ChartCollecting() {
   const { t } = useTranslation();
   return (
-    <div className="text-fg-subtle flex h-[150px] items-center justify-center text-[13px]">
+    <div className="text-fg-muted flex h-[150px] items-center justify-center text-sm">
       {t("truenas.performance.collecting")}
     </div>
   );

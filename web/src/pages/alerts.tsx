@@ -14,8 +14,9 @@ import {
 import { useAuth } from "@/lib/auth";
 import { formatMetricValue } from "@/lib/metrics";
 import { Card } from "@/ui/card";
-import { Badge, StatusDot } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
+import { PageHeader } from "@/ui/page-header";
 import { Input } from "@/ui/input";
 import { Field } from "@/ui/field";
 import { Switch } from "@/ui/switch";
@@ -28,6 +29,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 
 const severityTone = { info: "info", warning: "warning", error: "danger" } as const;
+const stateTone: Record<string, "success" | "danger" | "neutral"> = { ok: "success", firing: "danger", unknown: "neutral" };
 
 const SUSTAINED_PRESETS = [60, 120, 300, 900, 3600];
 
@@ -115,38 +117,38 @@ export function AlertsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("alerts.title")}</h1>
-          <p className="text-fg-muted mt-1 text-sm">{t("alerts.subtitle")}</p>
-        </div>
-        {canCreate && (
-          <Button
-            variant="primary"
-            onClick={() => {
-              setEditing(null);
-              setEditorOpen(true);
-            }}
-          >
-            {t("alerts.add")}
-          </Button>
-        )}
-      </div>
+    <div>
+      <PageHeader
+        title={t("alerts.title")}
+        context={t("alerts.subtitle")}
+        actions={
+          canCreate ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setEditorOpen(true);
+              }}
+            >
+              {t("alerts.add")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       <Card>
         {rules.isLoading ? (
-          <SkeletonRows rows={4} className="p-5" />
+          <SkeletonRows rows={4} className="p-4" />
         ) : rules.isError ? (
           <ErrorState error={rules.error} onRetry={() => void rules.refetch()} />
         ) : (rules.data ?? []).length === 0 ? (
           <EmptyState
             icon={BellRing}
             title={t("alerts.empty.title")}
-            body={t("alerts.empty.body")}
             action={
-              <Link to="/history" className="text-accent text-[13px] font-medium hover:underline">
-                {t("alerts.empty.action")} →
+              <Link to="/history" className="text-accent text-sm font-medium hover:underline">
+                {t("alerts.empty.action")}
               </Link>
             }
           />
@@ -169,23 +171,14 @@ export function AlertsPage() {
                 return (
                   <TR key={rule.id}>
                     <TD>
-                      {rule.state === "firing" ? (
-                        <Badge tone="danger" title={stateChangedTitle(rule.stateChangedAt)}>
-                          <StatusDot tone="danger" pulse />
-                          {t("alerts.state.firing")}
-                        </Badge>
-                      ) : rule.state === "ok" ? (
-                        <Badge tone="success" title={stateChangedTitle(rule.stateChangedAt)}>
-                          {t("alerts.state.ok")}
-                        </Badge>
-                      ) : (
-                        <Badge tone="neutral" title={stateChangedTitle(rule.stateChangedAt)}>
-                          {t("alerts.state.unknown")}
-                        </Badge>
-                      )}
+                      <span title={stateChangedTitle(rule.stateChangedAt)}>
+                        <StatusText tone={stateTone[rule.state] ?? "neutral"}>
+                          {t(`alerts.state.${rule.state}`)}
+                        </StatusText>
+                      </span>
                     </TD>
                     <TD>
-                      <span className="text-fg font-medium">{rule.name}</span>
+                      <span className="text-fg font-medium whitespace-nowrap">{rule.name}</span>
                     </TD>
                     <TD className="hidden max-w-56 lg:table-cell">
                       <code className="text-fg-muted block truncate font-mono text-xs">
@@ -194,9 +187,9 @@ export function AlertsPage() {
                     </TD>
                     <TD className="text-fg-muted whitespace-nowrap">{conditionText(rule)}</TD>
                     <TD className="hidden md:table-cell">
-                      <Badge tone={severityTone[rule.severity]}>
+                      <StatusText tone={severityTone[rule.severity]}>
                         {t(`alerts.severity.${rule.severity}`)}
-                      </Badge>
+                      </StatusText>
                     </TD>
                     <TD>
                       <Switch
@@ -210,7 +203,7 @@ export function AlertsPage() {
                       {canConfigure && (
                         <span className="flex justify-end gap-1">
                           <Button
-                            size="icon"
+                            size="sm"
                             variant="ghost"
                             aria-label={t("common.edit")}
                             onClick={() => {
@@ -218,15 +211,15 @@ export function AlertsPage() {
                               setEditorOpen(true);
                             }}
                           >
-                            <Pencil className="size-3.5" />
+                            <Pencil className="size-4" />
                           </Button>
                           <Button
-                            size="icon"
+                            size="sm"
                             variant="danger-ghost"
                             aria-label={t("common.delete")}
                             onClick={() => setDeleting(rule)}
                           >
-                            <Trash2 className="size-3.5" />
+                            <Trash2 className="size-4" />
                           </Button>
                         </span>
                       )}
@@ -482,7 +475,7 @@ export function AlertRuleEditor({
                     onChange={(e) => setThreshold(e.target.value)}
                   />
                   {unitHint && (
-                    <span className="text-fg-subtle shrink-0 text-[13px]">{unitHint}</span>
+                    <span className="text-fg-muted shrink-0 text-sm">{unitHint}</span>
                   )}
                 </div>
               )}

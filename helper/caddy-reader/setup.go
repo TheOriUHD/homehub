@@ -17,8 +17,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"net/http"
 	"os"
+	"net/http"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -195,7 +195,7 @@ func currentlyWritable() bool {
 	return err == nil && strings.Contains(string(env), "--writable")
 }
 
-/** Keep the existing token on an upgrade, so HomeHub stays connected. */
+/** Keep the existing token on an upgrade, so devtracker stays connected. */
 func existingToken() string {
 	data, err := os.ReadFile(envPath)
 	if err != nil {
@@ -228,8 +228,8 @@ func unitFile(writable bool, envFiles []string) string {
 
 	var b strings.Builder
 	b.WriteString(`[Unit]
-Description=caddy-reader — HomeHub's window onto the local Caddy config
-Documentation=https://github.com/TheOriUHD/homehub/blob/main/helper/README.md
+Description=caddy-reader — devtracker's window onto the local Caddy config
+Documentation=https://github.com/TheOriUHD/devtracker/blob/main/helper/README.md
 After=network-online.target caddy.service
 Wants=network-online.target
 
@@ -303,7 +303,7 @@ WantedBy=multi-user.target
 
 func envFileText(token, caddyfile, caddyBin, listen, admin string) string {
 	return fmt.Sprintf(`# caddy-reader — written by: caddy-reader install
-# The token HomeHub uses. Treat it like a password.
+# The token devtracker uses. Treat it like a password.
 READER_TOKEN=%s
 READER_LISTEN=%s
 # Where Caddy's admin API is. The default is right unless you moved it.
@@ -378,7 +378,7 @@ func setup(args []string) int {
 		return 1
 	}
 
-	banner("caddy-reader "+Version, "HomeHub's window onto your Caddy")
+	banner("caddy-reader "+Version, "devtracker's window onto your Caddy")
 
 	// --- 1. what is already here ---------------------------------------------
 
@@ -441,7 +441,7 @@ func setup(args []string) int {
 		listen = ask(reader, "listen on", listen)
 
 		fmt.Println()
-		section("May HomeHub change your sites?")
+		section("May devtracker change your sites?")
 		note("no    a read-only list. The service gets no privileges at all.\n" +
 			"yes   add, edit and remove sites from the browser. The service runs\n" +
 			"      as the owner of your Caddy config so it can replace the file.")
@@ -496,7 +496,7 @@ func setup(args []string) int {
 		}
 	}
 	if reused {
-		found(true, "token", "kept from last time", "HomeHub stays connected")
+		found(true, "token", "kept from last time", "devtracker stays connected")
 	} else {
 		found(true, "token", "generated", "32 bytes")
 	}
@@ -575,7 +575,7 @@ func setup(args []string) int {
 		return 1
 	}
 
-	panel("In HomeHub: Integrations → Connect a Caddy host", [][2]string{
+	panel("In devtracker: Integrations → Connect a Caddy host", [][2]string{
 		{"Address", fmt.Sprintf("http://%s:%s", primaryAddress(), port)},
 		{"Code   ", bold(spaced(code))},
 		{"Access ", access},

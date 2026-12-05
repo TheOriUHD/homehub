@@ -34,6 +34,15 @@ func (c *Client) NodeTasks(ctx context.Context, node string, limit int) ([]Task,
 	return tasks, err
 }
 
+// NodeReplication returns the state of the replication jobs running from a
+// node. fail_count is only available here: /cluster/replication holds the job
+// definitions, not their results.
+func (c *Client) NodeReplication(ctx context.Context, node string) ([]ReplicationJob, error) {
+	var jobs []ReplicationJob
+	err := c.get(ctx, joinPath("nodes", node, "replication"), nil, &jobs)
+	return jobs, err
+}
+
 // TaskStatus returns the current state of a task by UPID.
 func (c *Client) TaskStatus(ctx context.Context, node, upid string) (TaskStatus, error) {
 	var st TaskStatus

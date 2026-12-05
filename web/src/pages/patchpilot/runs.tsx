@@ -6,12 +6,13 @@ import { ChevronRight, History, Terminal } from "lucide-react";
 import type { PatchpilotHostRun, PatchpilotRun } from "@/lib/api";
 import { live } from "@/lib/ws";
 import { cn, formatRelative } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Badge, StatusDot, StatusText } from "@/ui/badge";
 import { Card } from "@/ui/card";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
+import { HostRunSafety } from "./host-run-safety";
 import { ppTopic, runStatusTone, usePatchpilotRunDetail, usePatchpilotRuns } from "./shared";
 
 /**
@@ -38,14 +39,11 @@ export function PatchpilotRunsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-fg text-[17px] font-semibold">{t("patchpilot.runs.title")}</h1>
-
       {rows.length === 0 ? (
         <Card>
           <EmptyState
             icon={History}
             title={t("patchpilot.runs.empty.title")}
-            body={t("patchpilot.runs.empty.body")}
           />
         </Card>
       ) : (
@@ -78,28 +76,19 @@ export function PatchpilotRunsPage() {
 /** One row of the run history table. */
 function RunRow({ run, onOpen }: { run: PatchpilotRun; onOpen: () => void }) {
   const { t } = useTranslation();
-  const running = run.status === "running";
   const tone = runStatusTone(run.status);
   const statusLabel = t(`patchpilot.status.${run.status}`, { defaultValue: run.status });
 
   return (
     <TR interactive onClick={onOpen}>
-      <TD className="text-fg text-[13px] whitespace-nowrap">{formatRelative(run.startedAt)}</TD>
-      <TD>
-        <Badge tone={run.trigger === "scheduled" ? "info" : "neutral"}>
-          {t(`patchpilot.runs.trigger.${run.trigger}`, { defaultValue: run.trigger })}
-        </Badge>
+      <TD className="text-fg whitespace-nowrap">{formatRelative(run.startedAt)}</TD>
+      <TD className="text-fg-muted whitespace-nowrap">
+        {t(`patchpilot.runs.trigger.${run.trigger}`, { defaultValue: run.trigger })}
       </TD>
       <TD>
-        <span className="flex items-center gap-2 text-[13px]">
-          <StatusDot tone={tone} pulse={running} />
-          <span className="text-fg">{statusLabel}</span>
-          {running && (
-            <span className="text-fg-subtle text-[12px]">{t("patchpilot.runs.running")}</span>
-          )}
-        </span>
+        <StatusText tone={tone}>{statusLabel}</StatusText>
       </TD>
-      <TD className="text-fg-muted text-[13px]">{run.summary}</TD>
+      <TD className="text-fg-muted">{run.summary}</TD>
     </TR>
   );
 }
@@ -158,31 +147,28 @@ function RunDetailDialog({ instanceId, listRun }: { instanceId: string; listRun:
       {/* Run header */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <StatusDot tone={tone} pulse={running} />
-          <span className="text-fg text-[14px] font-semibold">{statusLabel}</span>
-          {running && (
-            <span className="text-fg-subtle text-[12px]">{t("patchpilot.runs.running")}</span>
-          )}
-          <Badge tone={run.trigger === "scheduled" ? "info" : "neutral"}>
+          <StatusDot tone={tone} />
+          <span className="text-fg text-base font-semibold">{statusLabel}</span>
+          <span className="text-fg-muted text-xs">
             {t(`patchpilot.runs.trigger.${run.trigger}`, { defaultValue: run.trigger })}
-          </Badge>
+          </span>
         </div>
-        <p className="text-fg-muted text-[13px]">{run.summary}</p>
-        <p className="text-fg-subtle flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+        <p className="text-fg-muted text-sm">{run.summary}</p>
+        <p className="text-fg-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
           <span>
-            {t("patchpilot.runs.startedAt", { defaultValue: "Started" })}: {formatRelative(run.startedAt)}
+            {t("patchpilot.runs.startedAt")}: {formatRelative(run.startedAt)}
           </span>
           {run.finishedAt && (
             <span>
-              {t("patchpilot.runs.finishedAt", { defaultValue: "Finished" })}: {formatRelative(run.finishedAt)}
+              {t("patchpilot.runs.finishedAt")}: {formatRelative(run.finishedAt)}
             </span>
           )}
         </p>
       </div>
 
       {/* Per-host breakdown */}
-      <div className="mt-5 space-y-3">
-        <h3 className="text-fg text-[13px] font-semibold">{t("patchpilot.runs.hostRuns")}</h3>
+      <div className="mt-4 space-y-2">
+        <h3 className="text-fg text-sm font-semibold">{t("patchpilot.runs.hostRuns")}</h3>
         {detail.isLoading && hostRuns.length === 0 ? (
           <PageLoader />
         ) : detail.isError ? (
@@ -193,6 +179,7 @@ function RunDetailDialog({ instanceId, listRun }: { instanceId: string; listRun:
           hostRuns.map((hostRun, i) => (
             <HostRunCard
               key={hostRun.id ?? i}
+              instanceId={instanceId}
               hostRun={hostRun}
               liveLines={liveLines[hostRun.id] ?? []}
             />
@@ -204,7 +191,15 @@ function RunDetailDialog({ instanceId, listRun }: { instanceId: string; listRun:
 }
 
 /** One host's slice of the run: status header plus a collapsible log. */
-function HostRunCard({ hostRun, liveLines }: { hostRun: PatchpilotHostRun; liveLines: string[] }) {
+function HostRunCard({
+  instanceId,
+  hostRun,
+  liveLines,
+}: {
+  instanceId: string;
+  hostRun: PatchpilotHostRun;
+  liveLines: string[];
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const tone = runStatusTone(hostRun.status);
@@ -216,42 +211,40 @@ function HostRunCard({ hostRun, liveLines }: { hostRun: PatchpilotHostRun; liveL
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-        <StatusDot tone={tone} pulse={hostRun.status === "running"} />
-        <span className="text-fg text-[13px] font-semibold">{hostRun.hostName}</span>
-        <Badge tone="neutral">
-          {t("patchpilot.runs.packages", {
-            defaultValue: "{{count}} upgraded",
-            count: hostRun.packagesUpgraded,
-          })}
-        </Badge>
-        {hostRun.rebootRequired && (
-          <Badge tone="warning">
-            {t("patchpilot.runs.rebootRequired", { defaultValue: "Reboot required" })}
-          </Badge>
-        )}
+        <StatusDot tone={tone} />
+        <span className="text-fg text-sm font-medium">{hostRun.hostName}</span>
+        <span className="text-fg-muted text-xs">
+          {t("patchpilot.runs.packages", { count: hostRun.packagesUpgraded })}
+        </span>
+        {hostRun.rebootRequired && <Badge tone="warning">{t("patchpilot.runs.rebootRequired")}</Badge>}
         {hostRun.errorSummary && (
-          <span className="text-fg-subtle min-w-0 truncate text-[12px]">{hostRun.errorSummary}</span>
+          <span className="text-fg-muted min-w-0 truncate text-xs">{hostRun.errorSummary}</span>
         )}
       </div>
+      {(hostRun.snapshotState || hostRun.healthState || hostRun.rollbackState) && (
+        <div className="px-4 pb-3">
+          <HostRunSafety instanceId={instanceId} hostRun={hostRun} />
+        </div>
+      )}
 
       <div className="border-edge border-t">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="text-fg-muted hover:text-fg flex w-full items-center gap-1.5 px-4 py-2 text-left text-[12px] font-medium transition-colors"
+          className="text-fg-muted hover:text-fg flex w-full cursor-pointer items-center gap-1 px-4 py-2 text-left text-xs font-medium transition-colors"
         >
-          <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />
-          <Terminal className="size-3.5" />
+          <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
+          <Terminal className="size-4" />
           {t("patchpilot.runs.log")}
         </button>
         {open && (
           <div className="px-4 pb-3">
             {log ? (
-              <pre className="bg-surface max-h-96 overflow-auto rounded-md p-3 font-mono text-[12px] whitespace-pre-wrap">
+              <pre className="bg-bg-subtle max-h-96 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap">
                 {log}
               </pre>
             ) : (
-              <p className="text-fg-subtle text-[12px]">{t("patchpilot.runs.noLog")}</p>
+              <p className="text-fg-subtle text-xs">{t("patchpilot.runs.noLog")}</p>
             )}
           </div>
         )}

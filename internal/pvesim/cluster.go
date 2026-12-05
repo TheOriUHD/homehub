@@ -19,12 +19,12 @@ func (s *Server) getClusterStatus(w http.ResponseWriter, _ *http.Request) {
 	defer s.mu.Unlock()
 	items := []j{{
 		"type": "cluster", "id": "cluster", "name": "homelab",
-		"quorate": 1, "version": 2, "nodes": len(s.nodes),
+		"quorate": boolToInt(s.quorate), "version": 2, "nodes": len(s.nodes),
 	}}
 	for i, n := range s.nodes {
 		items = append(items, j{
 			"type": "node", "id": "node/" + n.name, "name": n.name,
-			"nodeid": i + 1, "online": 1, "local": boolToInt(i == 0),
+			"nodeid": i + 1, "online": boolToInt(!s.offline[n.name]), "local": boolToInt(i == 0),
 			"ip": n.ip, "level": "",
 		})
 	}

@@ -23,6 +23,7 @@ import { AlertRuleEditor } from "@/pages/alerts";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { Skeleton, SkeletonRows } from "@/ui/skeleton";
 import { Tooltip } from "@/ui/tooltip";
@@ -246,7 +247,7 @@ export function HistoryPage() {
             <div key={group.prefix}>
               <button
                 type="button"
-                className="text-fg hover:bg-surface-hover flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium transition-colors"
+                className="text-fg hover:bg-surface-hover flex w-full cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium transition-colors"
                 aria-expanded={!isCollapsed}
                 onClick={() =>
                   setCollapsed((prev) => {
@@ -256,7 +257,7 @@ export function HistoryPage() {
                   })
                 }
               >
-                <Chevron className="text-fg-subtle size-3.5 shrink-0" />
+                <Chevron className="text-fg-subtle size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate text-left">{group.label}</span>
                 <span className="text-fg-subtle text-xs">{group.entries.length}</span>
               </button>
@@ -281,7 +282,7 @@ export function HistoryPage() {
                                 // and stops recording. Without this the picker
                                 // offers dead series as if they were live, and
                                 // choosing one just draws an empty chart.
-                                <span className="text-fg-subtle ml-1.5 font-sans not-italic">
+                                <span className="text-fg-subtle ml-1 font-sans">
                                   · {t("history.stale", { since: stale })}
                                 </span>
                               )}
@@ -291,7 +292,7 @@ export function HistoryPage() {
                         {sel && (
                           <span
                             aria-hidden
-                            className="ml-auto size-2 shrink-0 rounded-full"
+                            className="ml-auto size-2 shrink-0 rounded-sm"
                             style={{ background: `var(--hh-series-${sel.colorIdx})` }}
                           />
                         )}
@@ -308,15 +309,12 @@ export function HistoryPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-fg text-xl font-semibold tracking-tight">{t("history.title")}</h1>
-        <p className="text-fg-muted mt-1 text-sm">{t("history.subtitle")}</p>
-      </div>
+    <div>
+      <PageHeader title={t("history.title")} context={t("history.subtitle")} />
 
       {catalog.isLoading ? (
         <Card>
-          <SkeletonRows rows={5} className="p-5" />
+          <SkeletonRows rows={5} className="p-4" />
         </Card>
       ) : catalog.isError ? (
         <Card>
@@ -327,7 +325,6 @@ export function HistoryPage() {
           <EmptyState
             icon={ChartSpline}
             title={t("history.emptyCatalog.title")}
-            body={t("history.emptyCatalog.body")}
           />
         </Card>
       ) : (
@@ -346,7 +343,7 @@ export function HistoryPage() {
           </div>
 
           <div className="min-w-0 flex-1 space-y-4">
-            <div className="border-edge bg-surface inline-flex rounded-md border p-0.5 shadow-1">
+            <div className="border-edge bg-surface inline-flex rounded-md border p-0.5">
               {TIMEFRAMES.map((tf) => (
                 <button
                   key={tf}
@@ -354,7 +351,7 @@ export function HistoryPage() {
                   aria-pressed={timeframe === tf}
                   onClick={() => setTimeframe(tf)}
                   className={cn(
-                    "cursor-pointer rounded-[5px] px-2.5 py-1 text-[13px] font-medium transition-colors",
+                    "cursor-pointer rounded-sm px-2 py-1 text-sm font-medium tabular-nums transition-colors",
                     timeframe === tf
                       ? "bg-accent-soft text-accent-soft-fg"
                       : "text-fg-muted hover:text-fg",
@@ -367,7 +364,7 @@ export function HistoryPage() {
 
             {anyFailed && (
               <div
-                className="bg-danger-soft text-danger-soft-fg flex items-center gap-2.5 rounded-lg px-4 py-3 text-[13px]"
+                className="bg-danger-soft text-danger-soft-fg flex items-center gap-2 rounded-lg px-3 py-2 text-sm"
                 role="alert"
               >
                 <AlertTriangle className="size-4 shrink-0" />
@@ -390,7 +387,6 @@ export function HistoryPage() {
                   <EmptyState
                     icon={ChartSpline}
                     title={t("history.noSelection.title")}
-                    body={t("history.noSelection.body")}
                   />
                 ) : anyLoading && !anyData ? (
                   <Skeleton style={{ height: 260 }} />
@@ -398,7 +394,6 @@ export function HistoryPage() {
                   <EmptyState
                     icon={ChartSpline}
                     title={t("history.noData.title")}
-                    body={t("history.noData.body")}
                   />
                 ) : (
                   <MultiSeriesChart
@@ -489,7 +484,7 @@ function ScrubPanel({
         actions={
           scrub?.pinned ? (
             <Button size="sm" variant="ghost" onClick={onUnpin}>
-              <X className="size-3.5" />
+              <X className="size-4" />
               {t("history.scrub.unpin")}
             </Button>
           ) : undefined
@@ -504,26 +499,26 @@ function ScrubPanel({
               return (
                 <li
                   key={s.key}
-                  className="border-edge flex items-center gap-3 border-b px-5 py-2.5 last:border-b-0"
+                  className="border-edge flex h-9 items-center gap-3 border-b px-4 last:border-b-0"
                 >
                   <span
                     aria-hidden
-                    className="size-2.5 shrink-0 rounded-[3px]"
+                    className="size-2 shrink-0 rounded-sm"
                     style={{ background: `var(${s.color})` }}
                   />
-                  <span className="text-fg min-w-0 flex-1 truncate text-[13px]">{s.label}</span>
-                  <span className="text-fg text-[13px] font-medium tabular-nums">
+                  <span className="text-fg min-w-0 flex-1 truncate text-sm">{s.label}</span>
+                  <span className="text-fg text-sm font-medium tabular-nums">
                     {value == null ? "—" : formatMetricValue(s.unit, value)}
                   </span>
                   {canConfigure(sel.resource) && (
                     <Tooltip label={t("history.scrub.addAlert")}>
                       <Button
-                        size="icon"
+                        size="sm"
                         variant="ghost"
                         aria-label={t("history.scrub.addAlert")}
                         onClick={() => onAddAlert(sel.resource, sel.metric)}
                       >
-                        <BellPlus className="size-3.5" />
+                        <BellPlus className="size-4" />
                       </Button>
                     </Tooltip>
                   )}

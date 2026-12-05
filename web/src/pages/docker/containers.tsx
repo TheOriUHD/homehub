@@ -2,14 +2,14 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Boxes, Play, RotateCcw, Square } from "lucide-react";
+import { Play, RotateCcw, Square } from "lucide-react";
 import { api, unwrap, isApiError, type DockerContainer } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLiveInvalidate } from "@/lib/live";
 import { formatRelative } from "@/lib/utils";
 import { Card } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { Input } from "@/ui/input";
 import { Checkbox } from "@/ui/misc";
 import { ConfirmDialog } from "@/ui/confirm";
@@ -143,26 +143,26 @@ export function DockerContainersPage() {
           onChange={(e) => setFilter(e.target.value)}
         />
         {selected.size > 0 && (
-          <div className="bg-accent-soft text-accent-soft-fg flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] font-medium">
+          <div className="bg-accent-soft text-accent-soft-fg flex flex-wrap items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium">
             {t("docker.containers.selected", { count: selected.size })}
             <span className="flex gap-1">
               <Button size="sm" variant="secondary" onClick={() => bulk.mutate("start")} loading={bulk.isPending}>
-                <Play className="size-3.5" /> {t("docker.actions.start")}
+                <Play className="size-4" /> {t("docker.actions.start")}
               </Button>
               <Button size="sm" variant="secondary" onClick={() => bulk.mutate("restart")} loading={bulk.isPending}>
-                <RotateCcw className="size-3.5" /> {t("docker.actions.restart")}
+                <RotateCcw className="size-4" /> {t("docker.actions.restart")}
               </Button>
               <Button size="sm" variant="danger-ghost" onClick={() => setConfirmStop(true)} loading={bulk.isPending}>
-                <Square className="size-3.5" /> {t("docker.actions.stop")}
+                <Square className="size-4" /> {t("docker.actions.stop")}
               </Button>
             </span>
           </div>
         )}
       </div>
 
-      <Card>
+      <Card className="overflow-hidden">
         {filtered.length === 0 ? (
-          <EmptyState icon={Boxes} title={t("docker.containers.empty.title")} body={t("docker.containers.empty.body")} />
+          <EmptyState title={t("docker.containers.empty.title")} body={t("docker.containers.empty.body")} />
         ) : (
           <Table>
             <THead>
@@ -211,20 +211,20 @@ export function DockerContainersPage() {
                     )}
                   </TD>
                   <TD>
-                    <div className="min-w-0">
-                      <p className="text-fg flex items-center gap-1.5 truncate font-medium">
+                    <div className="max-w-44 min-w-0 md:max-w-none">
+                      <p className="text-fg truncate font-medium">
                         {container.name}
                         {container.composeProject && (
-                          <Badge tone="accent">{container.composeProject}</Badge>
+                          <span className="text-fg-muted ml-2 text-xs font-normal">{container.composeProject}</span>
                         )}
                       </p>
-                      <p className="text-fg-subtle truncate text-xs">{container.image}</p>
+                      <p className="text-fg-muted truncate font-mono text-xs">{container.image}</p>
                     </div>
                   </TD>
                   <TD>
-                    <Badge tone={containerStateTone[container.state as keyof typeof containerStateTone] ?? "neutral"}>
+                    <StatusText tone={containerStateTone[container.state as keyof typeof containerStateTone] ?? "neutral"}>
                       {containerStateLabel(t, container.state)}
-                    </Badge>
+                    </StatusText>
                   </TD>
                   <TD className="text-fg-muted hidden max-w-56 truncate font-mono text-xs md:table-cell">
                     {formatPorts(container.ports)}

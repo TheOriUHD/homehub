@@ -4,16 +4,14 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
   Boxes,
-  CheckCircle2,
   ChevronRight,
   MoreVertical,
   Pencil,
-  Plug,
+  Plus,
   Power,
   RefreshCw,
   RotateCw,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import { api, unwrap, isApiError, type Integration, type TestConnectionResult } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -21,6 +19,8 @@ import { useLiveInvalidate } from "@/lib/live";
 import {
   SYSTEM_TYPES,
   SYSTEMS_RES,
+  isMonitorType,
+  monitorPath,
   statusTone,
   systemTypeIcon,
   systemTypeLabel,
@@ -29,7 +29,7 @@ import {
 import { cn, formatRelative } from "@/lib/utils";
 import { Card } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge, StatusDot } from "@/ui/badge";
+import { StatusDot, StatusText } from "@/ui/badge";
 import { ConfirmDialog } from "@/ui/confirm";
 import {
   Dropdown,
@@ -38,8 +38,10 @@ import {
   DropdownSeparator,
   DropdownTrigger,
 } from "@/ui/dropdown";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { AddSystemWizard, EditSystemDialog } from "./editor";
 
@@ -139,19 +141,30 @@ export function SystemsPage() {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("systems.title")}</h1>
-          <p className="text-fg-muted mt-1 text-sm">{t("systems.subtitle")}</p>
-        </div>
-        {canConfigure && (
-          <Button variant="primary" onClick={() => setAddOpen(true)}>
-            <Plug className="size-4" />
-            {t("systems.add")}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={t("systems.title")}
+        context={
+          rows.length > 0
+            ? [
+                t("systems.summary.total", { count: rows.length }),
+                t("systems.summary.healthy", { count: healthy }),
+                issues > 0 ? t("systems.summary.issues", { count: issues }) : null,
+                disabledCount > 0 ? t("systems.summary.disabled", { count: disabledCount }) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : t("systems.subtitle")
+        }
+        actions={
+          canConfigure && rows.length > 0 ? (
+            <Button variant="primary" size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="size-4" />
+              {t("systems.add")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {integrations.isLoading ? (
         <SkeletonRows rows={3} />
@@ -164,10 +177,9 @@ export function SystemsPage() {
           <EmptyState
             icon={Boxes}
             title={t("systems.empty.title")}
-            body={t("systems.empty.body")}
             action={
               canConfigure ? (
-                <Button variant="primary" onClick={() => setAddOpen(true)}>
+                <Button variant="primary" size="sm" onClick={() => setAddOpen(true)}>
                   {t("systems.add")}
                 </Button>
               ) : undefined
@@ -175,82 +187,81 @@ export function SystemsPage() {
           />
         </Card>
       ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            <Stat label={t("systems.summary.total")} value={rows.length} />
-            <Stat label={t("systems.summary.healthy")} value={healthy} dot="bg-success" />
-            <Stat label={t("systems.summary.issues")} value={issues} dot="bg-danger" alert={issues > 0} />
-            <Stat label={t("systems.summary.disabled")} value={disabledCount} dot="bg-fg-subtle" />
-          </div>
-
-          <div className="space-y-1.5">
-            {typesPresent.map((type) => {
-              const TypeIcon = systemTypeIcon(type);
-              const group = rows
-                .filter((row) => row.type === type)
-                .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-              const groupIssues = group.filter((r) => r.enabled && r.status !== "connected").length;
-              const groupDisabled = group.filter((r) => !r.enabled).length;
-              const open = openOverride[type] ?? groupIssues > 0;
-              return (
-                <section key={type} className="border-edge overflow-hidden rounded-lg border">
-                  <button
-                    type="button"
-                    onClick={() => setOpenOverride((o) => ({ ...o, [type]: !open }))}
-                    className="hover:bg-bg-subtle flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors"
-                  >
-                    <ChevronRight className={cn("text-fg-subtle size-4 shrink-0 transition-transform", open && "rotate-90")} />
-                    <TypeIcon className="text-fg-subtle size-4 shrink-0" />
-                    <span className="text-fg text-[13.5px] font-semibold">{systemTypeLabel(t, type)}</span>
-                    <span className="text-fg-subtle text-[12.5px]">{group.length}</span>
-                    <div className="ml-auto flex items-center gap-2.5">
-                      {groupIssues > 0 && (
-                        <Badge tone="danger">
-                          {groupIssues} {t("systems.summary.issues")}
-                        </Badge>
-                      )}
-                      {groupDisabled > 0 && (
-                        <span className="text-fg-subtle text-[12px]">
-                          {groupDisabled} {t("systems.summary.disabled")}
-                        </span>
-                      )}
-                      {/* health-at-a-glance dots (collapsed rows still show state) */}
-                      <div className="hidden items-center gap-1 sm:flex">
-                        {group.slice(0, 10).map((r) => (
-                          <StatusDot
-                            key={r.id}
-                            tone={r.enabled ? statusTone[r.status] : "neutral"}
-                            pulse={r.status === "connecting" || r.status === "unreachable"}
+        <div className="space-y-2">
+          {typesPresent.map((type) => {
+            const TypeIcon = systemTypeIcon(type);
+            const group = rows
+              .filter((row) => row.type === type)
+              .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+            const groupIssues = group.filter((r) => r.enabled && r.status !== "connected").length;
+            const groupDisabled = group.filter((r) => !r.enabled).length;
+            const open = openOverride[type] ?? groupIssues > 0;
+            return (
+              <Card key={type} className="overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setOpenOverride((o) => ({ ...o, [type]: !open }))}
+                  aria-expanded={open}
+                  className="hover:bg-surface-hover flex h-9 w-full cursor-pointer items-center gap-2 px-3 text-left transition-colors"
+                >
+                  <ChevronRight className={cn("text-fg-subtle size-4 shrink-0 transition-transform", open && "rotate-90")} />
+                  <TypeIcon className="text-fg-subtle size-4 shrink-0" />
+                  <span className="text-fg text-sm font-medium">{systemTypeLabel(t, type)}</span>
+                  <span className="text-fg-muted text-xs tabular-nums">{group.length}</span>
+                  <div className="ml-auto flex items-center gap-3">
+                    {groupIssues > 0 && (
+                      <StatusText tone="danger" className="text-xs">
+                        {t("systems.summary.issues", { count: groupIssues })}
+                      </StatusText>
+                    )}
+                    {groupDisabled > 0 && (
+                      <span className="text-fg-muted text-xs">{t("systems.summary.disabled", { count: groupDisabled })}</span>
+                    )}
+                    {/* health-at-a-glance dots (collapsed rows still show state) */}
+                    <div className="hidden items-center gap-1 sm:flex">
+                      {group.slice(0, 10).map((r) => (
+                        <StatusDot key={r.id} tone={r.enabled ? statusTone[r.status] : "neutral"} />
+                      ))}
+                      {group.length > 10 && <span className="text-fg-muted text-xs">+{group.length - 10}</span>}
+                    </div>
+                  </div>
+                </button>
+                {open && (
+                  <div className="border-edge border-t">
+                    <Table>
+                      <THead>
+                        <TR>
+                          <TH>{t("common.name")}</TH>
+                          <TH>{t("systems.col.status")}</TH>
+                          <TH>{t("systems.col.changed")}</TH>
+                          <TH className="w-full">{t("systems.col.message")}</TH>
+                          <TH aria-label={t("common.actions")} />
+                        </TR>
+                      </THead>
+                      <TBody>
+                        {group.map((row) => (
+                          <SystemRow
+                            key={row.id}
+                            row={row}
+                            canConfigure={canConfigure}
+                            canDelete={canDelete}
+                            testResult={testResults[row.id]}
+                            canControl={can(`${row.type}/${row.id}`, "control")}
+                            onTest={() => test.mutate(row.id)}
+                            onReload={() => reload.mutate(row)}
+                            onEdit={() => setEditing(row)}
+                            onDelete={() => setDeleting(row)}
+                            onToggle={() => toggle.mutate(row)}
                           />
                         ))}
-                        {group.length > 10 && <span className="text-fg-subtle text-[11px]">+{group.length - 10}</span>}
-                      </div>
-                    </div>
-                  </button>
-                  {open && (
-                    <div className="border-edge grid gap-2.5 border-t p-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                      {group.map((row) => (
-                        <SystemTile
-                          key={row.id}
-                          row={row}
-                          canConfigure={canConfigure}
-                          canDelete={canDelete}
-                          testResult={testResults[row.id]}
-                          canControl={can(`${row.type}/${row.id}`, "control")}
-                          onTest={() => test.mutate(row.id)}
-                          onReload={() => reload.mutate(row)}
-                          onEdit={() => setEditing(row)}
-                          onDelete={() => setDeleting(row)}
-                          onToggle={() => toggle.mutate(row)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-          </div>
-        </>
+                      </TBody>
+                    </Table>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
       )}
 
       {addOpen && <AddSystemWizard onClose={() => setAddOpen(false)} />}
@@ -268,37 +279,18 @@ export function SystemsPage() {
   );
 }
 
-/** A compact health-summary pill. */
-function Stat({
-  label,
-  value,
-  dot,
-  alert,
-}: {
-  label: string;
-  value: number;
-  dot?: string;
-  alert?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "border-edge bg-bg flex items-center gap-2 rounded-lg border px-3 py-1.5",
-        alert && "border-danger/40 bg-danger-soft",
-      )}
-    >
-      {dot && <span className={cn("size-2 rounded-full", dot)} />}
-      <span className="text-fg text-sm font-semibold tabular-nums">{value}</span>
-      <span className="text-fg-muted text-[12.5px]">{label}</span>
-    </div>
-  );
-}
-
 /** OpenModuleLink renders the typed link into a system's own module. */
-function OpenModuleLink({ row }: { row: Integration }) {
+export function OpenModuleLink({ row }: { row: Integration }) {
   const { t } = useTranslation();
-  const className = "text-accent text-[12.5px] font-medium hover:underline";
-  const label = <>{t("systems.openModule")} →</>;
+  const className = "text-accent text-sm font-medium hover:underline";
+  const label = t("systems.openModule");
+  if (isMonitorType(row.type)) {
+    return (
+      <Link to={monitorPath(row)} className={className}>
+        {label}
+      </Link>
+    );
+  }
   switch (row.type) {
     case "proxmox":
       return (
@@ -355,7 +347,7 @@ function OpenModuleLink({ row }: { row: Integration }) {
   }
 }
 
-function SystemTile({
+function SystemRow({
   row,
   canConfigure,
   canControl,
@@ -380,100 +372,80 @@ function SystemTile({
 }) {
   const { t } = useTranslation();
   const unhealthy = row.enabled && row.status !== "connected";
+  const showMenu = canConfigure || canDelete || (canControl && row.enabled);
   return (
-    <Card className={cn("flex flex-col gap-1.5 p-3", unhealthy && "border-danger/30")}>
-      <div className="flex items-start gap-2">
-        <span className="mt-1 shrink-0">
-          <StatusDot
-            tone={statusTone[row.status]}
-            pulse={row.status === "connecting" || row.status === "unreachable"}
-          />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-fg truncate text-[13.5px] font-semibold">{row.name}</p>
-          <p className="text-fg-subtle mt-0.5 truncate text-[11.5px]">
-            {row.enabled ? t(`integrations.status.${row.status}`) : t("systems.disabledLabel")}
-            {" · "}
-            {formatRelative(row.statusChangedAt)}
-          </p>
-        </div>
-        {(canConfigure || canDelete || (canControl && row.enabled)) && (
-          <Dropdown>
-            <DropdownTrigger asChild>
-              <button
-                type="button"
-                aria-label={t("common.actions")}
-                className="text-fg-subtle hover:text-fg hover:bg-bg-subtle -mt-0.5 -mr-1 rounded-md p-1"
-              >
-                <MoreVertical className="size-4" />
-              </button>
-            </DropdownTrigger>
-            <DropdownContent align="end" className="w-44">
-              {canControl && row.enabled && (
-                <DropdownItem onSelect={onReload}>
-                  <RotateCw className="size-4" />
-                  {t("systems.reload")}
-                </DropdownItem>
-              )}
-              {canConfigure && (
-                <>
-                  <DropdownItem onSelect={onTest}>
-                    <RefreshCw className="size-4" />
-                    {t("systems.test")}
-                  </DropdownItem>
-                  <DropdownItem onSelect={onEdit}>
-                    <Pencil className="size-4" />
-                    {t("common.edit")}
-                  </DropdownItem>
-                  <DropdownItem onSelect={onToggle}>
-                    <Power className="size-4" />
-                    {row.enabled ? t("systems.disable") : t("systems.enable")}
-                  </DropdownItem>
-                </>
-              )}
-              {canDelete && (
-                <>
-                  {(canConfigure || (canControl && row.enabled)) && <DropdownSeparator />}
-                  <DropdownItem destructive onSelect={onDelete}>
-                    <Trash2 className="size-4" />
-                    {t("systems.remove")}
-                  </DropdownItem>
-                </>
-              )}
-            </DropdownContent>
-          </Dropdown>
+    <TR>
+      <TD className="text-fg font-medium whitespace-nowrap">{row.name}</TD>
+      <TD>
+        {row.enabled ? (
+          <StatusText tone={statusTone[row.status]}>{t(`integrations.status.${row.status}`)}</StatusText>
+        ) : (
+          <StatusText tone="neutral">{t("systems.disabledLabel")}</StatusText>
         )}
-      </div>
-
-      {unhealthy && row.statusMessage && (
-        <p
-          className="text-danger-soft-fg bg-danger-soft truncate rounded px-2 py-1 text-[11.5px]"
-          title={row.statusMessage}
-        >
-          {row.statusMessage}
-        </p>
-      )}
-
-      {testResult && (
-        <p
-          className={cn(
-            "flex items-center gap-1 text-[11.5px]",
-            testResult.ok ? "text-success-soft-fg" : "text-danger-soft-fg",
-          )}
-          role="status"
-        >
-          {testResult.ok ? (
-            <CheckCircle2 className="size-3.5 shrink-0" />
-          ) : (
-            <XCircle className="size-3.5 shrink-0" />
-          )}
-          <span className="truncate" title={testResult.message}>
+      </TD>
+      <TD className="text-fg-muted whitespace-nowrap">{formatRelative(row.statusChangedAt)}</TD>
+      <TD className="max-w-0 min-w-48">
+        {testResult ? (
+          <p
+            className={cn("truncate text-xs", testResult.ok ? "text-success-soft-fg" : "text-danger-soft-fg")}
+            role="status"
+            title={testResult.message}
+          >
             {testResult.message}
-          </span>
-        </p>
-      )}
-
-      {row.enabled && <OpenModuleLink row={row} />}
-    </Card>
+          </p>
+        ) : unhealthy && row.statusMessage ? (
+          <p className="text-danger-soft-fg truncate text-xs" title={row.statusMessage}>
+            {row.statusMessage}
+          </p>
+        ) : null}
+      </TD>
+      <TD>
+        <div className="flex items-center justify-end gap-2">
+          {row.enabled && <OpenModuleLink row={row} />}
+          {showMenu && (
+            <Dropdown>
+              <DropdownTrigger asChild>
+                <Button variant="ghost" size="sm" aria-label={t("common.actions")}>
+                  <MoreVertical className="size-4" />
+                </Button>
+              </DropdownTrigger>
+              <DropdownContent align="end" className="w-44">
+                {canControl && row.enabled && (
+                  <DropdownItem onSelect={onReload}>
+                    <RotateCw className="size-4" />
+                    {t("systems.reload")}
+                  </DropdownItem>
+                )}
+                {canConfigure && (
+                  <>
+                    <DropdownItem onSelect={onTest}>
+                      <RefreshCw className="size-4" />
+                      {t("systems.test")}
+                    </DropdownItem>
+                    <DropdownItem onSelect={onEdit}>
+                      <Pencil className="size-4" />
+                      {t("common.edit")}
+                    </DropdownItem>
+                    <DropdownItem onSelect={onToggle}>
+                      <Power className="size-4" />
+                      {row.enabled ? t("systems.disable") : t("systems.enable")}
+                    </DropdownItem>
+                  </>
+                )}
+                {canDelete && (
+                  <>
+                    {(canConfigure || (canControl && row.enabled)) && <DropdownSeparator />}
+                    <DropdownItem destructive onSelect={onDelete}>
+                      <Trash2 className="size-4" />
+                      {t("systems.remove")}
+                    </DropdownItem>
+                  </>
+                )}
+              </DropdownContent>
+            </Dropdown>
+          )}
+        </div>
+      </TD>
+    </TR>
   );
 }

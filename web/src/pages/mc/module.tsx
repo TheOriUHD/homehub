@@ -1,14 +1,15 @@
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, MoreHorizontal, Pickaxe, Wrench } from "lucide-react";
+import { AlertTriangle, MoreHorizontal, Wrench } from "lucide-react";
 import { Button } from "@/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/ui/dropdown";
 import { useAuth } from "@/lib/auth";
 import { useLiveInvalidate } from "@/lib/live";
 import { statusTone, useIntegrations } from "@/lib/systems";
-import { Badge, StatusDot } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { Card } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { mcResource, networkPlayers, useMcLive, useMcOverview } from "./shared";
 
@@ -54,44 +55,39 @@ export function McModulePage() {
   const players = networkPlayers(servers).online;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <Pickaxe className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg flex items-center gap-2.5 text-xl font-semibold tracking-tight">
+    <div className="space-y-4">
+      <PageHeader
+        title={
+          <>
             <Link to="/mc/$instanceId" params={{ instanceId }} className="hover:underline">
               {instance.name}
             </Link>
-            <Badge tone={statusTone[instance.status]}>
-              <StatusDot tone={statusTone[instance.status]} pulse={instance.status !== "connected"} />
+            <StatusText tone={statusTone[instance.status]} className="text-sm font-normal">
               {t(`integrations.status.${instance.status}`)}
-            </Badge>
-          </h1>
-          <p className="text-fg-muted text-sm">
-            {t("mc.networkSubtitle", { connected, total: servers.length, players })}
-          </p>
-        </div>
-
-        {canConfigure && (
-          <Dropdown>
-            <DropdownTrigger asChild>
-              <Button size="sm" variant="ghost" aria-label={t("common.actions")}>
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownTrigger>
-            <DropdownContent align="end">
-              <DropdownItem
-                onSelect={() => void navigate({ to: "/mc/$instanceId/setup", params: { instanceId } })}
-              >
-                <Wrench className="size-3.5" />
-                {t("mc.tabs.setup")}
-              </DropdownItem>
-            </DropdownContent>
-          </Dropdown>
-        )}
-      </div>
+            </StatusText>
+          </>
+        }
+        context={t("mc.networkSubtitle", { connected, total: servers.length, players })}
+        actions={
+          canConfigure && (
+            <Dropdown>
+              <DropdownTrigger asChild>
+                <Button size="icon" variant="ghost" aria-label={t("common.actions")}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownTrigger>
+              <DropdownContent align="end">
+                <DropdownItem
+                  onSelect={() => void navigate({ to: "/mc/$instanceId/setup", params: { instanceId } })}
+                >
+                  <Wrench className="size-4" />
+                  {t("mc.tabs.setup")}
+                </DropdownItem>
+              </DropdownContent>
+            </Dropdown>
+          )
+        }
+      />
 
       <Outlet />
     </div>

@@ -10,7 +10,8 @@ import {
   type IntegrationType,
   type TestConnectionResult,
 } from "@/lib/api";
-import { systemTypeIcon } from "@/lib/systems";
+import { usePreferredOrigin } from "@/lib/origin";
+import { isMonitorType, monitorPath, systemTypeIcon, type MonitorType } from "@/lib/systems";
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
@@ -378,6 +379,104 @@ function moonrakerComplete(form: MoonrakerFormState): boolean {
   return Boolean(form.name.trim() && form.baseUrl.trim());
 }
 
+// The read-only monitoring types differ only in their fields, so one form
+// reads this table. A field marked secret goes to the vault, never into config.
+type MonitorField =
+  | { key: string; kind: "text"; required?: boolean; placeholder?: string }
+  | { key: string; kind: "secret"; required?: boolean }
+  | { key: string; kind: "check" }
+  | { key: "tlsMode"; kind: "tlsMode" };
+
+const SKIP_TLS: MonitorField = { key: "insecureTls", kind: "check" };
+
+// Types whose whole form is this table: the read-only monitors, and the
+// switch, whose pages live in the console's Network app instead.
+type FormType = MonitorType | "switchui";
+
+function isFormType(type: string): type is FormType {
+  return isMonitorType(type) || type === "switchui";
+}
+
+const MONITOR_FORMS: Record<FormType, MonitorField[]> = {
+  switchui: [
+    { key: "baseUrl", kind: "text", placeholder: "http://192.168.1.2" },
+    { key: "apiKey", kind: "secret", required: true },
+  ],
+  pbs: [
+    { key: "address", kind: "text", required: true, placeholder: "https://192.168.1.10:8007" },
+    { key: "tokenId", kind: "text", required: true, placeholder: "homehub@pbs!read" },
+    { key: "token_secret", kind: "secret", required: true },
+    SKIP_TLS,
+  ],
+  postgresql: [
+    { key: "host", kind: "text", required: true, placeholder: "192.168.1.22" },
+    { key: "port", kind: "text", placeholder: "5432" },
+    { key: "database", kind: "text", placeholder: "postgres" },
+    { key: "tlsMode", kind: "tlsMode" },
+    { key: "username", kind: "secret", required: true },
+    { key: "password", kind: "secret", required: true },
+  ],
+  unraid: [
+    { key: "address", kind: "text", required: true, placeholder: "http://192.168.1.5" },
+    { key: "api_key", kind: "secret", required: true },
+    SKIP_TLS,
+  ],
+  forgejo: [
+    { key: "address", kind: "text", required: true, placeholder: "https://git.example.com" },
+    { key: "token", kind: "secret", required: true },
+    SKIP_TLS,
+  ],
+  prometheus: [
+    { key: "address", kind: "text", required: true, placeholder: "http://192.168.1.28:9090" },
+    { key: "alertmanagerAddress", kind: "text", placeholder: "http://192.168.1.28:9093" },
+  ],
+  grafana: [
+    { key: "address", kind: "text", required: true, placeholder: "https://grafana.example.com" },
+    { key: "token", kind: "secret", required: true },
+    SKIP_TLS,
+  ],
+  uptimekuma: [
+    { key: "address", kind: "text", required: true, placeholder: "http://192.168.1.70:3001" },
+    { key: "slug", kind: "text", required: true, placeholder: "homelab" },
+  ],
+  ntfy: [{ key: "address", kind: "text", required: true, placeholder: "https://ntfy.example.com" }],
+  pocketid: [
+    { key: "address", kind: "text", required: true, placeholder: "https://id.example.com" },
+    { key: "gateAddress", kind: "text", placeholder: "https://auth.example.com" },
+  ],
+  cloudflared: [{ key: "address", kind: "text", required: true, placeholder: "http://192.168.1.27:2000" }],
+};
+
+const TLS_MODES = ["prefer", "require", "verify-ca", "verify-full", "disable"];
+
+type MonitorFormState = { name: string; values: Record<string, string | boolean> };
+const emptyMonitorForm: MonitorFormState = { name: "", values: {} };
+
+function monitorPayload(type: FormType, form: MonitorFormState): FormPayload {
+  const config: Record<string, unknown> = {};
+  const secrets: Record<string, string> = {};
+  for (const field of MONITOR_FORMS[type]) {
+    const value = form.values[field.key];
+    if (field.kind === "secret") {
+      if (value) secrets[field.key] = String(value);
+    } else if (field.kind === "check") {
+      config[field.key] = Boolean(value);
+    } else if (typeof value === "string" && value.trim()) {
+      config[field.key] = value.trim();
+    }
+  }
+  return { config, secrets };
+}
+
+function monitorComplete(type: FormType, form: MonitorFormState, isNew: boolean): boolean {
+  if (!form.name.trim()) return false;
+  return MONITOR_FORMS[type].every((field) => {
+    if ((field.kind !== "text" && field.kind !== "secret") || !field.required) return true;
+    if (field.kind === "secret" && !isNew) return true;
+    return String(form.values[field.key] ?? "").trim() !== "";
+  });
+}
+
 function caddyPayload(form: CaddyFormState): FormPayload {
   return { config: { baseUrl: form.baseUrl }, secrets: {} };
 }
@@ -451,12 +550,14 @@ export function AddSystemWizard({ onClose }: { onClose: () => void }) {
   const [apertureForm, setApertureForm] = useState<ApertureFormState>(emptyApertureForm);
   const [moonrakerForm, setMoonrakerForm] = useState<MoonrakerFormState>(emptyMoonrakerForm);
   const [patchpilotForm, setPatchpilotForm] = useState<PatchpilotFormState>(emptyPatchpilotForm);
+  const [monitorForm, setMonitorForm] = useState<MonitorFormState>(emptyMonitorForm);
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
 
   const kind = type?.id ?? "";
   // Exhaustive by design: a type without its own form must never inherit
   // another type's fields. Unknown types render an honest notice instead.
   const payload = (): FormPayload | null => {
+    if (isFormType(kind)) return monitorPayload(kind, monitorForm);
     switch (kind) {
       case "proxmox":
         return pvePayload(pveForm);
@@ -493,6 +594,7 @@ export function AddSystemWizard({ onClose }: { onClose: () => void }) {
     }
   };
   const formName = () => {
+    if (isFormType(kind)) return monitorForm.name.trim();
     switch (kind) {
       case "proxmox":
         return pveForm.name;
@@ -563,7 +665,14 @@ export function AddSystemWizard({ onClose }: { onClose: () => void }) {
       toast("success", t("systems.created", { name: created.name }));
       onClose();
       // Land the user in the new system's module.
+      if (isMonitorType(created.type)) {
+        void navigate({ to: monitorPath(created) });
+        return;
+      }
       switch (created.type) {
+        case "switchui":
+          // Its pages are the console's Network app; stay on the list.
+          break;
         case "proxmox":
           void navigate({ to: "/pve/$instanceId", params: { instanceId: created.id } });
           break;
@@ -618,7 +727,13 @@ export function AddSystemWizard({ onClose }: { onClose: () => void }) {
           {types.isLoading ? (
             <SkeletonRows rows={4} />
           ) : (
-            <TypePicker types={types.data ?? []} onPick={setType} />
+            <TypePicker
+              types={types.data ?? []}
+              onPick={(next) => {
+                setMonitorForm(emptyMonitorForm);
+                setType(next);
+              }}
+            />
           )}
         </DialogContent>
       </Dialog>
@@ -626,6 +741,7 @@ export function AddSystemWizard({ onClose }: { onClose: () => void }) {
   }
 
   const complete = (() => {
+    if (isFormType(kind)) return monitorComplete(kind, monitorForm, true);
     switch (kind) {
       case "proxmox":
         return pveComplete(pveForm, true);
@@ -665,6 +781,9 @@ export function AddSystemWizard({ onClose }: { onClose: () => void }) {
   const clearTest = () => setTestResult(null);
 
   const formBody = (() => {
+    if (isFormType(kind)) {
+      return <MonitorForm type={kind} form={monitorForm} setForm={setMonitorForm} isNew testResult={testResult} onFormChange={clearTest} />;
+    }
     switch (kind) {
       case "proxmox":
         return <PveForm form={pveForm} setForm={setPveForm} isNew testResult={testResult} onFormChange={clearTest} />;
@@ -739,7 +858,7 @@ export function AddSystemWizard({ onClose }: { onClose: () => void }) {
       >
         {formBody}
         {needsTest && !testResult && (
-          <p className="text-fg-subtle mt-3 text-[13px]">{t("systems.testFirst")}</p>
+          <p className="text-fg-muted mt-3 text-xs">{t("systems.testFirst")}</p>
         )}
       </DialogContent>
     </Dialog>
@@ -749,12 +868,17 @@ export function AddSystemWizard({ onClose }: { onClose: () => void }) {
 // ---- edit ------------------------------------------------------------------
 
 export function EditSystemDialog({ row, onClose }: { row: Integration; onClose: () => void }) {
+  const [webUrl, setWebUrl] = useState(row.webUrl ?? "");
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const toast = useToast();
 
   const kind = row.type;
   const cfg = row.config as Record<string, unknown>;
+  const [monitorForm, setMonitorForm] = useState<MonitorFormState>({
+    name: row.name,
+    values: cfg as Record<string, string | boolean>,
+  });
   const [pveForm, setPveForm] = useState<PveFormState>({
     name: row.name,
     host: String(cfg.host ?? ""),
@@ -855,6 +979,7 @@ export function EditSystemDialog({ row, onClose }: { row: Integration; onClose: 
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
 
   const editPayload = (): FormPayload => {
+    if (isFormType(kind)) return monitorPayload(kind, monitorForm);
     switch (kind) {
       case "docker":
         return dockerPayload(dockerForm);
@@ -893,6 +1018,7 @@ export function EditSystemDialog({ row, onClose }: { row: Integration; onClose: 
     }
   };
   const editName = (): string => {
+    if (isFormType(kind)) return monitorForm.name.trim();
     switch (kind) {
       case "docker":
         return dockerForm.name;
@@ -934,7 +1060,7 @@ export function EditSystemDialog({ row, onClose }: { row: Integration; onClose: 
       return unwrap(
         await api.PATCH("/integrations/{id}", {
           params: { path: { id: row.id } },
-          body: { name, config, secrets },
+          body: { name, config, secrets, webUrl },
         }),
       );
     },
@@ -946,6 +1072,7 @@ export function EditSystemDialog({ row, onClose }: { row: Integration; onClose: 
   });
 
   const complete = (() => {
+    if (isFormType(kind)) return monitorComplete(kind, monitorForm, false);
     switch (kind) {
       case "docker":
         return dockerComplete(dockerForm, false);
@@ -999,6 +1126,9 @@ export function EditSystemDialog({ row, onClose }: { row: Integration; onClose: 
         }
       >
         {(() => {
+          if (isFormType(kind)) {
+            return <MonitorForm type={kind} form={monitorForm} setForm={setMonitorForm} isNew={false} testResult={testResult} onFormChange={clearTest} />;
+          }
           switch (kind) {
             case "docker":
               return <DockerForm form={dockerForm} setForm={setDockerForm} isNew={false} testResult={testResult} onFormChange={clearTest} />;
@@ -1034,6 +1164,19 @@ export function EditSystemDialog({ row, onClose }: { row: Integration; onClose: 
               return <UnknownTypeNotice />;
           }
         })()}
+        <div className="mt-4">
+          <Field label={t("systems.serviceUrl")} hint={t("systems.serviceUrlHint")} optional={t("common.optional")}>
+            {(p) => (
+              <Input
+                {...p}
+                className="font-mono"
+                placeholder="https://service.example.com"
+                value={webUrl}
+                onChange={(e) => setWebUrl(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -1072,7 +1215,7 @@ function PveForm({
       </div>
       <Field label={t("integrations.pve.tokenId")} hint={t("integrations.pve.tokenIdHint")}>
         {(p) => (
-          <Input {...p} placeholder="root@pam!homehub" className="font-mono text-[13px]" value={form.tokenId} onChange={(e) => update({ tokenId: e.target.value })} />
+          <Input {...p} placeholder="root@pam!homehub" className="font-mono text-sm" value={form.tokenId} onChange={(e) => update({ tokenId: e.target.value })} />
         )}
       </Field>
       <Field
@@ -1080,12 +1223,12 @@ function PveForm({
         hint={isNew ? t("integrations.pve.tokenSecretHint") : t("integrations.pve.tokenSecretKeep")}
       >
         {(p) => (
-          <PasswordInput {...p} className="font-mono text-[13px]" value={form.tokenSecret} onChange={(e) => update({ tokenSecret: e.target.value })} />
+          <PasswordInput {...p} className="font-mono text-sm" value={form.tokenSecret} onChange={(e) => update({ tokenSecret: e.target.value })} />
         )}
       </Field>
       <Field label={t("integrations.pve.fingerprint")} hint={t("integrations.pve.fingerprintHint")} optional={t("common.optional")}>
         {(p) => (
-          <Input {...p} placeholder="AA:BB:CC:…" className="font-mono text-[13px]" value={form.fingerprint} onChange={(e) => update({ fingerprint: e.target.value })} />
+          <Input {...p} placeholder="AA:BB:CC:…" className="font-mono text-sm" value={form.fingerprint} onChange={(e) => update({ fingerprint: e.target.value })} />
         )}
       </Field>
       <Checkbox
@@ -1147,7 +1290,7 @@ function DockerForm({
       {form.transport === "socket" && (
         <Field label={t("integrations.docker.socketPath")} hint={t("integrations.docker.socketPathHint")}>
           {(p) => (
-            <Input {...p} className="font-mono text-[13px]" placeholder="/var/run/docker.sock" value={form.socketPath} onChange={(e) => update({ socketPath: e.target.value })} />
+            <Input {...p} className="font-mono text-sm" placeholder="/var/run/docker.sock" value={form.socketPath} onChange={(e) => update({ socketPath: e.target.value })} />
           )}
         </Field>
       )}
@@ -1280,7 +1423,7 @@ function PiholeForm({
         hint={isNew ? t("integrations.pihole.passwordHint") : t("integrations.pihole.passwordKeep")}
       >
         {(p) => (
-          <PasswordInput {...p} className="font-mono text-[13px]" value={form.password} onChange={(e) => update({ password: e.target.value })} />
+          <PasswordInput {...p} className="font-mono text-sm" value={form.password} onChange={(e) => update({ password: e.target.value })} />
         )}
       </Field>
       <Checkbox
@@ -1290,6 +1433,109 @@ function PiholeForm({
         hint={t("integrations.dns.insecureTlsHint")}
       />
 
+      <TestResultNote result={testResult} />
+    </div>
+  );
+}
+
+function MonitorForm({
+  type,
+  form,
+  setForm,
+  isNew,
+  testResult,
+  onFormChange,
+}: {
+  type: FormType;
+  form: MonitorFormState;
+  setForm: (fn: (prev: MonitorFormState) => MonitorFormState) => void;
+  isNew: boolean;
+  testResult: TestConnectionResult | null;
+  onFormChange: () => void;
+}) {
+  const { t } = useTranslation();
+  const setValue = (key: string, value: string | boolean) => {
+    onFormChange();
+    setForm((prev) => ({ ...prev, values: { ...prev.values, [key]: value } }));
+  };
+  const text = (key: string) => String(form.values[key] ?? "");
+  const label = (key: string) => t(`integrations.monitors.fields.${key}`);
+  const hint = (key: string) => t(`integrations.monitors.${type}.${key}Hint`, { defaultValue: "" }) || undefined;
+  const fields = MONITOR_FORMS[type];
+
+  return (
+    <div className="space-y-4">
+      <p className="text-fg-muted text-xs">{t("integrations.monitors.readOnly")}</p>
+      <Field label={t("integrations.form.name")} hint={t(`integrations.monitors.${type}.nameHint`)}>
+        {(p) => (
+          <Input
+            {...p}
+            autoFocus
+            value={form.name}
+            onChange={(e) => {
+              onFormChange();
+              const name = e.target.value;
+              setForm((prev) => ({ ...prev, name }));
+            }}
+          />
+        )}
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {fields.map((field) => {
+          switch (field.kind) {
+            case "text":
+              return (
+                <Field key={field.key} label={label(field.key)} hint={hint(field.key)} optional={field.required ? undefined : t("common.optional")}>
+                  {(p) => (
+                    <Input {...p} className="font-mono text-sm" placeholder={field.placeholder} value={text(field.key)} onChange={(e) => setValue(field.key, e.target.value)} />
+                  )}
+                </Field>
+              );
+            case "secret":
+              return (
+                <Field key={field.key} label={label(field.key)} hint={isNew ? hint(field.key) : t("integrations.form.secretKeep")}>
+                  {(p) =>
+                    // Stored in the vault, but a username is not worth hiding on screen.
+                    field.key === "username" ? (
+                      <Input {...p} value={text(field.key)} onChange={(e) => setValue(field.key, e.target.value)} />
+                    ) : (
+                      <PasswordInput {...p} value={text(field.key)} onChange={(e) => setValue(field.key, e.target.value)} />
+                    )
+                  }
+                </Field>
+              );
+            case "tlsMode":
+              return (
+                <Field key={field.key} label={label(field.key)} hint={hint(field.key)}>
+                  {() => (
+                    <Select value={text(field.key) || "prefer"} onValueChange={(value) => setValue(field.key, value)}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {TLS_MODES.map((mode) => (
+                          <SelectItem key={mode} value={mode}>
+                            {mode}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </Field>
+              );
+            default:
+              return null;
+          }
+        })}
+      </div>
+      {fields.some((field) => field.kind === "check") && (
+        <Checkbox
+          checked={Boolean(form.values.insecureTls)}
+          onCheckedChange={(checked) => setValue("insecureTls", checked)}
+          label={t("integrations.dns.insecureTls")}
+          hint={t("integrations.dns.insecureTlsHint")}
+        />
+      )}
       <TestResultNote result={testResult} />
     </div>
   );
@@ -1386,7 +1632,7 @@ function HaForm({
         hint={isNew ? t("integrations.homeassistant.tokenHint") : t("integrations.homeassistant.tokenKeep")}
       >
         {(p) => (
-          <PasswordInput {...p} className="font-mono text-[13px]" value={form.token} onChange={(e) => update({ token: e.target.value })} />
+          <PasswordInput {...p} className="font-mono text-sm" value={form.token} onChange={(e) => update({ token: e.target.value })} />
         )}
       </Field>
       <Checkbox
@@ -1407,7 +1653,7 @@ function TestResultNote({ result }: { result: TestConnectionResult | null }) {
     <div
       role="status"
       className={
-        "rounded-md px-3 py-2.5 text-[13px] " +
+        "rounded-md px-3 py-2 text-sm " +
         (result.ok ? "bg-success-soft text-success-soft-fg" : "bg-danger-soft text-danger-soft-fg")
       }
     >
@@ -1450,7 +1696,7 @@ function MysqlForm({
         </Field>
         <Field label={t("integrations.mysql.password")} hint={isNew ? undefined : t("integrations.form.secretKeep")}>
           {(p) => (
-            <PasswordInput {...p} className="font-mono text-[13px]" value={form.password} onChange={(e) => update({ password: e.target.value })} />
+            <PasswordInput {...p} className="font-mono text-sm" value={form.password} onChange={(e) => update({ password: e.target.value })} />
           )}
         </Field>
       </div>
@@ -1507,7 +1753,7 @@ function MongoForm({
         </Field>
         <Field label={t("integrations.mongodb.password")} hint={isNew ? undefined : t("integrations.form.secretKeep")}>
           {(p) => (
-            <PasswordInput {...p} className="font-mono text-[13px]" value={form.password} onChange={(e) => update({ password: e.target.value })} />
+            <PasswordInput {...p} className="font-mono text-sm" value={form.password} onChange={(e) => update({ password: e.target.value })} />
           )}
         </Field>
       </div>
@@ -1566,7 +1812,7 @@ function ApertureForm({
         hint={isNew ? t("integrations.aperture.apiKeyHint") : t("integrations.form.secretKeep")}
       >
         {(p) => (
-          <PasswordInput {...p} className="font-mono text-[13px]" value={form.apiKey} onChange={(e) => update({ apiKey: e.target.value })} />
+          <PasswordInput {...p} className="font-mono text-sm" value={form.apiKey} onChange={(e) => update({ apiKey: e.target.value })} />
         )}
       </Field>
       <TestResultNote result={testResult} />
@@ -1607,7 +1853,7 @@ function MoonrakerForm({
         hint={isNew ? t("integrations.moonraker.apiKeyHint") : t("integrations.form.secretKeep")}
       >
         {(p) => (
-          <PasswordInput {...p} className="font-mono text-[13px]" value={form.apiKey} onChange={(e) => update({ apiKey: e.target.value })} />
+          <PasswordInput {...p} className="font-mono text-sm" value={form.apiKey} onChange={(e) => update({ apiKey: e.target.value })} />
         )}
       </Field>
       <TestResultNote result={testResult} />
@@ -1632,11 +1878,11 @@ function PatchpilotForm({
             autoFocus
             value={form.name}
             onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-            placeholder="Homelab fleet"
+            placeholder={t("patchpilot.wizard.namePlaceholder")}
           />
         )}
       </Field>
-      <p className="text-fg-muted text-[13px]">{t("patchpilot.wizard.intro")}</p>
+      <p className="text-fg-muted text-sm">{t("patchpilot.wizard.intro")}</p>
     </div>
   );
 }
@@ -1653,6 +1899,7 @@ function CaddyForm({
   onFormChange: () => void;
 }) {
   const { t } = useTranslation();
+  const origin = usePreferredOrigin();
   const update = (patch: Partial<CaddyFormState>) => {
     onFormChange();
     setForm((prev) => ({ ...prev, ...patch }));
@@ -1670,20 +1917,20 @@ function CaddyForm({
       {isNew && (
         <>
           <div className="bg-bg-subtle border-edge rounded-md border px-3 py-2">
-            <p className="text-fg-subtle mb-1 text-xs">{t("integrations.caddy.installTitle")}</p>
-            <pre className="text-fg overflow-x-auto font-mono text-[12px] whitespace-pre select-all">
-              {`curl -fsSL ${window.location.origin}/helper/install.sh | sudo bash\nsudo caddy-reader setup`}
+            <p className="text-fg-muted mb-1 text-xs">{t("integrations.caddy.installTitle")}</p>
+            <pre className="text-fg overflow-x-auto font-mono text-xs whitespace-pre select-all">
+              {`curl -fsSL ${origin}/helper/install.sh | sudo bash\nsudo caddy-reader setup`}
             </pre>
           </div>
           <Field label={t("integrations.caddy.code")} hint={t("integrations.caddy.codeHint")}>
             {(p) => (
-              <Input {...p} className="font-mono text-[15px] tracking-widest" placeholder="481 502" value={form.code} onChange={(e) => update({ code: e.target.value })} />
+              <Input {...p} className="font-mono text-sm" placeholder="481 502" value={form.code} onChange={(e) => update({ code: e.target.value })} />
             )}
           </Field>
         </>
       )}
-      {!isNew && <p className="text-fg-muted text-[13px]">{t("integrations.caddy.repairNote")}</p>}
-      <div className="bg-warning-soft text-warning-soft-fg rounded-lg px-3 py-2 text-[13px]">
+      {!isNew && <p className="text-fg-muted text-sm">{t("integrations.caddy.repairNote")}</p>}
+      <div className="bg-warning-soft text-warning-soft-fg rounded-lg px-3 py-2 text-sm">
         {t("integrations.caddy.adminWarning")}
       </div>
     </div>
@@ -1723,7 +1970,7 @@ function TailscaleForm({
         hint={isNew ? t("integrations.tailscale.apiKeyHint") : t("integrations.form.secretKeep")}
       >
         {(p) => (
-          <PasswordInput {...p} className="font-mono text-[13px]" value={form.apiKey} onChange={(e) => update({ apiKey: e.target.value })} />
+          <PasswordInput {...p} className="font-mono text-sm" value={form.apiKey} onChange={(e) => update({ apiKey: e.target.value })} />
         )}
       </Field>
       <Checkbox
@@ -1822,7 +2069,7 @@ function TruenasForm({
         hint={isNew ? t("integrations.truenas.apiKeyHint") : t("integrations.form.secretKeep")}
       >
         {(p) => (
-          <PasswordInput {...p} className="font-mono text-[13px]" value={form.apiKey} onChange={(e) => update({ apiKey: e.target.value })} />
+          <PasswordInput {...p} className="font-mono text-sm" value={form.apiKey} onChange={(e) => update({ apiKey: e.target.value })} />
         )}
       </Field>
       <Field label={t("integrations.truenas.username")} hint={t("integrations.truenas.usernameHint")}>
@@ -1909,7 +2156,7 @@ function McForm({
                 <textarea
                   id={p.id}
                   aria-describedby={p["aria-describedby"]}
-                  className="border-edge bg-surface text-fg focus:border-accent focus:ring-ring/40 h-20 w-full rounded-md border px-3 py-2 font-mono text-[12px] shadow-1 focus:ring-2 focus:outline-none"
+                  className="border-edge bg-surface text-fg focus:border-accent focus:ring-ring/40 h-20 w-full rounded-md border px-3 py-2 font-mono text-xs focus:ring-2 focus:outline-none"
                   placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
                   value={form.sshKey}
                   onChange={(e) => setForm((prev) => ({ ...prev, sshKey: e.target.value }))}
@@ -1919,9 +2166,9 @@ function McForm({
           </div>
         </>
       )}
-      <div className="bg-accent-soft/40 border-accent/30 text-fg rounded-lg border p-4 text-[13px] leading-relaxed">
-        <p className="font-semibold">{t("integrations.minecraft.howTitle")}</p>
-        <ol className="text-fg-muted mt-2 list-decimal space-y-1 pl-4">
+      <div className="bg-bg-subtle text-fg rounded-lg px-3 py-2 text-sm">
+        <p className="font-medium">{t("integrations.minecraft.howTitle")}</p>
+        <ol className="text-fg-muted mt-1 list-decimal space-y-1 pl-4">
           <li>{t("integrations.minecraft.step1")}</li>
           <li>{t("integrations.minecraft.step2")}</li>
           <li>{t("integrations.minecraft.step3")}</li>
@@ -1936,10 +2183,12 @@ function McForm({
 /** The type groups shown by the wizard, in display order. Types the server
  * knows but this list doesn't fall into "other" so nothing is hidden. */
 const TYPE_CATEGORIES: { key: string; ids: string[] }[] = [
-  { key: "infrastructure", ids: ["proxmox", "docker", "truenas"] },
-  { key: "network", ids: ["caddy", "tailscale", "pihole", "adguard"] },
+  { key: "infrastructure", ids: ["proxmox", "docker", "truenas", "pbs", "unraid"] },
+  { key: "network", ids: ["switchui", "caddy", "tailscale", "pihole", "adguard", "cloudflared"] },
   { key: "game", ids: ["minecraft", "amp"] },
-  { key: "data", ids: ["mysql", "mongodb"] },
+  { key: "data", ids: ["mysql", "mongodb", "postgresql"] },
+  { key: "monitoring", ids: ["prometheus", "grafana", "uptimekuma", "ntfy"] },
+  { key: "services", ids: ["forgejo", "pocketid"] },
   { key: "home", ids: ["homeassistant", "aperture"] },
   { key: "maker", ids: ["moonraker"] },
 ];
@@ -1964,7 +2213,7 @@ function TypePicker({ types, onPick }: { types: IntegrationType[]; onPick: (t: I
     <div className="space-y-4">
       {groups.map((group) => (
         <div key={group.key}>
-          <p className="text-fg-subtle mb-1.5 text-[11px] font-semibold tracking-wide uppercase">
+          <p className="text-fg-muted mb-1 text-xs font-medium">
             {t(`systems.wizard.categories.${group.key}`)}
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -1975,10 +2224,10 @@ function TypePicker({ types, onPick }: { types: IntegrationType[]; onPick: (t: I
                   key={typeInfo.id}
                   onClick={() => onPick(typeInfo)}
                   title={typeInfo.description}
-                  className="border-edge hover:border-accent hover:bg-accent-soft/30 flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors"
+                  className="border-edge hover:bg-surface-hover flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-left transition-colors"
                 >
                   <Icon className="text-fg-subtle size-4 shrink-0" />
-                  <span className="text-fg truncate text-[13.5px] font-medium">{typeInfo.name}</span>
+                  <span className="text-fg truncate text-sm font-medium">{typeInfo.name}</span>
                 </button>
               );
             })}

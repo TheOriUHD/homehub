@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import type { TFunction } from "i18next";
 import {
   ArrowLeftRight,
   Binary,
@@ -17,13 +18,15 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "@/lib/file-lang";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Switch } from "@/ui/switch";
-import { CopyIconButton, ResultRow, ToolCard } from "../kit";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
+import { CopyIconButton, ResultRow, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * Base64 & URL encode / decode — two self-contained sections, everything live
@@ -62,20 +65,20 @@ function encodeBase64(text: string, urlSafe: boolean): string {
 type Decoded = { text: string; lossy: boolean };
 
 /** Base64 (standard or URL-safe, padded or not) → UTF-8 string. Throws on garbage. */
-function decodeBase64(input: string): Decoded {
+function decodeBase64(input: string, t: TFunction): Decoded {
   let s = input.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
   if (s.length === 0) return { text: "", lossy: false };
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s)) {
-    throw new Error("That isn't valid Base64 — it contains characters outside the Base64 alphabet.");
+    throw new Error(t("tools.utility.base64.errAlphabet"));
   }
   const rem = s.length % 4;
-  if (rem === 1) throw new Error("That isn't valid Base64 — its length is off by one character.");
+  if (rem === 1) throw new Error(t("tools.utility.base64.errLength"));
   if (rem) s += "=".repeat(4 - rem);
   let bin: string;
   try {
     bin = atob(s);
   } catch {
-    throw new Error("That isn't valid Base64 and couldn't be decoded.");
+    throw new Error(t("tools.utility.base64.errDecode"));
   }
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -89,20 +92,18 @@ function decodeBase64(input: string): Decoded {
 
 type Conv = { output: string; error: string | null; warning: string | null };
 
-function base64Convert(input: string, dir: Dir, urlSafe: boolean): Conv {
+function base64Convert(input: string, dir: Dir, urlSafe: boolean, t: TFunction): Conv {
   if (!input) return { output: "", error: null, warning: null };
   try {
     if (dir === "encode") return { output: encodeBase64(input, urlSafe), error: null, warning: null };
-    const { text, lossy } = decodeBase64(input);
+    const { text, lossy } = decodeBase64(input, t);
     return {
       output: text,
       error: null,
-      warning: lossy
-        ? "These bytes aren't valid UTF-8 text — the data looks binary, so this is a lossy preview. Use the file panel for binary payloads."
-        : null,
+      warning: lossy ? t("tools.utility.base64.warnLossy") : null,
     };
   } catch (e) {
-    return { output: "", error: e instanceof Error ? e.message : "Could not process that input.", warning: null };
+    return { output: "", error: e instanceof Error ? e.message : t("tools.utility.base64.errInput"), warning: null };
   }
 }
 
@@ -110,7 +111,7 @@ function base64Convert(input: string, dir: Dir, urlSafe: boolean): Conv {
 // URL helpers
 // ---------------------------------------------------------------------------
 
-function urlConvert(input: string, dir: Dir, full: boolean): Conv {
+function urlConvert(input: string, dir: Dir, full: boolean, t: TFunction): Conv {
   if (!input) return { output: "", error: null, warning: null };
   try {
     const output = dir === "encode"
@@ -120,10 +121,7 @@ function urlConvert(input: string, dir: Dir, full: boolean): Conv {
   } catch {
     return {
       output: "",
-      error:
-        dir === "decode"
-          ? "Malformed percent-encoding — there's a stray “%” or an incomplete “%XX” sequence."
-          : "That input can't be encoded.",
+      error: dir === "decode" ? t("tools.utility.base64.errPercent") : t("tools.utility.base64.errEncode"),
       warning: null,
     };
   }
@@ -143,7 +141,7 @@ type Parsed =
   | { ok: true; url: URL; assumed: boolean; params: [string, string][] };
 
 /** Parse with `new URL`; if it looks scheme-less, retry assuming https:// so hosts still parse. */
-function parseUrl(input: string): Parsed {
+function parseUrl(input: string, t: TFunction): Parsed {
   const raw = input.trim();
   if (!raw) return null;
   let url: URL | null = null;
@@ -172,7 +170,7 @@ function parseUrl(input: string): Parsed {
     }
   }
   if (!url) {
-    return { ok: false, error: "That isn't a valid URL. Include a scheme like https:// (or at least a host)." };
+    return { ok: false, error: t("tools.utility.base64.errUrl") };
   }
   const params: [string, string][] = [];
   url.searchParams.forEach((v, k) => params.push([k, v]));
@@ -187,9 +185,9 @@ type Dir = "encode" | "decode";
 type Section = "base64" | "url";
 
 const PANE =
-  "border-edge bg-bg-subtle w-full rounded-lg border p-2.5 font-mono text-[13px] text-fg " +
+  "border-edge bg-bg-subtle w-full rounded-md border p-2.5 font-mono text-xs text-fg " +
   "min-h-[190px] resize-y leading-relaxed transition-colors " +
-  "focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/40";
+  "focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent";
 
 const byteLen = (s: string) => (s ? new TextEncoder().encode(s).length : 0);
 
@@ -203,18 +201,9 @@ function Segmented<T extends string>({
   options: { value: T; label: ReactNode }[];
 }) {
   return (
-    <div className="bg-bg-subtle border-edge inline-flex items-center gap-0.5 rounded-lg border p-0.5">
+    <div className={SEGMENTS}>
       {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors",
-            value === o.value ? "bg-surface text-fg shadow-1" : "text-fg-muted hover:text-fg",
-          )}
-        >
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={segment(value === o.value)}>
           {o.label}
         </button>
       ))}
@@ -222,19 +211,34 @@ function Segmented<T extends string>({
   );
 }
 
+/** The encode / decode choice, the same in both panels. */
+function DirToggle({ value, onChange }: { value: Dir; onChange: (v: Dir) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Segmented<Dir>
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "encode", label: (<><Lock className="size-4" />{t("tools.utility.base64.encode")}</>) },
+        { value: "decode", label: (<><LockOpen className="size-4" />{t("tools.utility.base64.decode")}</>) },
+      ]}
+    />
+  );
+}
+
 function ErrorBox({ children }: { children: ReactNode }) {
   return (
-    <div className="border-danger/40 bg-danger-soft/40 mt-3 flex items-start gap-2 rounded-lg border p-2.5">
-      <CircleAlert className="text-danger mt-0.5 size-4 shrink-0" />
-      <span className="text-danger text-[13px]">{children}</span>
+    <div className="bg-danger-soft text-danger-soft-fg mt-3 flex items-start gap-2 rounded-lg p-2.5 text-sm">
+      <CircleAlert className="mt-0.5 size-4 shrink-0" />
+      <span>{children}</span>
     </div>
   );
 }
 
 function WarnBox({ children }: { children: ReactNode }) {
   return (
-    <div className="border-edge bg-bg-subtle/60 text-fg-muted mt-3 flex items-start gap-2 rounded-lg border p-2.5 text-[12.5px]">
-      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" />
+    <div className="bg-warning-soft text-warning-soft-fg mt-3 flex items-start gap-2 rounded-lg p-2.5 text-xs">
+      <TriangleAlert className="size-4 shrink-0" />
       <span>{children}</span>
     </div>
   );
@@ -242,13 +246,14 @@ function WarnBox({ children }: { children: ReactNode }) {
 
 /** A labelled read-only monospace output block with its own copy button. */
 function OutputBlock({ label, value, minH = "min-h-[104px]" }: { label: string; value: string; minH?: string }) {
+  const { t } = useTranslation();
   return (
     <div>
-      <div className="mb-1.5 flex items-center gap-2">
-        <span className="text-fg text-[12.5px] font-semibold">{label}</span>
-        <span className="text-fg-subtle text-[11.5px] tabular-nums">{value.length.toLocaleString()} chars</span>
+      <div className="mb-1 flex items-center gap-2">
+        <span className="text-fg text-sm font-medium">{label}</span>
+        <span className="text-fg-subtle text-xs tabular-nums">{t("tools.utility.base64.chars", { n: value.length.toLocaleString() })}</span>
         <span className="flex-1" />
-        <CopyIconButton value={value} label={`Copy ${label}`} />
+        <CopyIconButton value={value} label={t("tools.utility.base64.copyLabel", { label })} />
       </div>
       <textarea readOnly value={value} spellCheck={false} className={cn(PANE, minH, "cursor-text")} />
     </div>
@@ -257,15 +262,16 @@ function OutputBlock({ label, value, minH = "min-h-[104px]" }: { label: string; 
 
 /** Small ghost button, shared by the "Load sample" / "Clear" rows. */
 function MiniActions({ onSample, onClear, clearDisabled }: { onSample: () => void; onClear: () => void; clearDisabled: boolean }) {
+  const { t } = useTranslation();
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5">
       <Button size="sm" variant="ghost" onClick={onSample}>
-        <FlaskConical className="size-3.5" />
-        Load sample
+        <FlaskConical className="size-4" />
+        {t("tools.utility.base64.loadSample")}
       </Button>
       <Button size="sm" variant="ghost" onClick={onClear} disabled={clearDisabled}>
-        <Trash2 className="size-3.5" />
-        Clear
+        <Trash2 className="size-4" />
+        {t("tools.utility.base64.clearInput")}
       </Button>
     </div>
   );
@@ -276,11 +282,12 @@ function MiniActions({ onSample, onClear, clearDisabled }: { onSample: () => voi
 // ---------------------------------------------------------------------------
 
 function Base64TextPanel() {
+  const { t } = useTranslation();
   const [input, setInput] = useState("");
   const [dir, setDir] = useState<Dir>("encode");
   const [urlSafe, setUrlSafe] = useState(false);
 
-  const result = useMemo(() => base64Convert(input, dir, urlSafe), [input, dir, urlSafe]);
+  const result = useMemo(() => base64Convert(input, dir, urlSafe, t), [input, dir, urlSafe, t]);
   const inBytes = useMemo(() => byteLen(input), [input]);
   const outBytes = useMemo(() => byteLen(result.output), [result.output]);
 
@@ -297,44 +304,33 @@ function Base64TextPanel() {
         : "SGVsbG8sIHdvcmxkISDwn4yN",
     );
 
-  const inLabel = dir === "encode" ? "Plain text" : "Base64";
-  const outLabel = dir === "encode" ? "Base64" : "Plain text";
+  const inLabel = dir === "encode" ? t("tools.utility.base64.plainText") : "Base64";
+  const outLabel = dir === "encode" ? "Base64" : t("tools.utility.base64.plainText");
 
   return (
     <div className="space-y-4">
       <ToolCard>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="flex items-center gap-1.5">
-            <Button size="sm" variant={dir === "encode" ? "primary" : "secondary"} onClick={() => setDir("encode")}>
-              <Lock className="size-3.5" />
-              Encode
-            </Button>
-            <Button size="sm" variant={dir === "decode" ? "primary" : "secondary"} onClick={() => setDir("decode")}>
-              <LockOpen className="size-3.5" />
-              Decode
-            </Button>
-          </div>
-          <label className="text-fg-muted flex cursor-pointer items-center gap-2 text-[12.5px] select-none">
+          <DirToggle value={dir} onChange={setDir} />
+          <label className="text-fg-muted flex cursor-pointer items-center gap-2 text-xs select-none">
             <Switch checked={urlSafe} onCheckedChange={setUrlSafe} />
-            URL-safe alphabet
-            <span className="text-fg-subtle hidden sm:inline">
-              (<span className="font-mono">-_</span> instead of <span className="font-mono">+/</span>, no padding)
-            </span>
+            {t("tools.utility.base64.urlSafe")}
+            <span className="text-fg-subtle hidden sm:inline">{t("tools.utility.base64.urlSafeHint")}</span>
           </label>
           <span className="flex-1" />
-          <span className="text-fg-subtle text-[11.5px] tabular-nums">
-            in {input.length.toLocaleString()} chars · {inBytes.toLocaleString()} bytes
+          <span className="text-fg-subtle text-xs tabular-nums">
+            {t("tools.utility.base64.sizeIn", { chars: input.length.toLocaleString(), bytes: inBytes.toLocaleString() })}
           </span>
         </div>
       </ToolCard>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Input */}
         <ToolCard title={inLabel}>
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={dir === "encode" ? "Type or paste text to encode…" : "Paste Base64 to decode…"}
+            placeholder={dir === "encode" ? t("tools.utility.base64.placeholderEncode") : t("tools.utility.base64.placeholderDecode")}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
@@ -350,30 +346,30 @@ function Base64TextPanel() {
           title={outLabel}
           right={
             <div className="flex items-center gap-1.5">
-              {urlSafe && dir === "encode" && <Badge tone="accent">URL-safe</Badge>}
+              {urlSafe && dir === "encode" && <Badge>{t("tools.utility.base64.urlSafeBadge")}</Badge>}
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={swap}
                 disabled={!result.output || !!result.error}
-                title="Move the output into the input and flip the direction"
+                title={t("tools.utility.base64.swapHint")}
               >
-                <ArrowLeftRight className="size-3.5" />
-                Swap
+                <ArrowLeftRight className="size-4" />
+                {t("tools.utility.base64.swap")}
               </Button>
-              <CopyIconButton value={result.output} label={`Copy ${outLabel}`} />
+              <CopyIconButton value={result.output} label={t("tools.utility.base64.copyLabel", { label: outLabel })} />
             </div>
           }
         >
           <textarea
             readOnly
             value={result.output}
-            placeholder={result.error ? "Fix the input to see output…" : "Result appears here…"}
+            placeholder={result.error ? t("tools.utility.base64.outputError") : t("tools.utility.base64.outputEmpty")}
             spellCheck={false}
             className={cn(PANE, "cursor-text")}
           />
-          <div className="text-fg-subtle mt-2 min-h-[1.25rem] text-[11.5px] tabular-nums">
-            {result.output ? `${result.output.length.toLocaleString()} chars · ${outBytes.toLocaleString()} bytes` : ""}
+          <div className="text-fg-subtle mt-2 min-h-[1.25rem] text-xs tabular-nums">
+            {result.output ? t("tools.utility.base64.sizeOut", { chars: result.output.length.toLocaleString(), bytes: outBytes.toLocaleString() }) : ""}
           </div>
           {result.warning && <WarnBox>{result.warning}</WarnBox>}
         </ToolCard>
@@ -391,6 +387,7 @@ const MAX_FILE = 15 * 1024 * 1024;
 type FileMeta = { name: string; size: number; type: string };
 
 function Base64FilePanel() {
+  const { t } = useTranslation();
   const [meta, setMeta] = useState<FileMeta | null>(null);
   const [dataUrl, setDataUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -403,7 +400,7 @@ function Base64FilePanel() {
     setDataUrl("");
     setMeta({ name: f.name, size: f.size, type: f.type });
     if (f.size > MAX_FILE) {
-      setError(`That file is ${formatBytes(f.size)}. Keep it under ${formatBytes(MAX_FILE)} to encode it here.`);
+      setError(t("tools.utility.base64.errFileSize", { size: formatBytes(f.size), max: formatBytes(MAX_FILE) }));
       return;
     }
     setBusy(true);
@@ -413,7 +410,7 @@ function Base64FilePanel() {
       setBusy(false);
     };
     reader.onerror = () => {
-      setError("This file couldn't be read.");
+      setError(t("tools.utility.base64.errFileRead"));
       setBusy(false);
     };
     reader.readAsDataURL(f);
@@ -431,7 +428,7 @@ function Base64FilePanel() {
   const isImage = !!meta && meta.type.startsWith("image/") && !!dataUrl;
 
   return (
-    <ToolCard title="File → Base64 data URL">
+    <ToolCard title={t("tools.utility.base64.fileTitle")}>
       <input
         ref={inputRef}
         type="file"
@@ -458,61 +455,50 @@ function Base64FilePanel() {
             if (f) read(f);
           }}
           className={cn(
-            "flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center transition-colors",
-            dragOver ? "border-accent bg-accent-soft/30" : "border-edge bg-bg-subtle/40 hover:border-edge-strong",
+            "flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center transition-colors",
+            dragOver ? "border-accent bg-accent-soft" : "border-edge hover:border-edge-strong",
           )}
         >
-          <span className="bg-accent-soft text-accent-soft-fg flex size-11 items-center justify-center rounded-xl">
-            <Upload className="size-5" />
-          </span>
-          <span className="text-fg text-[13.5px] font-medium">Drop a file here, or click to browse</span>
-          <span className="text-fg-subtle text-[12px]">Any file type · up to {formatBytes(MAX_FILE)} · never leaves your device</span>
+          <Upload className="text-fg-muted size-4" />
+          <span className="text-fg text-sm font-medium">{t("tools.utility.base64.dropTitle")}</span>
+          <span className="text-fg-subtle text-xs">{t("tools.utility.base64.dropHint", { max: formatBytes(MAX_FILE) })}</span>
         </button>
       ) : (
         <div className="space-y-3">
-          <div className="border-edge bg-bg-subtle/40 flex items-start gap-3 rounded-lg border p-3">
-            <span className="bg-accent-soft text-accent-soft-fg mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg">
-              <FileDigit className="size-4" />
-            </span>
+          <div className="border-edge flex items-start gap-3 rounded-lg border p-3">
             <div className="min-w-0 flex-1">
-              <ResultRow label="Name" value={meta.name} mono={false} />
-              <ResultRow label="Type" value={meta.type || "unknown"} mono={false} />
-              <ResultRow label="Size" value={`${formatBytes(meta.size)} · ${meta.size.toLocaleString()} bytes`} mono={false} />
-              {bare && <ResultRow label="Base64 length" value={`${bare.length.toLocaleString()} chars`} mono={false} />}
+              <ResultRow label={t("tools.utility.base64.fileName")} value={meta.name} mono={false} />
+              <ResultRow label={t("tools.utility.base64.fileType")} value={meta.type || t("tools.utility.base64.unknown")} mono={false} />
+              <ResultRow label={t("tools.utility.base64.fileSize")} value={`${formatBytes(meta.size)} · ${t("tools.utility.base64.bytes", { n: meta.size.toLocaleString() })}`} mono={false} />
+              {bare && <ResultRow label={t("tools.utility.base64.base64Length")} value={t("tools.utility.base64.chars", { n: bare.length.toLocaleString() })} mono={false} />}
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Button size="sm" variant="ghost" onClick={() => inputRef.current?.click()}>
-                Replace
+                {t("tools.utility.base64.replaceFile")}
               </Button>
-              <button
-                type="button"
-                onClick={clear}
-                aria-label="Remove file"
-                title="Remove file"
-                className="text-fg-subtle hover:text-danger hover:bg-bg-subtle rounded-md p-1.5 transition-colors"
-              >
+              <Button size="sm" variant="ghost" className="w-7.5 px-0" onClick={clear} aria-label={t("tools.utility.base64.removeFile")} title={t("tools.utility.base64.removeFile")}>
                 <X className="size-4" />
-              </button>
+              </Button>
             </div>
           </div>
 
           {error && <ErrorBox>{error}</ErrorBox>}
-          {busy && <p className="text-fg-muted text-[12.5px]">Reading file…</p>}
+          {busy && <p className="text-fg-muted text-xs">{t("tools.utility.base64.readingFile")}</p>}
 
           {isImage && (
-            <div className="border-edge bg-bg-subtle/40 flex flex-col items-center gap-2 rounded-lg border p-3">
-              <span className="text-fg-subtle flex items-center gap-1.5 self-start text-[11.5px] font-medium">
-                <ImageIcon className="size-3.5" />
-                Preview
+            <div className="border-edge flex flex-col items-center gap-2 rounded-lg border p-3">
+              <span className="text-fg-muted flex items-center gap-1.5 self-start text-xs font-medium">
+                <ImageIcon className="size-4" />
+                {t("tools.utility.base64.preview")}
               </span>
-              <img src={dataUrl} alt="Preview of the selected file" className="max-h-56 max-w-full rounded-md object-contain" />
+              <img src={dataUrl} alt={t("tools.utility.base64.previewAlt")} className="max-h-56 max-w-full rounded-md object-contain" />
             </div>
           )}
 
           {dataUrl && (
             <>
-              <OutputBlock label="Data URL" value={dataUrl} minH="min-h-[120px]" />
-              <OutputBlock label="Base64 only" value={bare} minH="min-h-[120px]" />
+              <OutputBlock label={t("tools.utility.base64.dataUrl")} value={dataUrl} minH="min-h-[120px]" />
+              <OutputBlock label={t("tools.utility.base64.base64Only")} value={bare} minH="min-h-[120px]" />
             </>
           )}
         </div>
@@ -528,11 +514,12 @@ function Base64FilePanel() {
 type UrlMode = "component" | "full";
 
 function UrlConvertPanel() {
+  const { t } = useTranslation();
   const [input, setInput] = useState("");
   const [dir, setDir] = useState<Dir>("encode");
   const [mode, setMode] = useState<UrlMode>("component");
 
-  const result = useMemo(() => urlConvert(input, dir, mode === "full"), [input, dir, mode]);
+  const result = useMemo(() => urlConvert(input, dir, mode === "full", t), [input, dir, mode, t]);
 
   const swap = () => {
     if (!result.output || result.error) return;
@@ -548,44 +535,30 @@ function UrlConvertPanel() {
     );
 
   return (
-    <ToolCard title="URL encode / decode">
+    <ToolCard title={t("tools.utility.base64.urlTitle")}>
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <div className="flex items-center gap-1.5">
-          <Button size="sm" variant={dir === "encode" ? "primary" : "secondary"} onClick={() => setDir("encode")}>
-            <Lock className="size-3.5" />
-            Encode
-          </Button>
-          <Button size="sm" variant={dir === "decode" ? "primary" : "secondary"} onClick={() => setDir("decode")}>
-            <LockOpen className="size-3.5" />
-            Decode
-          </Button>
-        </div>
+        <DirToggle value={dir} onChange={setDir} />
         <Segmented<UrlMode>
           value={mode}
           onChange={setMode}
           options={[
-            { value: "component", label: "Component" },
-            { value: "full", label: "Full URL" },
+            { value: "component", label: t("tools.utility.base64.component") },
+            { value: "full", label: t("tools.utility.base64.fullUrl") },
           ]}
         />
-        <span className="flex-1" />
-        <span className="text-fg-subtle hidden max-w-[16rem] text-[11.5px] sm:block">
-          {mode === "component"
-            ? "encodeURIComponent — escapes every reserved character. Use for one query value or path segment."
-            : "encodeURI — keeps URL structure (:/?#&=) intact. Use for a whole URL."}
-        </span>
+        <span className="text-fg-subtle hidden text-xs sm:block">{mode === "component" ? t("tools.utility.base64.componentHint") : t("tools.utility.base64.fullUrlHint")}</span>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div>
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className="text-fg text-[12.5px] font-semibold">{dir === "encode" ? "Plain text" : "Encoded"}</span>
-            <span className="text-fg-subtle text-[11.5px] tabular-nums">{input.length.toLocaleString()} chars</span>
+          <div className="mb-1 flex items-center gap-2">
+            <span className="text-fg text-sm font-medium">{dir === "encode" ? t("tools.utility.base64.plainText") : t("tools.utility.base64.encoded")}</span>
+            <span className="text-fg-subtle text-xs tabular-nums">{t("tools.utility.base64.chars", { n: input.length.toLocaleString() })}</span>
           </div>
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={dir === "encode" ? "Text to percent-encode…" : "Percent-encoded text to decode…"}
+            placeholder={dir === "encode" ? t("tools.utility.base64.placeholderUrlEncode") : t("tools.utility.base64.placeholderUrlDecode")}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
@@ -597,26 +570,26 @@ function UrlConvertPanel() {
         </div>
 
         <div>
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className="text-fg text-[12.5px] font-semibold">{dir === "encode" ? "Encoded" : "Plain text"}</span>
-            <span className="text-fg-subtle text-[11.5px] tabular-nums">{result.output.length.toLocaleString()} chars</span>
+          <div className="mb-1 flex items-center gap-2">
+            <span className="text-fg text-sm font-medium">{dir === "encode" ? t("tools.utility.base64.encoded") : t("tools.utility.base64.plainText")}</span>
+            <span className="text-fg-subtle text-xs tabular-nums">{t("tools.utility.base64.chars", { n: result.output.length.toLocaleString() })}</span>
             <span className="flex-1" />
             <Button
               size="sm"
               variant="ghost"
               onClick={swap}
               disabled={!result.output || !!result.error}
-              title="Move the output into the input and flip the direction"
+              title={t("tools.utility.base64.swapHint")}
             >
-              <ArrowLeftRight className="size-3.5" />
-              Swap
+              <ArrowLeftRight className="size-4" />
+              {t("tools.utility.base64.swap")}
             </Button>
-            <CopyIconButton value={result.output} label="Copy output" />
+            <CopyIconButton value={result.output} label={t("tools.utility.base64.copyOutput")} />
           </div>
           <textarea
             readOnly
             value={result.output}
-            placeholder={result.error ? "Fix the input to see output…" : "Result appears here…"}
+            placeholder={result.error ? t("tools.utility.base64.outputError") : t("tools.utility.base64.outputEmpty")}
             spellCheck={false}
             className={cn(PANE, "min-h-[150px] cursor-text")}
           />
@@ -633,34 +606,32 @@ function UrlConvertPanel() {
 const PARSE_SAMPLE = "https://user:pass@example.com:8443/path/to/page?q=hello+world&lang=en&tags=a&tags=b#section";
 
 function UrlParsePanel() {
+  const { t } = useTranslation();
   const [input, setInput] = useState("");
-  const parsed = useMemo(() => parseUrl(input), [input]);
+  const parsed = useMemo(() => parseUrl(input, t), [input, t]);
 
   const rows: { label: string; value: string }[] = [];
   if (parsed && parsed.ok) {
     const u = parsed.url;
-    const port = u.port || (DEFAULT_PORTS[u.protocol] ? `${DEFAULT_PORTS[u.protocol]} (default)` : "—");
-    rows.push({ label: "Protocol", value: u.protocol });
-    if (u.username) rows.push({ label: "Username", value: u.username });
-    if (u.password) rows.push({ label: "Password", value: u.password });
-    rows.push({ label: "Host", value: u.host });
-    rows.push({ label: "Hostname", value: u.hostname });
-    rows.push({ label: "Port", value: port });
-    rows.push({ label: "Path", value: u.pathname || "—" });
-    rows.push({ label: "Query string", value: u.search || "—" });
-    rows.push({ label: "Fragment", value: u.hash || "—" });
-    rows.push({ label: "Origin", value: u.origin });
+    const port = u.port || (DEFAULT_PORTS[u.protocol] ? t("tools.utility.base64.portDefault", { port: DEFAULT_PORTS[u.protocol] }) : "—");
+    rows.push({ label: t("tools.utility.base64.part.protocol"), value: u.protocol });
+    if (u.username) rows.push({ label: t("tools.utility.base64.part.username"), value: u.username });
+    if (u.password) rows.push({ label: t("tools.utility.base64.part.password"), value: u.password });
+    rows.push({ label: t("tools.utility.base64.part.host"), value: u.host });
+    rows.push({ label: t("tools.utility.base64.part.hostname"), value: u.hostname });
+    rows.push({ label: t("tools.utility.base64.part.port"), value: port });
+    rows.push({ label: t("tools.utility.base64.part.path"), value: u.pathname || "—" });
+    rows.push({ label: t("tools.utility.base64.part.queryString"), value: u.search || "—" });
+    rows.push({ label: t("tools.utility.base64.part.fragment"), value: u.hash || "—" });
+    rows.push({ label: t("tools.utility.base64.part.origin"), value: u.origin });
   }
 
   return (
     <ToolCard
-      title="Parse a URL"
+      title={t("tools.utility.base64.parseTitle")}
       right={
         parsed && parsed.ok ? (
-          <Badge tone={parsed.params.length ? "accent" : "neutral"}>
-            <ListTree className="size-3" />
-            {parsed.params.length} param{parsed.params.length === 1 ? "" : "s"}
-          </Badge>
+          <span className="text-fg-muted text-xs tabular-nums">{t("tools.utility.base64.params", { count: parsed.params.length })}</span>
         ) : undefined
       }
     >
@@ -672,13 +643,13 @@ function UrlParsePanel() {
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          className="pr-9 font-mono text-[13px]"
+          className="pr-9 font-mono text-xs"
         />
         {input && (
           <button
             type="button"
             onClick={() => setInput("")}
-            aria-label="Clear"
+            aria-label={t("tools.utility.base64.clearInput")}
             className="text-fg-subtle hover:text-fg absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center"
           >
             <X className="size-4" />
@@ -687,15 +658,15 @@ function UrlParsePanel() {
       </div>
       <div className="mt-2">
         <Button size="sm" variant="ghost" onClick={() => setInput(PARSE_SAMPLE)}>
-          <FlaskConical className="size-3.5" />
-          Load sample
+          <FlaskConical className="size-4" />
+          {t("tools.utility.base64.loadSample")}
         </Button>
       </div>
 
       {!parsed ? (
-        <p className="text-fg-subtle mt-3 flex items-center gap-2 text-[13px]">
+        <p className="text-fg-muted mt-3 flex items-center gap-2 text-sm">
           <ScanSearch className="size-4" />
-          Paste a URL above to break it into its parts.
+          {t("tools.utility.base64.parseEmpty")}
         </p>
       ) : !parsed.ok ? (
         <ErrorBox>{parsed.error}</ErrorBox>
@@ -703,49 +674,47 @@ function UrlParsePanel() {
         <div className="mt-3 space-y-3">
           {parsed.assumed && (
             <WarnBox>
-              No scheme was given, so this was parsed as <span className="font-mono">https://</span> — the parts below assume that.
+              {t("tools.utility.base64.assumedScheme")}
             </WarnBox>
           )}
 
-          <div className="border-edge divide-edge bg-bg-subtle/40 divide-y rounded-lg border px-3">
+          <div className="border-edge divide-edge divide-y rounded-lg border px-3">
             {rows.map((r) => (
               <ResultRow key={r.label} label={r.label} value={r.value} mono />
             ))}
           </div>
 
           <div>
-            <div className="text-fg mb-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold">
-              <ListTree className="size-3.5" />
-              Query parameters
+            <div className="text-fg mb-1 flex items-center gap-1.5 text-sm font-medium">
+              <ListTree className="size-4" />
+              {t("tools.utility.base64.queryParams")}
             </div>
             {parsed.params.length === 0 ? (
-              <p className="text-fg-subtle border-edge bg-bg-subtle/40 rounded-lg border px-3 py-2.5 text-[13px]">
-                No query parameters.
-              </p>
+              <p className="text-fg-muted text-sm">{t("tools.utility.base64.noParams")}</p>
             ) : (
-              <div className="border-edge overflow-x-auto rounded-lg border">
-                <table className="w-full border-collapse text-[13px]">
-                  <thead>
-                    <tr className="bg-bg-subtle text-fg-subtle text-left text-[11.5px]">
-                      <th className="px-3 py-1.5 font-medium">Key</th>
-                      <th className="px-3 py-1.5 font-medium">Value (decoded)</th>
-                      <th className="w-9 px-1 py-1.5" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-edge divide-y">
+              <div className="border-edge overflow-hidden rounded-lg border">
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>{t("tools.utility.base64.key")}</TH>
+                      <TH>{t("tools.utility.base64.valueDecoded")}</TH>
+                      <TH className="w-9" />
+                    </TR>
+                  </THead>
+                  <TBody>
                     {parsed.params.map(([k, v], i) => (
-                      <tr key={`${k}-${i}`} className="align-top">
-                        <td className="text-fg px-3 py-1.5 font-mono break-all">{k}</td>
-                        <td className="text-fg px-3 py-1.5 font-mono break-all">
-                          {v || <span className="text-fg-subtle">(empty)</span>}
-                        </td>
-                        <td className="px-1 py-1">
-                          <CopyIconButton value={v} label={`Copy value of ${k}`} />
-                        </td>
-                      </tr>
+                      <TR key={`${k}-${i}`}>
+                        <TD className="text-fg font-mono text-xs break-all">{k}</TD>
+                        <TD className="text-fg font-mono text-xs break-all">
+                          {v || <span className="text-fg-subtle">{t("tools.utility.base64.empty")}</span>}
+                        </TD>
+                        <TD className="px-1">
+                          <CopyIconButton value={v} label={t("tools.utility.base64.copyParam", { key: k })} />
+                        </TD>
+                      </TR>
                     ))}
-                  </tbody>
-                </table>
+                  </TBody>
+                </Table>
               </div>
             )}
           </div>
@@ -760,6 +729,7 @@ function UrlParsePanel() {
 // ---------------------------------------------------------------------------
 
 export default function Tool() {
+  const { t } = useTranslation();
   const [section, setSection] = useState<Section>("base64");
   const [b64tab, setB64tab] = useState<"text" | "file">("text");
 
@@ -770,14 +740,12 @@ export default function Tool() {
           value={section}
           onChange={setSection}
           options={[
-            { value: "base64", label: (<><Binary className="size-3.5" />Base64</>) },
-            { value: "url", label: (<><Link2 className="size-3.5" />URL</>) },
+            { value: "base64", label: (<><Binary className="size-4" />Base64</>) },
+            { value: "url", label: (<><Link2 className="size-4" />URL</>) },
           ]}
         />
-        <span className="text-fg-subtle text-[12px]">
-          {section === "base64"
-            ? "UTF-8 safe, both ways — text or files. Everything runs locally."
-            : "Percent-encode components and dissect any URL into its parts."}
+        <span className="text-fg-subtle text-xs">
+          {section === "base64" ? t("tools.utility.base64.sectionBase64Hint") : t("tools.utility.base64.sectionUrlHint")}
         </span>
       </div>
 
@@ -787,8 +755,8 @@ export default function Tool() {
           value={b64tab}
           onChange={setB64tab}
           options={[
-            { value: "text", label: (<><Type className="size-3.5" />Text</>) },
-            { value: "file", label: (<><FileDigit className="size-3.5" />File</>) },
+            { value: "text", label: (<><Type className="size-4" />{t("tools.utility.base64.tabText")}</>) },
+            { value: "file", label: (<><FileDigit className="size-4" />{t("tools.utility.base64.tabFile")}</>) },
           ]}
         />
         <div className={cn(b64tab !== "text" && "hidden")}>

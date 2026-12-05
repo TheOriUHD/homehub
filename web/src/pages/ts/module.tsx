@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Network } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
 import { useLiveInvalidate } from "@/lib/live";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { Badge, StatusDot } from "@/ui/badge";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { Card } from "@/ui/card";
+import { PageHeader } from "@/ui/page-header";
 import { statusTone } from "@/lib/systems";
 import { OpenSystemLink } from "@/components/open-system";
 
@@ -48,27 +49,24 @@ export function TsModulePage() {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <Network className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg flex items-center gap-2.5 text-xl font-semibold tracking-tight">
+    <div className="space-y-4">
+      <PageHeader
+        title={
+          <>
             {instance.name}
             <Badge tone={statusTone[instance.status]}>
-              <StatusDot tone={statusTone[instance.status]} pulse={instance.status !== "connected"} />
+              <StatusDot tone={statusTone[instance.status]} />
               {t(`integrations.status.${instance.status}`)}
             </Badge>
-          </h1>
-          <p className="text-fg-muted text-sm">Tailscale</p>
-        </div>
-        <OpenSystemLink instanceId={instanceId} />
-        </div>
+          </>
+        }
+        context="Tailscale"
+        actions={<OpenSystemLink instanceId={instanceId} />}
+      />
 
       {(instance.status === "unreachable" || instance.status === "degraded") && (
         <div
-          className="bg-danger-soft text-danger-soft-fg flex items-start gap-2.5 rounded-lg px-4 py-3 text-[13px]"
+          className="bg-danger-soft text-danger-soft-fg flex items-start gap-2 rounded-lg px-4 py-3 text-sm"
           role="alert"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -84,7 +82,7 @@ export function TsModulePage() {
               key={tab.to}
               to={tab.to}
               className={cn(
-                "-mb-px shrink-0 border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
+                "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 active ? "border-accent text-fg" : "text-fg-muted hover:text-fg border-transparent",
               )}
             >

@@ -1,0 +1,58 @@
+/* Protect's own bits the console primitives do not cover. */
+
+/* The slider UniFi uses for thresholds and timeline zoom: a 4px track filled
+   in blue up to the thumb (set --fill to the thumb's position). */
+.protect-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #4797ff var(--fill, 0%), #3a3e43 var(--fill, 0%));
+  outline: none;
+}
+.protect-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+.protect-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+.protect-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(71, 151, 255, 0.5);
+}
+
+/* Playback's timeline zoom (screenshot 38): a 22x10 blue thumb on a plain
+   grey track, no fill. */
+.protect-zoom {
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: #3a3e43;
+  outline: none;
+}
+.protect-zoom::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #4797ff;
+  cursor: pointer;
+}
+.protect-zoom::-moz-range-thumb {
+  width: 22px;
+  height: 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: #4797ff;
+  cursor: pointer;
+}

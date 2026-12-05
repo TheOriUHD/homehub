@@ -287,10 +287,10 @@ export function McConsolePage() {
       {offline && (
         <div
           role="status"
-          className="flex items-center gap-2 border-b px-3.5 py-2 text-[12.5px]"
+          className="flex items-center gap-2 border-b px-3 py-2 text-xs"
           style={{ borderColor: PANE.edge, background: PANE.chrome, color: PANE.warn }}
         >
-          <WifiOff aria-hidden className="size-3.5 shrink-0" />
+          <WifiOff aria-hidden className="size-4 shrink-0" />
           {t("mc.console.offlineBanner")}
         </div>
       )}
@@ -298,7 +298,7 @@ export function McConsolePage() {
       <div className="relative min-h-0 flex-1">
         {phase === "loading" ? (
           <div className="flex h-full items-center justify-center">
-            <Loader2 aria-hidden className="size-5 animate-spin" style={{ color: PANE.dim }} />
+            <Loader2 aria-hidden className="size-4 animate-spin" style={{ color: PANE.dim }} />
             <span className="sr-only">{t("common.loading")}</span>
           </div>
         ) : phase === "error" ? (
@@ -312,7 +312,7 @@ export function McConsolePage() {
           </div>
         ) : total === 0 ? (
           <div className="flex h-full items-center justify-center px-6 text-center">
-            <p className="text-[13px]" style={{ color: PANE.dim }}>
+            <p className="text-sm" style={{ color: PANE.dim }}>
               {t("mc.console.empty")}
             </p>
           </div>
@@ -321,7 +321,7 @@ export function McConsolePage() {
             <div
               ref={scrollRef}
               onScroll={updateRange}
-              className="h-full overflow-auto overscroll-contain font-mono text-[12.5px]"
+              className="h-full overflow-auto overscroll-contain font-mono text-xs"
               role="log"
               aria-label={t("mc.tabs.console")}
             >
@@ -335,16 +335,16 @@ export function McConsolePage() {
                       type="button"
                       onClick={() => void loadOlder()}
                       disabled={loadingOlder}
-                      className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-0.5 font-sans text-xs font-medium transition-opacity disabled:opacity-60"
+                      className="flex h-6 cursor-pointer items-center gap-1.5 rounded-md border px-2 font-sans text-xs font-medium transition-opacity disabled:opacity-50"
                       style={{ borderColor: PANE.edge, background: PANE.chrome, color: PANE.text }}
                     >
-                      {loadingOlder && <Loader2 aria-hidden className="size-3 animate-spin" />}
+                      {loadingOlder && <Loader2 aria-hidden className="size-4 animate-spin" />}
                       {loadingOlder ? t("mc.console.loadingOlder") : t("mc.console.loadOlder")}
                     </button>
                   ) : evictedDivider ? (
                     <div className="flex w-full items-center gap-3 px-4" aria-hidden={false}>
                       <span className="h-px flex-1" style={{ background: PANE.edge }} />
-                      <span className="font-sans text-[11px]" style={{ color: PANE.dim }}>
+                      <span className="font-sans text-xs" style={{ color: PANE.dim }}>
                         {t("mc.console.historyBegins")}
                       </span>
                       <span className="h-px flex-1" style={{ background: PANE.edge }} />
@@ -366,10 +366,10 @@ export function McConsolePage() {
               <button
                 type="button"
                 onClick={jumpToLatest}
-                className="absolute bottom-3 left-1/2 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-xs font-medium shadow-2 transition-colors"
+                className="absolute bottom-3 left-1/2 flex h-7.5 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 font-sans text-xs font-medium transition-colors"
                 style={{ borderColor: PANE.edge, background: PANE.chrome, color: PANE.accentText }}
               >
-                <ArrowDown aria-hidden className="size-3" />
+                <ArrowDown aria-hidden className="size-4" />
                 {t("mc.console.jumpToLatest")}
               </button>
             )}
@@ -389,7 +389,7 @@ function ConsoleRow({ line, style }: { line: McConsoleLine; style: CSSProperties
       style={{ ...style, height: LINE_H, lineHeight: `${LINE_H}px` }}
     >
       <span
-        className="w-[4.75rem] shrink-0 pr-3 text-right text-[11px] select-none"
+        className="w-[4.75rem] shrink-0 pr-3 text-right text-xs select-none"
         style={{ color: PANE.dim }}
         aria-hidden
       >
@@ -486,7 +486,7 @@ function CommandBar({ instanceId, serverId }: { instanceId: string; serverId: st
     <div style={{ background: PANE.chrome }}>
       {feedback && (
         <p
-          className="border-t px-3 py-1 font-mono text-[12px]"
+          className="border-t px-3 py-1 font-mono text-xs"
           style={{ borderColor: PANE.edge, color: "var(--hh-warning)" }}
         >
           ! {feedback}
@@ -516,7 +516,7 @@ function CommandBar({ instanceId, serverId }: { instanceId: string; serverId: st
         autoCapitalize="off"
         spellCheck={false}
         className={cn(
-          "h-10 w-full bg-transparent font-mono text-[13px] placeholder:text-[#5b6272] focus:outline-none",
+          "h-8 w-full bg-transparent font-mono text-sm placeholder:text-[#5b6272] focus:outline-none",
           send.isPending && "opacity-50",
         )}
         style={{ color: PANE.accentText, caretColor: PANE.accentText }}

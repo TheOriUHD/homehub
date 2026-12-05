@@ -1,0 +1,13 @@
+{
+  "filters": "Filters",
+  "hideFilters": "Hide filters",
+  "showFilters": "Show filters",
+  "done": "Done",
+  "clearSearch": "Clear search",
+  "clearFilters": "Clear Filters",
+  "customizeColumns": "Customize Columns",
+  "createNew": "Create New",
+  "manage": "Manage",
+  "selectAll": "Select All",
+  "selected": "Selected ({{count}})"
+}

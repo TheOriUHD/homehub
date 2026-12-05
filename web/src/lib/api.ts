@@ -20,6 +20,7 @@ export type ApiError = ApiSchemas["Error"];
 export type Integration = ApiSchemas["Integration"];
 export type IntegrationType = ApiSchemas["IntegrationType"];
 export type TestConnectionResult = ApiSchemas["TestConnectionResult"];
+export type UserIdentity = ApiSchemas["UserIdentity"];
 export type PveSummary = ApiSchemas["PveSummary"];
 export type PveNode = ApiSchemas["PveNode"];
 export type PveGuest = ApiSchemas["PveGuest"];
@@ -172,6 +173,9 @@ export type ConvertFormat = ApiSchemas["ConvertFormat"];
 export type ConvertOutput = ApiSchemas["ConvertOutput"];
 export type ConvertOption = ApiSchemas["ConvertOption"];
 export type ConvertBatch = ApiSchemas["ConvertBatch"];
+export type Grab = ApiSchemas["Grab"];
+export type GrabFile = ApiSchemas["GrabFile"];
+export type GrabEngineState = ApiSchemas["GrabEngineState"];
 export type ConvertItem = ApiSchemas["ConvertItem"];
 
 export const api = createClient<paths>({ baseUrl: "/api" });

@@ -107,7 +107,7 @@ export function DnsClientsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={selected} onValueChange={setInstanceId}>
-          <SelectTrigger className="w-52" aria-label={t("dns.instance")}>
+          <SelectTrigger className="w-52 [&>span]:truncate" aria-label={t("dns.instance")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -129,7 +129,7 @@ export function DnsClientsPage() {
       ) : (
         <>
           {readOnlyPihole && (
-            <div className="bg-info-soft text-info-soft-fg flex items-start gap-2.5 rounded-lg px-4 py-3 text-[13px]">
+            <div className="bg-info-soft text-info-soft-fg flex items-start gap-2 rounded-lg px-4 py-3 text-sm">
               <Info className="mt-0.5 size-4 shrink-0" />
               {t("dns.clients.readOnlyNote")}
             </div>
@@ -141,91 +141,63 @@ export function DnsClientsPage() {
               description={t("dns.clients.count", { count: data!.clients.length })}
               actions={
                 canClients ? (
-                  <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
-                    <Plus className="size-3.5" />
+                  <Button variant="primary" onClick={() => setAdding(true)}>
+                    <Plus className="size-4" />
                     {t("dns.clients.add")}
                   </Button>
                 ) : undefined
               }
             />
-            <CardBody className="px-0 py-0">
-              {data!.clients.length === 0 ? (
-                <EmptyState
-                  icon={MonitorSmartphone}
-                  title={t("dns.clients.empty.title")}
-                  body={t("dns.clients.empty.body")}
-                />
-              ) : (
-                <Table>
-                  <THead>
-                    <tr>
-                      <TH>{t("dns.clients.columns.client")}</TH>
-                      <TH className="hidden md:table-cell">{t("dns.clients.columns.identifiers")}</TH>
-                      <TH className="hidden sm:table-cell">{t("dns.clients.columns.groups")}</TH>
-                      {canClients && <TH className="w-20" />}
-                    </tr>
-                  </THead>
-                  <TBody>
-                    {data!.clients.map((client) => (
-                      <TR key={client.id}>
+            {data!.clients.length === 0 ? (
+              <EmptyState icon={MonitorSmartphone} title={t("dns.clients.empty.title")} />
+            ) : (
+              <Table>
+                <THead>
+                  <TR>
+                    <TH className="pl-4">{t("dns.clients.columns.client")}</TH>
+                    <TH className="hidden md:table-cell">{t("dns.clients.columns.identifiers")}</TH>
+                    <TH className="hidden sm:table-cell">{t("dns.clients.columns.groups")}</TH>
+                    {canClients && <TH className="w-20" />}
+                  </TR>
+                </THead>
+                <TBody>
+                  {data!.clients.map((client) => (
+                    <TR key={client.id}>
+                      <TD className="pl-4">
+                        <p className="text-fg max-w-56 truncate font-medium">{clientLabel(client)}</p>
+                      </TD>
+                      <TD className="text-fg-muted hidden font-mono text-xs md:table-cell">
+                        {client.identifiers.join(", ")}
+                      </TD>
+                      <TD className="text-fg-muted hidden sm:table-cell">
+                        {client.groupIds.length === 0 ? "—" : client.groupIds.map(groupName).join(", ")}
+                      </TD>
+                      {canClients && (
                         <TD>
-                          <p className="text-fg max-w-56 truncate font-medium">{clientLabel(client)}</p>
-                        </TD>
-                        <TD className="hidden md:table-cell">
-                          <span className="flex max-w-72 flex-wrap gap-1">
-                            {client.identifiers.map((identifier) => (
-                              <code
-                                key={identifier}
-                                className="bg-bg-subtle border-edge text-fg-muted rounded border px-1.5 py-0.5 font-mono text-xs"
+                          <span className="flex justify-end gap-1">
+                            <Tooltip label={t("common.edit")}>
+                              <Button variant="ghost" size="sm" aria-label={t("common.edit")} onClick={() => setEditing(client)}>
+                                <Pencil className="size-4" />
+                              </Button>
+                            </Tooltip>
+                            <Tooltip label={t("common.delete")}>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={t("common.delete")}
+                                onClick={() => setDeletingClient(client)}
                               >
-                                {identifier}
-                              </code>
-                            ))}
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </Tooltip>
                           </span>
                         </TD>
-                        <TD className="hidden sm:table-cell">
-                          <span className="flex max-w-64 flex-wrap gap-1">
-                            {client.groupIds.length === 0
-                              ? "—"
-                              : client.groupIds.map((id) => (
-                                  <Badge key={id} tone="accent">
-                                    {groupName(id)}
-                                  </Badge>
-                                ))}
-                          </span>
-                        </TD>
-                        {canClients && (
-                          <TD>
-                            <span className="flex justify-end gap-1">
-                              <Tooltip label={t("common.edit")}>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={t("common.edit")}
-                                  onClick={() => setEditing(client)}
-                                >
-                                  <Pencil className="size-4" />
-                                </Button>
-                              </Tooltip>
-                              <Tooltip label={t("common.delete")}>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={t("common.delete")}
-                                  onClick={() => setDeletingClient(client)}
-                                >
-                                  <Trash2 className="text-danger size-4" />
-                                </Button>
-                              </Tooltip>
-                            </span>
-                          </TD>
-                        )}
-                      </TR>
-                    ))}
-                  </TBody>
-                </Table>
-              )}
-            </CardBody>
+                      )}
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            )}
           </Card>
 
           <Card>
@@ -239,56 +211,53 @@ export function DnsClientsPage() {
                     : undefined
               }
             />
-            <CardBody className={caps?.groupCrud ? "px-0 py-0" : undefined}>
-              {groups.length === 0 ? (
-                <p className={`text-fg-subtle text-center text-[13px] ${caps?.groupCrud ? "px-5 py-8" : "py-4"}`}>
-                  {t("dns.clients.groupsEmpty")}
-                </p>
-              ) : caps?.groupCrud ? (
-                <ul>
+            {groups.length === 0 ? (
+              <p className="text-fg-muted px-4 py-8 text-center text-sm">{t("dns.clients.groupsEmpty")}</p>
+            ) : caps?.groupCrud ? (
+              <Table>
+                <TBody>
                   {groups.map((group) => (
-                    <li
-                      key={group.id}
-                      className="border-edge flex items-center gap-3 border-b px-5 py-3 last:border-b-0"
-                    >
-                      <p className="text-fg min-w-0 flex-1 truncate text-sm font-medium">{group.name}</p>
-                      {canGroups ? (
-                        <>
-                          <Switch
-                            checked={group.enabled}
-                            disabled={toggleGroup.isPending}
-                            onCheckedChange={() => toggleGroup.mutate(group)}
-                            aria-label={t("dns.clients.groupEnabled", { name: group.name })}
-                          />
-                          <Tooltip label={t("common.delete")}>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={t("common.delete")}
-                              onClick={() => setDeletingGroup(group)}
-                            >
-                              <Trash2 className="text-danger size-4" />
-                            </Button>
-                          </Tooltip>
-                        </>
-                      ) : (
-                        <Badge tone={group.enabled ? "success" : "neutral"}>
-                          {group.enabled ? t("common.enabled") : t("common.disabled")}
-                        </Badge>
-                      )}
-                    </li>
+                    <TR key={group.id}>
+                      <TD className="text-fg pl-4 font-medium">{group.name}</TD>
+                      <TD>
+                        {canGroups ? (
+                          <span className="flex items-center justify-end gap-3">
+                            <Switch
+                              checked={group.enabled}
+                              disabled={toggleGroup.isPending}
+                              onCheckedChange={() => toggleGroup.mutate(group)}
+                              aria-label={t("dns.clients.groupEnabled", { name: group.name })}
+                            />
+                            <Tooltip label={t("common.delete")}>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={t("common.delete")}
+                                onClick={() => setDeletingGroup(group)}
+                              >
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </Tooltip>
+                          </span>
+                        ) : (
+                          <span className="flex justify-end">
+                            <Badge tone={group.enabled ? "success" : "neutral"}>
+                              {group.enabled ? t("common.enabled") : t("common.disabled")}
+                            </Badge>
+                          </span>
+                        )}
+                      </TD>
+                    </TR>
                   ))}
-                </ul>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {groups.map((group) => (
-                    <Badge key={group.id} tone="neutral">
-                      {group.name}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </CardBody>
+                </TBody>
+              </Table>
+            ) : (
+              <CardBody className="text-fg-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {groups.map((group) => (
+                  <span key={group.id}>{group.name}</span>
+                ))}
+              </CardBody>
+            )}
           </Card>
         </>
       )}
@@ -406,7 +375,7 @@ function ClientDialog({
             {(p) => (
               <Textarea
                 {...p}
-                className="font-mono text-[13px]"
+                className="font-mono text-xs"
                 rows={4}
                 placeholder={"192.168.1.42\naa:bb:cc:dd:ee:ff"}
                 value={identifiers}
@@ -416,7 +385,7 @@ function ClientDialog({
           </Field>
           {groups.length > 0 && (
             <div className="space-y-2">
-              <p className="text-fg text-[13px] font-medium">{t("dns.clients.groups")}</p>
+              <p className="text-fg text-sm font-medium">{t("dns.clients.groups")}</p>
               {groups.map((group) => (
                 <Checkbox
                   key={group.id}

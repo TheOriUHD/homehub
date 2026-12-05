@@ -1,21 +1,23 @@
 import { useQueries } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Cpu, Gauge, Pickaxe, Users } from "lucide-react";
+import { Pickaxe, Users } from "lucide-react";
 import { api, unwrap, type Integration, type McOverview } from "@/lib/api";
 import { capacityTextClass } from "@/lib/capacity";
 import { statusTone, useIntegrations } from "@/lib/systems";
 import { cn } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
-import { Card, CardBody } from "@/ui/card";
+import { StatusText } from "@/ui/badge";
+import { Card } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState, ErrorState } from "@/ui/states";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
+import { MiniStat } from "@/components/mini-stat";
 import { mcOverviewKey, networkPlayers, tpsTone } from "./shared";
 
 /**
- * McLandingPage is the Minecraft dashboard across every server: summary
- * cards up top, then one live card per server with players, TPS, and heap —
- * not just a bare list of names.
+ * McLandingPage is the Minecraft dashboard across every network: summary
+ * stats up top, then one live row per network with players, TPS, and heap.
  */
 export function McLandingPage() {
   const { t } = useTranslation();
@@ -56,55 +58,50 @@ export function McLandingPage() {
   const maxPlayers = totals.reduce((sum, t) => sum + t.max, 0);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <Pickaxe className="size-5" />
-        </span>
-        <div>
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("mc.landing.title")}</h1>
-          <p className="text-fg-muted text-sm">{t("mc.landing.subtitle")}</p>
+    <div>
+      <PageHeader title={t("mc.landing.title")} context={t("mc.landing.subtitle")} />
+
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <MiniStat icon={Pickaxe} label={t("mc.landing.serversConnected")} value={`${connected}/${allServers.length}`} />
+          <MiniStat
+            icon={Users}
+            label={t("mc.landing.playersOnline")}
+            value={maxPlayers > 0 ? `${players}/${maxPlayers}` : String(players)}
+          />
         </div>
-      </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <StatCard icon={Pickaxe} value={`${connected} / ${allServers.length}`} label={t("mc.landing.serversConnected")} />
-        <StatCard icon={Users} value={maxPlayers > 0 ? `${players} / ${maxPlayers}` : String(players)} label={t("mc.landing.playersOnline")} />
-      </div>
-
-      {rows.length === 0 ? (
         <Card>
-          <EmptyState icon={Pickaxe} title={t("mc.landing.emptyTitle")} body={t("mc.landing.emptyBody")} />
+          {rows.length === 0 ? (
+            <EmptyState title={t("mc.landing.emptyTitle")} />
+          ) : (
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{t("mc.columns.network")}</TH>
+                  <TH>{t("mc.columns.status")}</TH>
+                  <TH className="text-right">{t("mc.columns.servers")}</TH>
+                  <TH className="text-right">{t("mc.stats.players")}</TH>
+                  <TH className="text-right">{t("mc.stats.tps")}</TH>
+                  <TH className="text-right">{t("mc.stats.heap")}</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {rows.map((row) => (
+                  <NetworkRow key={row.id} row={row} overview={byId.get(row.id)} />
+                ))}
+              </TBody>
+            </Table>
+          )}
         </Card>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map((row) => (
-            <ServerCard key={row.id} row={row} overview={byId.get(row.id)} />
-          ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 }
 
-function StatCard({ icon: Icon, value, label }: { icon: typeof Users; value: string; label: string }) {
-  return (
-    <Card>
-      <CardBody className="flex items-center gap-4">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-11 shrink-0 items-center justify-center rounded-xl">
-          <Icon className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-fg text-2xl font-semibold tracking-tight">{value}</p>
-          <p className="text-fg-muted text-[13px]">{label}</p>
-        </div>
-      </CardBody>
-    </Card>
-  );
-}
-
-function ServerCard({ row, overview }: { row: Integration; overview: McOverview | undefined }) {
+function NetworkRow({ row, overview }: { row: Integration; overview: McOverview | undefined }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const servers = overview?.servers ?? [];
   const online = servers.filter((s) => s.connected);
   const { online: playersOnline, max: playersMax } = networkPlayers(servers);
@@ -113,65 +110,30 @@ function ServerCard({ row, overview }: { row: Integration; overview: McOverview 
     return worst === null ? s.status.tps : Math.min(worst, s.status.tps);
   }, null);
   const heapUsed = online.reduce((sum, s) => sum + (s.status?.heapUsedMb ?? 0), 0);
-  const meta = [t("mc.landing.serverCount", { count: servers.length })];
 
   return (
-    <Link to="/mc/$instanceId" params={{ instanceId: row.id }} className="group block">
-      <Card className="hover:border-accent/50 h-full transition-colors">
-        <CardBody className="space-y-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-fg group-hover:text-accent truncate font-medium transition-colors">{row.name}</p>
-              <p className="text-fg-muted truncate text-[12px]">{servers.length > 0 ? meta.join(" · ") : t("mc.landing.notPairedMeta")}</p>
-            </div>
-            <Badge tone={statusTone[row.status]}>
-              <StatusDot tone={statusTone[row.status]} pulse={row.status !== "connected"} />
-              {t(`integrations.status.${row.status}`)}
-            </Badge>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 text-[12px]">
-            <MetricCell
-              icon={Users}
-              label={t("mc.stats.players")}
-              value={online.length > 0 ? `${playersOnline}/${playersMax}` : "—"}
-            />
-            <MetricCell
-              icon={Gauge}
-              label={t("mc.stats.tps")}
-              value={worstTps !== null ? worstTps.toFixed(1) : "—"}
-              valueClass={worstTps !== null ? capacityTextClass[tpsTone(worstTps)] : undefined}
-            />
-            <MetricCell
-              icon={Cpu}
-              label={t("mc.stats.heap")}
-              value={heapUsed > 0 ? `${(heapUsed / 1024).toFixed(1)} GB` : "—"}
-            />
-          </div>
-        </CardBody>
-      </Card>
-    </Link>
-  );
-}
-
-function MetricCell({
-  icon: Icon,
-  label,
-  value,
-  valueClass,
-}: {
-  icon: typeof Users;
-  label: string;
-  value: string;
-  valueClass?: string;
-}) {
-  return (
-    <div className="min-w-0">
-      <p className="text-fg-muted flex items-center gap-1 truncate">
-        <Icon className="size-3 shrink-0" />
-        {label}
-      </p>
-      <p className={cn("truncate font-medium", valueClass ?? "text-fg")}>{value}</p>
-    </div>
+    <TR interactive onClick={() => void navigate({ to: "/mc/$instanceId", params: { instanceId: row.id } })}>
+      <TD>
+        <Link
+          to="/mc/$instanceId"
+          params={{ instanceId: row.id }}
+          onClick={(e) => e.stopPropagation()}
+          className="text-fg hover:text-accent font-medium transition-colors"
+        >
+          {row.name}
+        </Link>
+      </TD>
+      <TD>
+        <StatusText tone={statusTone[row.status]}>{t(`integrations.status.${row.status}`)}</StatusText>
+      </TD>
+      <TD className="text-fg-muted text-right">
+        {servers.length > 0 ? servers.length : t("mc.landing.notPairedMeta")}
+      </TD>
+      <TD className="text-right">{online.length > 0 ? `${playersOnline}/${playersMax}` : "—"}</TD>
+      <TD className={cn("text-right", worstTps !== null && capacityTextClass[tpsTone(worstTps)])}>
+        {worstTps !== null ? worstTps.toFixed(1) : "—"}
+      </TD>
+      <TD className="text-right whitespace-nowrap">{heapUsed > 0 ? `${(heapUsed / 1024).toFixed(1)} GB` : "—"}</TD>
+    </TR>
   );
 }

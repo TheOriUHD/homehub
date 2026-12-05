@@ -88,6 +88,15 @@ func (s *Server) ApertureOverview(ctx context.Context, req ApertureOverviewReque
 			Enabled:    cam.Enabled,
 			RecordMode: cam.RecordMode,
 			SortOrder:  cam.SortOrder,
+			// Whitelisted config only; RTSP links never leave the driver.
+			Online:          cam.Online,
+			RecordingNow:    cam.RecordingNow,
+			RecordHeight:    ptr(cam.RecordHeight),
+			RecordFps:       ptr(cam.RecordFps),
+			Vendor:          ptr(cam.Vendor),
+			MotionDetection: ptr(cam.MotionDetection),
+			AudioDetection:  ptr(cam.AudioDetection),
+			RetentionDays:   ptr(cam.RetentionDays),
 		}
 		if h, ok := healthByID[cam.ID]; ok {
 			entry.RecordingExpected = h.RecordingExpected
@@ -114,6 +123,9 @@ func (s *Server) ApertureOverview(ctx context.Context, req ApertureOverviewReque
 		out.Cameras = append(out.Cameras, entry)
 	}
 
+	if version, verr := conn.ServerVersion(ctx); verr == nil && version != "" {
+		out.ServerVersion = &version
+	}
 	if buckets, berr := conn.Bitrate(ctx); berr == nil {
 		for _, b := range buckets {
 			out.Bitrate = append(out.Bitrate, struct {

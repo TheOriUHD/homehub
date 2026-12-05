@@ -1,33 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
-import { CalendarClock, Contact, FileCode2, Image as ImageIcon, Link2, QrCode, Wifi } from "lucide-react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { CalendarClock, Contact, FileCode2, Image as ImageIcon, Link2, Wifi, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
-import { Input } from "@/ui/input";
+import { Input, Textarea } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Switch } from "@/ui/switch";
 import { useToast } from "@/ui/toast";
-import { CopyIconButton, ToolCard } from "../kit";
+import { CopyIconButton, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * QR code generator. Four payload builders (plain text/URL, Wi-Fi join,
  * vCard 3.0 contact, iCalendar VEVENT) feed a live SVG preview and SVG/PNG
  * exports via the `qrcode` library. Everything is client-side and updates
- * as you type; oversized payloads surface a friendly inline error instead
- * of crashing.
+ * as you type; oversized payloads surface an inline error instead of crashing.
  */
 
 type Kind = "text" | "wifi" | "vcard" | "event";
 type Ecl = "L" | "M" | "Q" | "H";
 type WifiAuth = "WPA" | "WEP" | "nopass";
 
-const TYPES: { id: Kind; label: string; icon: typeof QrCode }[] = [
-  { id: "text", label: "Text / URL", icon: Link2 },
-  { id: "wifi", label: "Wi-Fi", icon: Wifi },
-  { id: "vcard", label: "vCard", icon: Contact },
-  { id: "event", label: "Calendar", icon: CalendarClock },
+const TYPES: { id: Kind; icon: LucideIcon }[] = [
+  { id: "text", icon: Link2 },
+  { id: "wifi", icon: Wifi },
+  { id: "vcard", icon: Contact },
+  { id: "event", icon: CalendarClock },
 ];
 
 const BASE_NAME: Record<Kind, string> = {
@@ -70,19 +70,15 @@ function randHex(bytes = 8) {
   return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function friendlyError(e: unknown): string {
+function friendlyError(t: TFunction, e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
-  if (/too big/i.test(msg))
-    return "Too much data for one QR code at this level. Shorten the content or drop the error-correction level to L.";
-  if (/no input/i.test(msg)) return "Nothing to encode yet.";
-  return msg || "Could not generate a QR code from this input.";
+  if (/too big/i.test(msg)) return t("tools.utility.qr.errorTooBig");
+  if (/no input/i.test(msg)) return t("tools.utility.qr.nothingToEncode");
+  return msg || t("tools.utility.qr.errorGeneric");
 }
 
-const textareaCls =
-  "border-edge bg-bg-subtle w-full rounded-lg border p-2.5 font-mono text-[13px] text-fg " +
-  "placeholder:text-fg-subtle focus:border-accent focus:outline-none";
-
 export default function Tool() {
+  const { t } = useTranslation();
   const toast = useToast();
 
   const [kind, setKind] = useState<Kind>("text");
@@ -206,13 +202,13 @@ export default function Tool() {
         setSvg("");
         setPngUrl("");
         setMeta(null);
-        setError(friendlyError(e));
+        setError(friendlyError(t, e));
       }
     })();
     return () => {
       alive = false;
     };
-  }, [payload, ecl]);
+  }, [payload, ecl, t]);
 
   const triggerDownload = (href: string, name: string) => {
     const a = document.createElement("a");
@@ -221,7 +217,7 @@ export default function Tool() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    toast("success", `Saved ${name}`);
+    toast("success", t("tools.utility.qr.saved", { name }));
   };
 
   const downloadSvg = () => {
@@ -237,12 +233,12 @@ export default function Tool() {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* ---- Inputs ---- */}
       <div className="space-y-4">
-        <ToolCard title="Content">
+        <ToolCard title={t("tools.utility.qr.content")}>
           <div className="space-y-4">
-            <div className="border-edge bg-bg-subtle grid grid-cols-2 gap-1 rounded-lg border p-1 sm:grid-cols-4">
+            <div className={cn(SEGMENTS, "flex w-full flex-wrap")}>
               {TYPES.map((tp) => {
                 const Icon = tp.icon;
                 const active = kind === tp.id;
@@ -252,29 +248,26 @@ export default function Tool() {
                     type="button"
                     onClick={() => setKind(tp.id)}
                     aria-pressed={active}
-                    className={cn(
-                      "flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[12.5px] font-medium transition-colors",
-                      active ? "bg-surface text-fg shadow-1" : "text-fg-muted hover:text-fg",
-                    )}
+                    className={cn(segment(active), "flex-1 justify-center whitespace-nowrap")}
                   >
-                    <Icon className="size-3.5 shrink-0" />
-                    {tp.label}
+                    <Icon className="size-4 shrink-0" />
+                    {t(`tools.utility.qr.types.${tp.id}`)}
                   </button>
                 );
               })}
             </div>
 
             {kind === "text" && (
-              <Field label="Text or URL" hint="A link, a note, a phone number — anything.">
+              <Field label={t("tools.utility.qr.textLabel")}>
                 {(p) => (
-                  <textarea
+                  <Textarea
                     {...p}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     rows={5}
                     spellCheck={false}
                     placeholder="https://example.com"
-                    className={textareaCls}
+                    className="font-mono"
                   />
                 )}
               </Field>
@@ -282,13 +275,13 @@ export default function Tool() {
 
             {kind === "wifi" && (
               <div className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Network name (SSID)">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label={t("tools.utility.qr.ssid")}>
                     {(p) => (
                       <Input {...p} value={wSsid} onChange={(e) => setWSsid(e.target.value)} placeholder="MyNetwork" />
                     )}
                   </Field>
-                  <Field label="Security">
+                  <Field label={t("tools.utility.qr.security")}>
                     {(p) => (
                       <Select value={wAuth} onValueChange={(v) => setWAuth(v as WifiAuth)}>
                         <SelectTrigger {...p}>
@@ -297,23 +290,23 @@ export default function Tool() {
                         <SelectContent>
                           <SelectItem value="WPA">WPA / WPA2 / WPA3</SelectItem>
                           <SelectItem value="WEP">WEP</SelectItem>
-                          <SelectItem value="nopass">None (open)</SelectItem>
+                          <SelectItem value="nopass">{t("tools.utility.qr.securityNone")}</SelectItem>
                         </SelectContent>
                       </Select>
                     )}
                   </Field>
                 </div>
                 {wAuth !== "nopass" && (
-                  <Field label="Password">
+                  <Field label={t("tools.utility.qr.password")}>
                     {(p) => (
                       <Input {...p} value={wPass} onChange={(e) => setWPass(e.target.value)} placeholder="••••••••" />
                     )}
                   </Field>
                 )}
-                <div className="border-edge bg-bg-subtle flex items-center justify-between rounded-lg border px-3 py-2">
+                <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-fg text-[13px] font-medium">Hidden network</p>
-                    <p className="text-fg-subtle text-[12px]">Turn on if the SSID is not broadcast.</p>
+                    <p className="text-fg text-sm font-medium">{t("tools.utility.qr.hiddenNetwork")}</p>
+                    <p className="text-fg-muted text-xs">{t("tools.utility.qr.hiddenNetworkHint")}</p>
                   </div>
                   <Switch checked={wHidden} onCheckedChange={setWHidden} />
                 </div>
@@ -321,26 +314,26 @@ export default function Tool() {
             )}
 
             {kind === "vcard" && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="First name">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label={t("tools.utility.qr.firstName")}>
                   {(p) => <Input {...p} value={vFirst} onChange={(e) => setVFirst(e.target.value)} placeholder="Ada" />}
                 </Field>
-                <Field label="Last name">
+                <Field label={t("tools.utility.qr.lastName")}>
                   {(p) => (
                     <Input {...p} value={vLast} onChange={(e) => setVLast(e.target.value)} placeholder="Lovelace" />
                   )}
                 </Field>
-                <Field label="Organization">
+                <Field label={t("tools.utility.qr.organization")}>
                   {(p) => (
                     <Input {...p} value={vOrg} onChange={(e) => setVOrg(e.target.value)} placeholder="Analytical Engines" />
                   )}
                 </Field>
-                <Field label="Job title">
+                <Field label={t("tools.utility.qr.jobTitle")}>
                   {(p) => (
-                    <Input {...p} value={vTitle} onChange={(e) => setVTitle(e.target.value)} placeholder="Mathematician" />
+                    <Input {...p} value={vTitle} onChange={(e) => setVTitle(e.target.value)} placeholder={t("tools.utility.qr.jobTitlePlaceholder")} />
                   )}
                 </Field>
-                <Field label="Phone">
+                <Field label={t("tools.utility.qr.phone")}>
                   {(p) => (
                     <Input
                       {...p}
@@ -351,7 +344,7 @@ export default function Tool() {
                     />
                   )}
                 </Field>
-                <Field label="Email">
+                <Field label={t("tools.utility.qr.email")}>
                   {(p) => (
                     <Input
                       {...p}
@@ -362,7 +355,7 @@ export default function Tool() {
                     />
                   )}
                 </Field>
-                <Field label="Website" className="sm:col-span-2">
+                <Field label={t("tools.utility.qr.website")} className="sm:col-span-2">
                   {(p) => (
                     <Input {...p} value={vUrl} onChange={(e) => setVUrl(e.target.value)} placeholder="https://example.com" />
                   )}
@@ -372,73 +365,67 @@ export default function Tool() {
 
             {kind === "event" && (
               <div className="space-y-3">
-                <Field label="Title">
+                <Field label={t("tools.utility.qr.eventTitle")}>
                   {(p) => (
                     <Input
                       {...p}
                       value={evSummary}
                       onChange={(e) => setEvSummary(e.target.value)}
-                      placeholder="Team standup"
+                      placeholder={t("tools.utility.qr.eventTitlePlaceholder")}
                     />
                   )}
                 </Field>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Starts">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label={t("tools.utility.qr.starts")}>
                     {(p) => (
                       <Input {...p} type="datetime-local" value={evStart} onChange={(e) => setEvStart(e.target.value)} />
                     )}
                   </Field>
-                  <Field label="Ends" hint="Defaults to one hour after the start.">
+                  <Field label={t("tools.utility.qr.ends")} hint={t("tools.utility.qr.endsHint")}>
                     {(p) => (
                       <Input {...p} type="datetime-local" value={evEnd} onChange={(e) => setEvEnd(e.target.value)} />
                     )}
                   </Field>
                 </div>
-                <Field label="Location">
+                <Field label={t("tools.utility.qr.location")}>
                   {(p) => (
                     <Input
                       {...p}
                       value={evLocation}
                       onChange={(e) => setEvLocation(e.target.value)}
-                      placeholder="Conference room B"
+                      placeholder={t("tools.utility.qr.locationPlaceholder")}
                     />
                   )}
                 </Field>
-                <Field label="Description">
+                <Field label={t("tools.utility.qr.description")}>
                   {(p) => (
-                    <textarea
+                    <Textarea
                       {...p}
                       value={evDesc}
                       onChange={(e) => setEvDesc(e.target.value)}
                       rows={3}
-                      placeholder="Notes, agenda, dial-in…"
-                      className={textareaCls}
+                      placeholder={t("tools.utility.qr.descriptionPlaceholder")}
                     />
                   )}
                 </Field>
-                <p className="text-fg-subtle text-[12px]">
-                  Times are encoded in UTC. The event opens in the scanner&rsquo;s calendar app.
-                </p>
+                <p className="text-fg-muted text-xs">{t("tools.utility.qr.eventHint")}</p>
               </div>
             )}
           </div>
         </ToolCard>
 
-        <ToolCard title="Options">
-          <Field
-            label="Error correction"
-            hint="Higher levels stay scannable when the code is smudged or partly covered, but hold less data."
-          >
+        <ToolCard title={t("tools.utility.qr.options")}>
+          <Field label={t("tools.utility.qr.errorCorrection")} hint={t("tools.utility.qr.errorCorrectionHint")}>
             {(p) => (
               <Select value={ecl} onValueChange={(v) => setEcl(v as Ecl)}>
                 <SelectTrigger {...p}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="L">Low — 7% recovery</SelectItem>
-                  <SelectItem value="M">Medium — 15% recovery</SelectItem>
-                  <SelectItem value="Q">Quartile — 25% recovery</SelectItem>
-                  <SelectItem value="H">High — 30% recovery</SelectItem>
+                  <SelectItem value="L">{t("tools.utility.qr.eclLow")}</SelectItem>
+                  <SelectItem value="M">{t("tools.utility.qr.eclMedium")}</SelectItem>
+                  <SelectItem value="Q">{t("tools.utility.qr.eclQuartile")}</SelectItem>
+                  <SelectItem value="H">{t("tools.utility.qr.eclHigh")}</SelectItem>
                 </SelectContent>
               </Select>
             )}
@@ -449,63 +436,66 @@ export default function Tool() {
       {/* ---- Output ---- */}
       <div className="space-y-4">
         <ToolCard
-          title="Preview"
+          title={t("tools.utility.qr.preview")}
           right={
             meta ? (
-              <Badge tone="neutral">
+              <span className="text-fg-muted font-mono text-xs">
                 v{meta.version} · {meta.size}×{meta.size} · EC {ecl}
-              </Badge>
+              </span>
             ) : undefined
           }
         >
           <div className="space-y-3">
-            <div className="mx-auto flex aspect-square w-full max-w-[280px] items-center justify-center overflow-hidden rounded-xl bg-white p-4 ring-1 ring-black/10">
+            {/* White in both themes: a scanner needs dark modules on a light ground. */}
+            <div
+              className={cn(
+                "border-edge mx-auto flex aspect-square w-full max-w-[280px] items-center justify-center overflow-hidden rounded-lg border p-4",
+                svg ? "bg-white" : "bg-bg-subtle",
+              )}
+            >
               {svg ? (
                 <div
                   className="h-full w-full [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
                   dangerouslySetInnerHTML={{ __html: svg }}
                 />
               ) : (
-                <div className="flex flex-col items-center gap-2 text-neutral-300">
-                  <QrCode className="size-12" />
-                  <span className="text-xs text-neutral-400">
-                    {error ? "Can’t generate" : "Your QR code appears here"}
-                  </span>
-                </div>
+                <span className="text-fg-subtle text-xs">
+                  {error ? t("tools.utility.qr.previewError") : t("tools.utility.qr.previewEmpty")}
+                </span>
               )}
             </div>
 
             {error && (
-              <div className="bg-danger-soft text-danger-soft-fg rounded-lg px-3 py-2 text-[13px]">{error}</div>
+              <div className="bg-danger-soft text-danger-soft-fg rounded-md px-3 py-2 text-sm">{error}</div>
             )}
 
             <div className="flex gap-2">
               <Button variant="secondary" size="sm" className="flex-1" onClick={downloadSvg} disabled={!svg}>
-                <FileCode2 className="size-3.5" />
-                Download SVG
+                <FileCode2 className="size-4" />
+                {t("tools.utility.qr.downloadSvg")}
               </Button>
               <Button variant="secondary" size="sm" className="flex-1" onClick={downloadPng} disabled={!pngUrl}>
-                <ImageIcon className="size-3.5" />
-                Download PNG
+                <ImageIcon className="size-4" />
+                {t("tools.utility.qr.downloadPng")}
               </Button>
             </div>
           </div>
         </ToolCard>
 
         <ToolCard
-          title="Encoded data"
-          right={payload ? <CopyIconButton value={payload} label="Copy encoded string" /> : undefined}
+          title={t("tools.utility.qr.encoded")}
+          right={payload ? <CopyIconButton value={payload} label={t("tools.utility.qr.copyEncoded")} /> : undefined}
         >
-          <textarea
+          <Textarea
             readOnly
             value={payload}
             rows={6}
             spellCheck={false}
-            placeholder="Fill in the fields to build the encoded string."
-            className={cn(textareaCls, "resize-none")}
+            placeholder={t("tools.utility.qr.encodedPlaceholder")}
+            className="resize-none font-mono"
           />
-          <p className="text-fg-subtle mt-2 text-[12px]">
-            {payload ? `${payload.length} characters` : "Nothing to encode yet."}
+          <p className="text-fg-muted mt-2 text-xs">
+            {payload ? t("tools.utility.qr.charCount", { count: payload.length }) : t("tools.utility.qr.nothingToEncode")}
           </p>
         </ToolCard>
       </div>

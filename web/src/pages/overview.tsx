@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
-  Activity,
-  BellRing,
   Cctv,
   Container,
-  Cpu,
   Database,
-  DatabaseBackup,
-  FileClock,
   Gamepad2,
   HardDrive,
   Network,
@@ -19,23 +14,39 @@ import {
   Server,
   SlidersHorizontal,
   ShieldCheck,
-  Users,
   Waypoints,
   Wrench,
+  type LucideIcon,
 } from "lucide-react";
 import { api, isApiError, unwrap, type Integration } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { SignalsPanel } from "@/pages/signals";
 import { RES } from "@/lib/perms";
-import { statusTone, systemTypeIcon, useIntegrations } from "@/lib/systems";
+import { monitorHome, statusTone, systemTypeIcon, useIntegrations, type MonitorType } from "@/lib/systems";
+import {
+  cloudflaredOverviewQuery,
+  useForgejoOverview,
+  useGrafanaOverview,
+  useNtfyOverview,
+  usePbsOverview,
+  usePocketidOverview,
+  usePostgresqlOverview,
+  usePrometheusOverview,
+  useUnraidOverview,
+  useUptimekumaOverview,
+} from "@/pages/monitors/queries";
+import { MiniStat } from "@/components/mini-stat";
 import { networkPlayers } from "@/pages/mc/shared";
 import { cn, formatBytes, formatDuration, formatRelative } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { StatusDot, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Dialog, DialogContent } from "@/ui/dialog";
+import { PageHeader } from "@/ui/page-header";
 import { Skeleton } from "@/ui/skeleton";
+import { EmptyState } from "@/ui/states";
 import { Switch } from "@/ui/switch";
+import { Table, TBody, TD, TR } from "@/ui/table";
 
 /**
  * OverviewPage is the home dashboard: HomeHub's own vitals up top, every
@@ -62,7 +73,8 @@ function parsePrefs(value: Record<string, unknown> | null | undefined): Overview
 
 export function OverviewPage() {
   const { t } = useTranslation();
-  const { me, can } = useAuth();
+  const { can } = useAuth();
+  const navigate = useNavigate();
   const integrations = useIntegrations();
   const rows = (integrations.data ?? []).filter((row) => row.enabled);
   const byType = (type: string) => rows.filter((row) => row.type === type);
@@ -227,6 +239,17 @@ export function OverviewPage() {
     refetchInterval: 60_000,
   });
 
+  const pbs = usePbsOverview(first("pbs")?.id);
+  const postgresql = usePostgresqlOverview(first("postgresql")?.id);
+  const unraid = useUnraidOverview(first("unraid")?.id);
+  const forgejo = useForgejoOverview(first("forgejo")?.id);
+  const prometheus = usePrometheusOverview(first("prometheus")?.id);
+  const grafana = useGrafanaOverview(first("grafana")?.id);
+  const uptimekuma = useUptimekumaOverview(first("uptimekuma")?.id);
+  const ntfy = useNtfyOverview(first("ntfy")?.id);
+  const pocketid = usePocketidOverview(first("pocketid")?.id);
+  const connectors = useQueries({ queries: byType("cloudflared").map((row) => cloudflaredOverviewQuery(row.id)) });
+
   const canAudit = can(RES.audit);
   const audit = useQuery({
     queryKey: ["audit", "recent"],
@@ -320,7 +343,7 @@ export function OverviewPage() {
       <StatCard
         to={`/pve/${pve.id}`}
         icon={Server}
-        value={`${nodesOnline} / ${pveSummary.data?.nodes.length ?? "—"}`}
+        value={`${nodesOnline} / ${pveSummary.data?.nodes.length ?? "-"}`}
         label={t("overview.cards.nodes")}
       />,
     );
@@ -342,7 +365,7 @@ export function OverviewPage() {
       <StatCard
         to={`/truenas/${nas.id}`}
         icon={HardDrive}
-        value={poolTotal > 0 ? `${Math.round((poolUsed / poolTotal) * 100)}%` : "—"}
+        value={poolTotal > 0 ? `${Math.round((poolUsed / poolTotal) * 100)}%` : "-"}
         label={t("overview.cards.storage", {
           used: formatBytes(poolUsed),
           total: formatBytes(poolTotal),
@@ -369,7 +392,7 @@ export function OverviewPage() {
         to="/dns"
         icon={ShieldCheck}
         value={
-          dnsStats.queries > 0 ? `${Math.round((dnsStats.blocked / dnsStats.queries) * 100)}%` : "—"
+          dnsStats.queries > 0 ? `${Math.round((dnsStats.blocked / dnsStats.queries) * 100)}%` : "-"
         }
         label={t("overview.cards.dns", { blocked: dnsStats.blocked.toLocaleString() })}
       />,
@@ -420,6 +443,51 @@ export function OverviewPage() {
     );
   }
 
+  // A card opens a lone instance directly, or the type's landing for several.
+  const monitorCard = (type: MonitorType, value: string, label: string, warn?: boolean) => {
+    const list = byType(type);
+    if (list.length === 0) return;
+    add(type, <StatCard to={monitorHome(type, list)} icon={systemTypeIcon(type)} value={value} label={label} warn={warn} />);
+  };
+  const dash = "-";
+  const pbsUsed = (pbs.data?.datastores ?? []).reduce((sum, d) => sum + d.usedBytes, 0);
+  const pbsTotal = (pbs.data?.datastores ?? []).reduce((sum, d) => sum + d.totalBytes, 0);
+  const share = (used: number, total: number) => (total > 0 ? `${Math.round((used / total) * 100)}%` : dash);
+  monitorCard("pbs", share(pbsUsed, pbsTotal), t("overview.cards.pbs", { groups: pbs.data?.groups.length ?? 0 }), pbsTotal > 0 && pbsUsed / pbsTotal > 0.85);
+  monitorCard(
+    "postgresql",
+    postgresql.data ? `${postgresql.data.connections} / ${postgresql.data.maxConnections}` : dash,
+    t("overview.cards.postgresql", { databases: postgresql.data?.databases.length ?? 0 }),
+  );
+  monitorCard(
+    "unraid",
+    share(unraid.data?.usedBytes ?? 0, unraid.data?.totalBytes ?? 0),
+    t("overview.cards.unraid", { disks: unraid.data?.disks.length ?? 0 }),
+    !!unraid.data && unraid.data.state !== "STARTED",
+  );
+  monitorCard("forgejo", String(forgejo.data?.repositories.length ?? dash), t("overview.cards.forgejo", { mirrors: forgejo.data?.mirrors ?? 0 }));
+  const targets = prometheus.data?.targets ?? [];
+  const targetsUp = targets.filter((target) => target.health === "up").length;
+  monitorCard(
+    "prometheus",
+    `${targetsUp} / ${targets.length}`,
+    t("overview.cards.prometheus", { firing: prometheus.data?.alerts.length ?? 0 }),
+    (prometheus.data?.alerts.length ?? 0) > 0 || targetsUp < targets.length,
+  );
+  monitorCard("grafana", String(grafana.data?.dashboards.length ?? dash), t("overview.cards.grafana"));
+  const monitors = (uptimekuma.data?.groups ?? []).flatMap((g) => g.monitors);
+  const monitorsUp = monitors.filter((m) => m.status === 1).length;
+  monitorCard("uptimekuma", `${monitorsUp} / ${monitors.length}`, t("overview.cards.uptimekuma"), monitors.some((m) => m.status === 0));
+  monitorCard("ntfy", ntfy.data?.messages.toLocaleString() ?? dash, t("overview.cards.ntfy"), !!ntfy.data && !ntfy.data.healthy);
+  const logins = pocketid.data ? [pocketid.data.pocketId, ...(pocketid.data.gate == null ? [] : [pocketid.data.gate])] : [];
+  monitorCard("pocketid", `${logins.filter(Boolean).length} / ${logins.length}`, t("overview.cards.pocketid"), logins.includes(false));
+  monitorCard(
+    "cloudflared",
+    String(connectors.reduce((sum, c) => sum + (c.data?.connections ?? 0), 0)),
+    t("overview.cards.cloudflared", { count: connectors.length }),
+    connectors.some((c) => c.data?.connections === 0),
+  );
+
   add(
     "tools",
     <StatCard
@@ -437,23 +505,21 @@ export function OverviewPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-fg text-xl font-semibold tracking-tight">
-            {t("overview.greeting", { name: me?.user.displayName.split(" ")[0] })}
-          </h1>
-          <p className="text-fg-muted mt-1 text-sm">
-            {problems.length === 0
-              ? t("overview.allQuiet", { count: rows.length })
-              : t("overview.problems", { count: problems.length })}
-          </p>
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => setCustomizeOpen(true)}>
-          <SlidersHorizontal className="size-3.5" />
-          {t("overview.customize")}
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={t("nav.overview")}
+        context={
+          problems.length === 0
+            ? t("overview.allQuiet", { count: rows.length })
+            : t("overview.problems", { count: problems.length })
+        }
+        actions={
+          <Button size="sm" variant="ghost" onClick={() => setCustomizeOpen(true)}>
+            <SlidersHorizontal className="size-4" />
+            {t("overview.customize")}
+          </Button>
+        }
+      />
 
       {customizeOpen && (
         <CustomizeDialog
@@ -477,54 +543,52 @@ export function OverviewPage() {
       {!hidden.includes("signals") && <SignalsPanel />}
 
       {problems.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {problems.map((row) => {
-            const Icon = systemTypeIcon(row.type);
-            return (
-              <Badge key={row.id} tone={statusTone[row.status]}>
-                <Icon className="size-3" />
-                {row.name}
-                <StatusDot tone={statusTone[row.status]} pulse />
-              </Badge>
-            );
-          })}
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {problems.map((row) => (
+            <StatusText key={row.id} tone={statusTone[row.status]}>
+              {row.name}
+            </StatusText>
+          ))}
         </div>
       )}
 
       {firing.length > 0 && (
         <Card className="border-danger/40">
           <CardHeader
-            title={
-              <span className="text-danger flex items-center gap-2">
-                <BellRing className="size-4" />
-                {t("overview.firingTitle", { count: firing.length })}
-              </span>
-            }
+            title={t("overview.firingTitle", { count: firing.length })}
             actions={
-              <Link to="/alerts" className="text-accent text-[13px] font-medium hover:underline">
+              <Link to="/alerts" className="text-accent text-sm hover:underline">
                 {t("overview.viewAll")}
               </Link>
             }
           />
-          <CardBody className="space-y-2">
-            {firing.slice(0, 5).map((rule) => (
-              <div key={rule.id} className="flex items-center gap-2.5 text-[13px]">
-                <StatusDot tone="danger" pulse />
-                <span className="text-fg min-w-0 flex-1 truncate font-medium">{rule.name}</span>
-                <span className="text-fg-muted shrink-0 font-mono text-xs">{rule.resource}</span>
-                <span className="text-fg-subtle shrink-0 text-xs">
-                  {formatRelative(rule.stateChangedAt)}
-                </span>
-              </div>
-            ))}
-          </CardBody>
+          <Table className="table-fixed">
+            <TBody>
+              {firing.slice(0, 5).map((rule) => (
+                <TR key={rule.id}>
+                  <TD>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <StatusDot tone="danger" />
+                      <span className="text-fg truncate font-medium">{rule.name}</span>
+                    </span>
+                  </TD>
+                  <TD className="text-fg-muted hidden truncate font-mono text-xs sm:table-cell">
+                    {rule.resource}
+                  </TD>
+                  <TD className="text-fg-muted w-28 text-right text-xs whitespace-nowrap">
+                    {formatRelative(rule.stateChangedAt)}
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
         </Card>
       )}
 
       {integrations.isLoading ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+            <Skeleton key={i} className="h-16" />
           ))}
         </div>
       ) : (
@@ -545,56 +609,61 @@ export function OverviewPage() {
       <div className="grid items-start gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title={t("overview.systemsTitle")} />
-          <CardBody className="flex flex-wrap gap-2">
-            {rows.map((row) => {
-              const Icon = systemTypeIcon(row.type);
-              return (
-                <Link
-                  key={row.id}
-                  to="/systems"
-                  className="border-edge bg-surface hover:bg-surface-hover flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-medium transition-colors"
-                >
-                  <Icon className="text-fg-subtle size-3.5" />
-                  <span className="text-fg">{row.name}</span>
-                  <StatusDot tone={statusTone[row.status]} pulse={row.status !== "connected"} />
-                </Link>
-              );
-            })}
-            {rows.length === 0 && (
-              <p className="text-fg-muted text-[13px]">{t("overview.noSystems")}</p>
-            )}
-          </CardBody>
+          {rows.length === 0 ? (
+            <EmptyState title={t("overview.noSystems")} />
+          ) : (
+            <Table className="table-fixed">
+              <TBody>
+                {rows.map((row) => {
+                  const Icon = systemTypeIcon(row.type);
+                  return (
+                    <TR key={row.id} interactive onClick={() => void navigate({ to: "/systems" })}>
+                      <TD>
+                        <Link to="/systems" className="flex min-w-0 items-center gap-2">
+                          <Icon className="text-fg-subtle size-4 shrink-0" />
+                          <span className="text-fg truncate">{row.name}</span>
+                        </Link>
+                      </TD>
+                      <TD className="w-36">
+                        <StatusText tone={statusTone[row.status]}>
+                          {t(`integrations.status.${row.status}`)}
+                        </StatusText>
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
+          )}
         </Card>
 
         {canAudit && (
           <Card>
             <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  <FileClock className="text-fg-subtle size-4" />
-                  {t("overview.recentActivity")}
-                </span>
-              }
+              title={t("overview.recentActivity")}
               actions={
-                <Link to="/admin/audit" className="text-accent text-[13px] font-medium hover:underline">
+                <Link to="/admin/audit" className="text-accent text-sm hover:underline">
                   {t("overview.viewAll")}
                 </Link>
               }
             />
-            <CardBody className="space-y-2">
-              {(audit.data?.entries ?? []).map((entry) => (
-                <div key={entry.id} className="flex items-center gap-2.5 text-[13px]">
-                  <Activity className="text-fg-subtle size-3.5 shrink-0" />
-                  <span className="text-fg min-w-0 flex-1 truncate">
-                    <span className="font-medium">{entry.actorName}</span> · {entry.action}
-                  </span>
-                  <span className="text-fg-subtle shrink-0 text-xs">{formatRelative(entry.ts)}</span>
-                </div>
-              ))}
-              {audit.data?.entries.length === 0 && (
-                <p className="text-fg-muted text-[13px]">{t("overview.noActivity")}</p>
-              )}
-            </CardBody>
+            {audit.data?.entries.length === 0 ? (
+              <EmptyState title={t("overview.noActivity")} />
+            ) : (
+              <Table className="table-fixed">
+                <TBody>
+                  {(audit.data?.entries ?? []).map((entry) => (
+                    <TR key={entry.id}>
+                      <TD className="w-32 truncate font-medium">{entry.actorName}</TD>
+                      <TD className="text-fg-muted truncate font-mono text-xs">{entry.action}</TD>
+                      <TD className="text-fg-muted w-28 text-right text-xs whitespace-nowrap">
+                        {formatRelative(entry.ts)}
+                      </TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            )}
           </Card>
         )}
       </div>
@@ -634,14 +703,14 @@ function CustomizeDialog({
         }
       >
         <div className="space-y-1">
-          <p className="text-fg-muted mb-3 text-[13px]">{t("overview.customizeBody")}</p>
+          <p className="text-fg-muted mb-3 text-sm">{t("overview.customizeBody")}</p>
           {cards.map((card) => {
             const isHidden = hidden.includes(card.key);
             const isPinned = pins.includes(card.key);
             return (
               <div
                 key={card.key}
-                className="hover:bg-bg-subtle flex items-center gap-3 rounded-lg px-2 py-2 transition-colors"
+                className="hover:bg-surface-hover flex h-9 items-center gap-3 rounded-md px-2 transition-colors"
               >
                 <span className={cn("min-w-0 flex-1 truncate text-sm", isHidden ? "text-fg-subtle" : "text-fg")}>
                   {card.title}
@@ -703,11 +772,15 @@ function HomeHubCard({ firingCount }: { firingCount: number | null }) {
 
   return (
     <Card>
-      <CardBody className="flex flex-wrap items-center gap-x-7 gap-y-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 shrink-0 items-center justify-center rounded-xl">
-          <Cpu className="size-4.5" />
-        </span>
-
+      <CardHeader
+        title={t("overview.cardNames.hub")}
+        actions={
+          <Link to="/health" className="text-accent text-sm hover:underline">
+            {t("overview.hub.details")}
+          </Link>
+        }
+      />
+      <CardBody className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
         <HubStat
           label={t("overview.hub.app")}
           value={h ? `v${h.version}` : "…"}
@@ -737,7 +810,7 @@ function HomeHubCard({ firingCount }: { firingCount: number | null }) {
           detail={t("overview.hub.liveDetail")}
         />
         {firingCount !== null && (
-          <Link to="/alerts" className="group">
+          <Link to="/alerts" className="min-w-0 hover:underline">
             <HubStat
               label={t("overview.hub.alerts")}
               value={String(firingCount)}
@@ -749,7 +822,7 @@ function HomeHubCard({ firingCount }: { firingCount: number | null }) {
           </Link>
         )}
         {backupsVisible && (
-          <Link to="/backups" className="group">
+          <Link to="/backups" className="min-w-0 hover:underline">
             <HubStat
               label={t("overview.hub.backup")}
               value={
@@ -761,17 +834,9 @@ function HomeHubCard({ firingCount }: { firingCount: number | null }) {
               }
               detail={lastBackup ? lastBackup.targetName : undefined}
               warn={lastBackup?.status === "failed" || !lastBackup}
-              icon={DatabaseBackup}
             />
           </Link>
         )}
-
-        <Link
-          to="/health"
-          className="text-accent ml-auto shrink-0 text-[13px] font-medium hover:underline"
-        >
-          {t("overview.hub.details")}
-        </Link>
       </CardBody>
     </Card>
   );
@@ -782,27 +847,17 @@ function HubStat({
   value,
   detail,
   warn,
-  icon: Icon,
 }: {
   label: string;
   value: string;
   detail?: string;
   warn?: boolean;
-  icon?: typeof Users;
 }) {
   return (
     <div className="min-w-0">
-      <p className="text-fg-subtle text-[10.5px] font-semibold tracking-wide uppercase">{label}</p>
-      <p
-        className={cn(
-          "flex items-center gap-1.5 text-[15px] leading-tight font-semibold tabular-nums",
-          warn ? "text-warning" : "text-fg",
-        )}
-      >
-        {Icon && <Icon className="size-3.5 shrink-0" />}
-        {value}
-      </p>
-      {detail && <p className="text-fg-muted truncate text-[11.5px]">{detail}</p>}
+      <p className="text-fg-muted truncate text-xs">{label}</p>
+      <p className={cn("truncate text-sm font-semibold tabular-nums", warn ? "text-warning" : "text-fg")}>{value}</p>
+      {detail && <p className="text-fg-muted truncate text-xs">{detail}</p>}
     </div>
   );
 }
@@ -833,13 +888,13 @@ function PinnableCard({
           onToggle();
         }}
         className={cn(
-          "absolute top-2 right-2 rounded-md p-1 transition-opacity",
+          "absolute top-3 right-3 rounded-sm transition-opacity",
           pinned
             ? "text-accent opacity-100"
             : "text-fg-subtle hover:text-fg opacity-0 group-hover/pin:opacity-100",
         )}
       >
-        <Pin className={cn("size-3.5", pinned && "fill-current")} />
+        <Pin className={cn("size-4", pinned && "fill-current")} />
       </button>
     </div>
   );
@@ -847,36 +902,26 @@ function PinnableCard({
 
 function StatCard({
   to,
-  icon: Icon,
+  icon,
   value,
   label,
   warn,
 }: {
   to: string;
-  icon: typeof Users;
+  icon: LucideIcon;
   value: string;
   label: string;
   warn?: boolean;
 }) {
   return (
-    <Link to={to} className="group block">
-      <Card className="hover:border-accent/50 h-full transition-colors">
-        <CardBody className="flex items-center gap-3.5">
-          <span
-            className={
-              warn
-                ? "bg-warning-soft text-warning-soft-fg flex size-10 shrink-0 items-center justify-center rounded-xl"
-                : "bg-accent-soft text-accent-soft-fg flex size-10 shrink-0 items-center justify-center rounded-xl"
-            }
-          >
-            <Icon className="size-4.5" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-fg text-xl font-semibold tracking-tight">{value}</p>
-            <p className="text-fg-muted truncate text-[12.5px]">{label}</p>
-          </div>
-        </CardBody>
-      </Card>
+    <Link to={to} className="block h-full">
+      <MiniStat
+        icon={icon}
+        value={value}
+        label={label}
+        tone={warn ? "warning" : undefined}
+        className="hover:border-edge-strong h-full pr-8 transition-colors"
+      />
     </Link>
   );
 }

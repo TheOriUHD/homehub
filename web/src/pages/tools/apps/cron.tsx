@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import cronstrue from "cronstrue";
 import { CronExpressionParser } from "cron-parser";
+import "cronstrue/locales/de";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle2, Clock, Info, Wand2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
@@ -8,27 +11,29 @@ import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
+import { EmptyState } from "@/ui/states";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { CopyIconButton, ToolCard } from "../kit";
 
 /**
- * Cron expression builder — a raw 5-field expression with a live plain-English
+ * Cron expression builder: a raw 5-field expression with a live plain-language
  * summary (cronstrue) and the next five local run times (cron-parser v5), plus
  * a preset builder that composes common schedules. Invalid input never throws:
  * both libraries are wrapped and surface a friendly inline error instead.
  */
 
-const FIELD_LABELS = ["Minute", "Hour", "Day (month)", "Month", "Day (week)"] as const;
+const FIELD_KEYS = ["minute", "hour", "dom", "month", "dow"] as const;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 const DOMS = Array.from({ length: 31 }, (_, i) => i + 1);
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
-const QUICK: { label: string; value: string }[] = [
-  { label: "Every minute", value: "* * * * *" },
-  { label: "Every 5 minutes", value: "*/5 * * * *" },
-  { label: "Every 15 minutes", value: "*/15 * * * *" },
-  { label: "Every 30 minutes", value: "*/30 * * * *" },
-  { label: "Every hour", value: "0 * * * *" },
+const QUICK: { key: string; value: string }[] = [
+  { key: "everyMinute", value: "* * * * *" },
+  { key: "every5", value: "*/5 * * * *" },
+  { key: "every15", value: "*/15 * * * *" },
+  { key: "every30", value: "*/30 * * * *" },
+  { key: "everyHour", value: "0 * * * *" },
 ];
 
 const pad = (n: number | string) => String(n).padStart(2, "0");
@@ -38,14 +43,14 @@ type Parsed =
   | { state: "error"; message: string }
   | { state: "ok"; human: string | null; runs: Date[] };
 
-function parse(expr: string): Parsed {
+function parse(expr: string, locale: string, t: TFunction): Parsed {
   const value = expr.trim();
   if (!value) return { state: "empty" };
 
   // Human summary is best-effort — a valid schedule can still fail to render.
   let human: string | null = null;
   try {
-    human = cronstrue.toString(value, { use24HourTimeFormat: true, throwExceptionOnParseError: true });
+    human = cronstrue.toString(value, { use24HourTimeFormat: true, throwExceptionOnParseError: true, locale });
   } catch {
     human = null;
   }
@@ -58,22 +63,22 @@ function parse(expr: string): Parsed {
     return { state: "ok", human, runs };
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
-    return { state: "error", message: raw.replace(/^Error:\s*/i, "") || "Invalid cron expression." };
+    return { state: "error", message: raw.replace(/^Error:\s*/i, "") || t("tools.utility.cron.invalidExpression") };
   }
 }
 
-function relative(target: Date, now: number): string {
+function relative(target: Date, now: number, t: TFunction): string {
   let s = Math.round((target.getTime() - now) / 1000);
   if (s < 0) s = 0;
-  if (s < 60) return `in ${s}s`;
+  if (s < 60) return t("tools.utility.cron.inSeconds", { s });
   const m = Math.round(s / 60);
-  if (m < 60) return `in ${m} min`;
+  if (m < 60) return t("tools.utility.cron.inMinutes", { m });
   const h = Math.floor(m / 60);
   const mr = m % 60;
-  if (h < 24) return mr ? `in ${h} hr ${mr} min` : `in ${h} hr`;
+  if (h < 24) return mr ? t("tools.utility.cron.inHoursMinutes", { h, m: mr }) : t("tools.utility.cron.inHours", { h });
   const d = Math.floor(h / 24);
   const hr = h % 24;
-  return hr ? `in ${d}d ${hr}h` : `in ${d}d`;
+  return hr ? t("tools.utility.cron.inDaysHours", { d, h: hr }) : t("tools.utility.cron.inDays", { d });
 }
 
 const absLabel = (d: Date) =>
@@ -100,10 +105,10 @@ function PickerSelect({
 }) {
   return (
     <label className="block">
-      <span className="text-fg-subtle mb-1 block text-[10.5px] font-semibold tracking-wide uppercase">{label}</span>
+      <span className="text-fg-muted mb-1 block text-xs">{label}</span>
       <div className={width}>
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger className="h-8">
+          <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>{children}</SelectContent>
@@ -114,6 +119,8 @@ function PickerSelect({
 }
 
 export default function CronTool() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language.startsWith("de") ? "de" : "en";
   const [expr, setExpr] = useState("*/5 * * * *");
   const [hour, setHour] = useState("9");
   const [minute, setMinute] = useState("0");
@@ -127,7 +134,7 @@ export default function CronTool() {
     return () => clearInterval(id);
   }, []);
 
-  const result = useMemo(() => parse(expr), [expr, now]);
+  const result = useMemo(() => parse(expr, locale, t), [expr, now, locale, t]);
   const parts = result.state === "ok" ? expr.trim().split(/\s+/) : [];
 
   const time = `${pad(hour)}:${pad(minute)}`;
@@ -137,29 +144,29 @@ export default function CronTool() {
 
   const validity =
     result.state === "ok"
-      ? { tone: "success" as const, label: "Valid", icon: CheckCircle2 }
+      ? { tone: "success" as const, label: t("tools.utility.cron.valid"), icon: CheckCircle2 }
       : result.state === "error"
-        ? { tone: "danger" as const, label: "Invalid", icon: AlertCircle }
-        : { tone: "neutral" as const, label: "Empty", icon: Info };
+        ? { tone: "danger" as const, label: t("tools.utility.cron.invalid"), icon: AlertCircle }
+        : { tone: "neutral" as const, label: t("tools.utility.cron.empty"), icon: Info };
 
   return (
     <div className="space-y-4">
       {/* ── Expression ─────────────────────────────────────────────── */}
       <ToolCard
-        title="Expression"
+        title={t("tools.utility.cron.expression")}
         right={
           <div className="flex items-center gap-1.5">
             <Badge tone={validity.tone}>
               <validity.icon className="size-3" />
               {validity.label}
             </Badge>
-            <CopyIconButton value={expr} label="Copy expression" />
+            <CopyIconButton value={expr} label={t("tools.utility.cron.copyExpression")} />
           </div>
         }
       >
         <Field
-          label="Cron expression"
-          hint={result.state === "error" ? undefined : "Five fields: minute · hour · day-of-month · month · day-of-week"}
+          label={t("tools.utility.cron.cronExpression")}
+          hint={result.state === "error" ? undefined : t("tools.utility.cron.fieldsHint")}
           error={result.state === "error" ? result.message : undefined}
         >
           {(p) => (
@@ -171,7 +178,7 @@ export default function CronTool() {
               autoComplete="off"
               autoCapitalize="off"
               placeholder="*/5 * * * *"
-              className="font-mono tracking-wide"
+              className="font-mono"
             />
           )}
         </Field>
@@ -180,11 +187,9 @@ export default function CronTool() {
         {parts.length === 5 && (
           <div className="mt-3 grid grid-cols-5 gap-2">
             {parts.map((tok, i) => (
-              <div key={i} className="border-edge bg-bg-subtle rounded-lg border px-2 py-1.5 text-center">
-                <div className="text-fg-subtle truncate text-[10px] font-medium tracking-wide uppercase">
-                  {FIELD_LABELS[i]}
-                </div>
-                <div className={cn("mt-0.5 truncate font-mono text-[13px]", tok === "*" ? "text-fg-subtle" : "text-accent font-semibold")}>
+              <div key={i} className="border-edge bg-bg-subtle rounded-md border px-2 py-1 text-center">
+                <div className="text-fg-muted truncate text-xs">{t(`tools.utility.cron.fieldShort.${FIELD_KEYS[i]}`)}</div>
+                <div className={cn("truncate font-mono text-sm", tok === "*" ? "text-fg-subtle" : "text-fg font-semibold")}>
                   {tok}
                 </div>
               </div>
@@ -192,45 +197,45 @@ export default function CronTool() {
           </div>
         )}
 
-        {/* Plain-English summary. */}
+        {/* Plain-language summary. */}
         <div
           className={cn(
-            "mt-3 flex items-start gap-2 rounded-lg px-3 py-2.5 text-[13px]",
-            result.state === "ok" && "bg-accent-soft text-accent-soft-fg",
+            "mt-3 flex items-start gap-2 rounded-md px-3 py-2 text-sm",
+            result.state === "ok" && "bg-bg-subtle text-fg",
             result.state === "error" && "bg-danger-soft text-danger-soft-fg",
-            result.state === "empty" && "bg-bg-subtle text-fg-subtle",
+            result.state === "empty" && "bg-bg-subtle text-fg-muted",
           )}
         >
           {result.state === "ok" ? (
             <>
-              <CheckCircle2 className="mt-px size-4 shrink-0" />
-              <span className="font-medium">{result.human ?? "Valid schedule (no plain-English summary available)."}</span>
+              <CheckCircle2 className="text-success mt-px size-4 shrink-0" />
+              <span className="font-medium">{result.human ?? t("tools.utility.cron.noSummary")}</span>
             </>
           ) : result.state === "error" ? (
             <>
               <AlertCircle className="mt-px size-4 shrink-0" />
-              <span>That isn't a valid cron expression — check the highlighted field above.</span>
+              <span>{t("tools.utility.cron.invalidBody")}</span>
             </>
           ) : (
             <>
               <Info className="mt-px size-4 shrink-0" />
-              <span>Type an expression or build one below to preview its schedule.</span>
+              <span>{t("tools.utility.cron.emptyBody")}</span>
             </>
           )}
         </div>
       </ToolCard>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
         {/* ── Presets / builder ────────────────────────────────────── */}
         <ToolCard
           title={
             <span className="flex items-center gap-1.5">
-              <Wand2 className="text-fg-subtle size-4" />
-              Presets
+              <Wand2 className="text-fg-muted size-4" />
+              {t("tools.utility.cron.presets")}
             </span>
           }
         >
-          <p className="text-fg-subtle mb-2 text-[11px] font-semibold tracking-wide uppercase">Every…</p>
+          <p className="text-fg-muted mb-2 text-xs">{t("tools.utility.cron.interval")}</p>
           <div className="flex flex-wrap gap-2">
             {QUICK.map((q) => (
               <Button
@@ -239,16 +244,16 @@ export default function CronTool() {
                 variant={expr.trim() === q.value ? "primary" : "secondary"}
                 onClick={() => setExpr(q.value)}
               >
-                {q.label}
+                {t(`tools.utility.cron.${q.key}`)}
               </Button>
             ))}
           </div>
 
           <div className="border-edge my-4 border-t" />
 
-          <p className="text-fg-subtle mb-2 text-[11px] font-semibold tracking-wide uppercase">At a specific time</p>
+          <p className="text-fg-muted mb-2 text-xs">{t("tools.utility.cron.fixedTime")}</p>
           <div className="mb-3 flex items-end gap-2">
-            <PickerSelect label="Hour" value={hour} onChange={setHour}>
+            <PickerSelect label={t("tools.utility.cron.field.hour")} value={hour} onChange={setHour}>
               {HOURS.map((h) => (
                 <SelectItem key={h} value={String(h)}>
                   {pad(h)}
@@ -256,7 +261,7 @@ export default function CronTool() {
               ))}
             </PickerSelect>
             <span className="text-fg-subtle pb-1.5 text-sm">:</span>
-            <PickerSelect label="Minute" value={minute} onChange={setMinute}>
+            <PickerSelect label={t("tools.utility.cron.field.minute")} value={minute} onChange={setMinute}>
               {MINUTES.map((m) => (
                 <SelectItem key={m} value={String(m)}>
                   {pad(m)}
@@ -267,49 +272,49 @@ export default function CronTool() {
 
           <div className="space-y-2">
             {/* Daily */}
-            <div className="border-edge flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
-              <Badge tone="accent">Daily</Badge>
-              <span className="text-fg-muted text-[13px]">every day at {time}</span>
+            <div className="border-edge flex flex-wrap items-center gap-2 rounded-md border p-2">
+              <span className="text-fg text-sm font-medium">{t("tools.utility.cron.daily")}</span>
+              <span className="text-fg-muted text-sm">{t("tools.utility.cron.dailyAt", { time })}</span>
               <span className="flex-1" />
-              <code className="text-fg-subtle font-mono text-[12px]">{dailyExpr}</code>
+              <code className="text-fg-subtle font-mono text-xs">{dailyExpr}</code>
               <Button size="sm" variant="secondary" onClick={() => setExpr(dailyExpr)}>
-                Use
+                {t("tools.utility.cron.use")}
               </Button>
             </div>
 
             {/* Weekly */}
-            <div className="border-edge flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
-              <Badge tone="accent">Weekly</Badge>
-              <span className="text-fg-muted text-[13px]">on</span>
+            <div className="border-edge flex flex-wrap items-center gap-2 rounded-md border p-2">
+              <span className="text-fg text-sm font-medium">{t("tools.utility.cron.weekly")}</span>
+              <span className="text-fg-muted text-sm">{t("tools.utility.cron.on")}</span>
               <div className="w-32">
                 <Select value={dow} onValueChange={setDow}>
-                  <SelectTrigger className="h-8">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {WEEKDAYS.map((d, i) => (
-                      <SelectItem key={i} value={String(i)}>
-                        {d}
+                    {WEEKDAYS.map((d) => (
+                      <SelectItem key={d} value={String(d)}>
+                        {t(`tools.utility.cron.weekday.${d}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <span className="text-fg-muted text-[13px]">at {time}</span>
+              <span className="text-fg-muted text-sm">{t("tools.utility.cron.at", { time })}</span>
               <span className="flex-1" />
-              <code className="text-fg-subtle font-mono text-[12px]">{weeklyExpr}</code>
+              <code className="text-fg-subtle font-mono text-xs">{weeklyExpr}</code>
               <Button size="sm" variant="secondary" onClick={() => setExpr(weeklyExpr)}>
-                Use
+                {t("tools.utility.cron.use")}
               </Button>
             </div>
 
             {/* Monthly */}
-            <div className="border-edge flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
-              <Badge tone="accent">Monthly</Badge>
-              <span className="text-fg-muted text-[13px]">on day</span>
-              <div className="w-16">
+            <div className="border-edge flex flex-wrap items-center gap-2 rounded-md border p-2">
+              <span className="text-fg text-sm font-medium">{t("tools.utility.cron.monthly")}</span>
+              <span className="text-fg-muted text-sm">{t("tools.utility.cron.onDay")}</span>
+              <div className="w-20">
                 <Select value={dom} onValueChange={setDom}>
-                  <SelectTrigger className="h-8">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -321,11 +326,11 @@ export default function CronTool() {
                   </SelectContent>
                 </Select>
               </div>
-              <span className="text-fg-muted text-[13px]">at {time}</span>
+              <span className="text-fg-muted text-sm">{t("tools.utility.cron.at", { time })}</span>
               <span className="flex-1" />
-              <code className="text-fg-subtle font-mono text-[12px]">{monthlyExpr}</code>
+              <code className="text-fg-subtle font-mono text-xs">{monthlyExpr}</code>
               <Button size="sm" variant="secondary" onClick={() => setExpr(monthlyExpr)}>
-                Use
+                {t("tools.utility.cron.use")}
               </Button>
             </div>
           </div>
@@ -335,35 +340,33 @@ export default function CronTool() {
         <ToolCard
           title={
             <span className="flex items-center gap-1.5">
-              <Clock className="text-fg-subtle size-4" />
-              Next runs
+              <Clock className="text-fg-muted size-4" />
+              {t("tools.utility.cron.nextRuns")}
             </span>
           }
         >
           {result.state === "ok" ? (
-            <ol className="space-y-1.5">
-              {result.runs.map((d, i) => {
-                const label = absLabel(d);
-                return (
-                  <li key={i} className="border-edge bg-bg-subtle/60 flex items-center gap-2.5 rounded-lg border px-2.5 py-2">
-                    <span className="bg-surface text-fg-subtle border-edge flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold">
-                      {i + 1}
-                    </span>
-                    <span className="text-fg min-w-0 flex-1 truncate font-mono text-[13px]">{label}</span>
-                    <span className="text-fg-subtle hidden shrink-0 text-[12px] sm:inline">{relative(d, now)}</span>
-                    <CopyIconButton value={label} label="Copy run time" />
-                  </li>
-                );
-              })}
-            </ol>
+            <Table>
+              <TBody>
+                {result.runs.map((d, i) => {
+                  const label = absLabel(d);
+                  return (
+                    <TR key={i}>
+                      <TD className="text-fg-muted w-6 pl-0 text-right text-xs">{i + 1}</TD>
+                      <TD className="text-fg font-mono text-xs whitespace-nowrap">{label}</TD>
+                      <TD className="text-fg-muted hidden text-right text-xs whitespace-nowrap sm:table-cell">{relative(d, now, t)}</TD>
+                      <TD className="w-8 pr-0 text-right">
+                        <CopyIconButton value={label} label={t("tools.utility.cron.copyRunTime")} />
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
           ) : (
-            <div className="text-fg-subtle flex h-full min-h-32 items-center justify-center rounded-lg border border-dashed border-edge px-4 py-8 text-center text-[13px]">
-              {result.state === "error"
-                ? "Fix the expression to see upcoming runs."
-                : "Upcoming run times will appear here."}
-            </div>
+            <EmptyState title={t(result.state === "error" ? "tools.utility.cron.runsError" : "tools.utility.cron.runsEmpty")} />
           )}
-          <p className="text-fg-subtle mt-2.5 text-[11.5px]">Shown in your local time zone.</p>
+          <p className="text-fg-subtle mt-2 text-xs">{t("tools.utility.cron.localTime")}</p>
         </ToolCard>
       </div>
 
@@ -371,49 +374,41 @@ export default function CronTool() {
       <ToolCard
         title={
           <span className="flex items-center gap-1.5">
-            <Info className="text-fg-subtle size-4" />
-            Field reference
+            <Info className="text-fg-muted size-4" />
+            {t("tools.utility.cron.fieldReference")}
           </span>
         }
       >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[26rem] text-left text-[12.5px]">
-            <thead>
-              <tr className="text-fg-subtle border-edge border-b">
-                <th className="py-1.5 pr-4 font-medium">Position</th>
-                <th className="py-1.5 pr-4 font-medium">Field</th>
-                <th className="py-1.5 font-medium">Allowed values</th>
-              </tr>
-            </thead>
-            <tbody className="text-fg divide-edge divide-y">
-              {[
-                ["1", "Minute", "0–59"],
-                ["2", "Hour", "0–23"],
-                ["3", "Day of month", "1–31"],
-                ["4", "Month", "1–12 or JAN–DEC"],
-                ["5", "Day of week", "0–6 or SUN–SAT (0 = Sunday)"],
-              ].map(([pos, field, vals]) => (
-                <tr key={pos}>
-                  <td className="text-fg-subtle py-1.5 pr-4 font-mono">{pos}</td>
-                  <td className="py-1.5 pr-4">{field}</td>
-                  <td className="py-1.5 font-mono">{vals}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="text-fg-subtle mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+        <Table>
+          <THead>
+            <TR>
+              <TH className="pl-0">{t("tools.utility.cron.position")}</TH>
+              <TH>{t("tools.utility.cron.fieldColumn")}</TH>
+              <TH>{t("tools.utility.cron.allowedValues")}</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {FIELD_KEYS.map((key, i) => (
+              <TR key={key}>
+                <TD className="text-fg-muted pl-0 text-xs">{i + 1}</TD>
+                <TD>{t(`tools.utility.cron.field.${key}`)}</TD>
+                <TD className="font-mono text-xs">{t(`tools.utility.cron.values.${key}`)}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+        <div className="text-fg-muted mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
           <span>
-            <code className="text-fg font-mono">*</code> any value
+            <code className="text-fg font-mono">*</code> {t("tools.utility.cron.symbolAny")}
           </span>
           <span>
-            <code className="text-fg font-mono">,</code> list (1,3,5)
+            <code className="text-fg font-mono">,</code> {t("tools.utility.cron.symbolList")}
           </span>
           <span>
-            <code className="text-fg font-mono">-</code> range (1-5)
+            <code className="text-fg font-mono">-</code> {t("tools.utility.cron.symbolRange")}
           </span>
           <span>
-            <code className="text-fg font-mono">/</code> step (*/15)
+            <code className="text-fg font-mono">/</code> {t("tools.utility.cron.symbolStep")}
           </span>
         </div>
       </ToolCard>

@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Cctv, Database, ExternalLink, Loader2, Video } from "lucide-react";
+import { Activity, AlertTriangle, Cctv, Database, ExternalLink, Loader2, Video } from "lucide-react";
 import { api, unwrap, type ApertureCamera } from "@/lib/api";
 import { useIntegrations, statusTone } from "@/lib/systems";
 import { cn, formatBytes } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
-import { Card, CardBody } from "@/ui/card";
+import { MiniStat } from "@/components/mini-stat";
+import { StatusDot, StatusText } from "@/ui/badge";
+import { Card } from "@/ui/card";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { Sparkline } from "@/ui/sparkline";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { acquireLive, releaseLive, type LiveState } from "./live-engine";
@@ -39,7 +41,7 @@ export function NvrModulePage() {
   }
   if (overview.isError) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         <Header name={instance.name} status={instance.status} baseUrl={null} />
         <Card>
           <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />
@@ -60,69 +62,47 @@ export function NvrModulePage() {
   const latestBps = data.bitrate.length > 0 ? data.bitrate[data.bitrate.length - 1].bps : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Header name={instance.name} status={instance.status} baseUrl={data.baseUrl} />
 
       <div className="grid items-stretch gap-3 md:grid-cols-3">
-        <Card>
-          <CardBody className="flex items-center gap-4">
-            <span className="bg-accent-soft text-accent-soft-fg flex size-11 shrink-0 items-center justify-center rounded-xl">
-              <Video className="size-5" />
-            </span>
-            <div>
-              <p className="text-fg text-2xl font-semibold tracking-tight">
-                {recording}
-                <span className="text-fg-muted text-base font-normal"> / {cameras.length}</span>
-              </p>
-              <p className="text-fg-muted text-[13px]">{t("nvr.overview.recording")}</p>
+        <MiniStat icon={Video} label={t("nvr.overview.recording")} value={`${recording} / ${cameras.length}`} />
+        <MiniStat
+          icon={Database}
+          label={t("nvr.overview.retention")}
+          value={
+            minRetention !== null
+              ? minRetention >= 48
+                ? t("nvr.overview.days", { days: (minRetention / 24).toFixed(1) })
+                : t("nvr.overview.hours", { hours: Math.round(minRetention) })
+              : "—"
+          }
+          sub={data.capBytes ? `${formatBytes(usedBytes)} / ${formatBytes(data.capBytes)}` : undefined}
+        />
+        <Card className="flex items-center gap-3 p-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <Activity className="text-fg-subtle size-4" aria-hidden />
+              <p className="text-fg-muted truncate text-xs">{t("nvr.overview.throughput")}</p>
             </div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody className="flex items-center gap-4">
-            <span className="bg-accent-soft text-accent-soft-fg flex size-11 shrink-0 items-center justify-center rounded-xl">
-              <Database className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-fg text-2xl font-semibold tracking-tight">
-                {minRetention !== null
-                  ? minRetention >= 48
-                    ? t("nvr.overview.days", { days: (minRetention / 24).toFixed(1) })
-                    : t("nvr.overview.hours", { hours: Math.round(minRetention) })
-                  : "—"}
-              </p>
-              <p className="text-fg-muted text-[13px]">
-                {t("nvr.overview.retention")}
-                {data.capBytes
-                  ? ` · ${formatBytes(usedBytes)} / ${formatBytes(data.capBytes)}`
-                  : ""}
-              </p>
+            <p className="text-fg mt-1 truncate text-xl font-semibold tabular-nums">
+              {latestBps !== null ? `${(latestBps / 1_000_000).toFixed(1)} Mb/s` : "—"}
+            </p>
+          </div>
+          {bitratePoints.length > 1 && (
+            <div className="w-32 shrink-0">
+              <Sparkline points={bitratePoints} height={40} />
             </div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody className="flex items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-fg text-2xl font-semibold tracking-tight">
-                {latestBps !== null ? `${(latestBps / 1_000_000).toFixed(1)} Mb/s` : "—"}
-              </p>
-              <p className="text-fg-muted text-[13px]">{t("nvr.overview.throughput")}</p>
-            </div>
-            {bitratePoints.length > 1 && (
-              <div className="w-[130px] shrink-0">
-                <Sparkline points={bitratePoints} height={40} />
-              </div>
-            )}
-          </CardBody>
+          )}
         </Card>
       </div>
 
       {cameras.length === 0 ? (
         <Card>
-          <EmptyState icon={Cctv} title={t("nvr.grid.emptyTitle")} body={t("nvr.grid.emptyBody")} />
+          <EmptyState icon={Cctv} title={t("nvr.grid.emptyTitle")} />
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {cameras.map((cam) => (
             <CameraTile
               key={cam.id}
@@ -151,38 +131,36 @@ export function NvrModulePage() {
 function Header({ name, status, baseUrl }: { name: string; status: string; baseUrl: string | null }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-        <Cctv className="size-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h1 className="text-fg flex items-center gap-2.5 text-xl font-semibold tracking-tight">
+    <PageHeader
+      title={
+        <>
           {name}
-          <Badge tone={statusTone[status as keyof typeof statusTone] ?? "neutral"}>
-            <StatusDot tone={statusTone[status as keyof typeof statusTone] ?? "neutral"} pulse={status !== "connected"} />
+          <StatusText tone={statusTone[status as keyof typeof statusTone] ?? "neutral"} className="text-sm font-normal">
             {t(`integrations.status.${status}`)}
-          </Badge>
-        </h1>
-        <p className="text-fg-muted text-sm">{t("nvr.subtitle")}</p>
-      </div>
-      {baseUrl && (
-        <a
-          href={baseUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="border-edge bg-surface hover:bg-surface-hover text-fg flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] font-medium shadow-1 transition-colors"
-        >
-          <ExternalLink className="size-3.5" />
-          {t("nvr.openAperture")}
-        </a>
-      )}
-    </div>
+          </StatusText>
+        </>
+      }
+      context={t("nvr.subtitle")}
+      actions={
+        baseUrl && (
+          <a
+            href={baseUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border-edge bg-surface hover:bg-surface-hover hover:border-edge-strong text-fg inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors"
+          >
+            <ExternalLink className="size-4" aria-hidden />
+            {t("nvr.openAperture")}
+          </a>
+        )
+      }
+    />
   );
 }
 
-/** The dot on a live tile answers "is the live picture healthy" — green
- * while playing, amber while connecting, red on error. Recording health is
- * a different fact and gets its own label; folding it into the dot made
+/** The dot on a live tile answers "is the live picture healthy": green while
+ * playing, amber while connecting, red on error. Recording health is a
+ * different fact and gets its own label; folding it into the dot made
  * perfectly-live cameras look broken. */
 function tileTone(live: LiveState): "success" | "warning" | "danger" {
   if (live.phase === "error") return "danger";
@@ -193,12 +171,12 @@ function tileTone(live: LiveState): "success" | "warning" | "danger" {
 /** Recording label: only cameras that are supposed to record can be "not
  * recording"; live-only cameras say so instead of counting as broken. */
 function recordingLabel(t: (k: string, o?: Record<string, unknown>) => string, cam: ApertureCamera) {
-  if (!cam.recordingExpected) return { text: t("nvr.grid.liveOnly"), tone: "text-white/50" };
-  if (!cam.recordingOk || cam.watchdogStale) return { text: t("nvr.grid.notRecording"), tone: "text-red-400" };
+  if (!cam.recordingExpected) return { text: t("nvr.grid.liveOnly"), tone: "text-fg-subtle" };
+  if (!cam.recordingOk || cam.watchdogStale) return { text: t("nvr.grid.notRecording"), tone: "text-danger" };
   if (cam.coveragePercent < 90) {
-    return { text: t("nvr.grid.coverage", { pct: cam.coveragePercent }), tone: "text-amber-300/90" };
+    return { text: t("nvr.grid.coverage", { pct: cam.coveragePercent }), tone: "text-warning" };
   }
-  return { text: t("nvr.grid.coverage", { pct: cam.coveragePercent }), tone: "text-white/65" };
+  return { text: t("nvr.grid.coverage", { pct: cam.coveragePercent }), tone: "text-fg-muted" };
 }
 
 function CameraTile({
@@ -246,42 +224,44 @@ function CameraTile({
   return (
     <div
       className={cn(
-        "border-edge group relative overflow-hidden rounded-lg border bg-black",
-        quality === "sub" && "aspect-video cursor-pointer",
+        "card flex flex-col overflow-hidden",
+        quality === "sub" && "cursor-pointer",
         quality === "main" && "size-full",
       )}
       onClick={onExpand}
       role={onExpand ? "button" : undefined}
       aria-label={onExpand ? t("nvr.grid.expand", { name: camera.name }) : undefined}
     >
-      {/* The engine's <video> is appended here — attached before connecting. */}
-      <div ref={containerRef} className="absolute inset-0" />
+      <div className={cn("bg-bg-subtle relative", quality === "sub" ? "aspect-video" : "min-h-0 flex-1")}>
+        {/* The engine's <video> is appended here, attached before connecting. */}
+        <div ref={containerRef} className="absolute inset-0" />
 
-      {live.phase !== "playing" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
-          {live.phase === "connecting" ? (
-            <>
-              <Loader2 className="size-5 animate-spin text-white/70" />
-              <p className="text-[12.5px] text-white/70">{t("nvr.grid.connecting")}</p>
-            </>
-          ) : (
-            <>
-              <AlertTriangle className="size-5 text-amber-400" />
-              <p className="text-[12.5px] text-white/85">{live.reason}</p>
-              <p className="text-[11.5px] text-white/50">
-                {t("nvr.grid.retrying", { seconds: Math.round(live.retryInMs / 1000) })}
-              </p>
-            </>
-          )}
-        </div>
-      )}
+        {live.phase !== "playing" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-4 text-center">
+            {live.phase === "connecting" ? (
+              <>
+                <Loader2 className="text-fg-subtle size-4 animate-spin" aria-hidden />
+                <p className="text-fg-muted text-xs">{t("nvr.grid.connecting")}</p>
+              </>
+            ) : (
+              <>
+                <AlertTriangle className="text-warning size-4" aria-hidden />
+                <p className="text-fg text-xs">{live.reason}</p>
+                <p className="text-fg-muted text-xs">
+                  {t("nvr.grid.retrying", { seconds: Math.round(live.retryInMs / 1000) })}
+                </p>
+              </>
+            )}
+          </div>
+        )}
+      </div>
 
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/75 to-transparent px-3 pt-6 pb-2">
+      <div className="border-edge flex h-9 shrink-0 items-center justify-between gap-2 border-t px-3">
         <span className="flex min-w-0 items-center gap-2">
-          <StatusDot tone={tone} pulse={tone !== "success"} />
-          <span className="truncate text-[13px] font-medium text-white">{camera.name}</span>
+          <StatusDot tone={tone} />
+          <span className="text-fg truncate text-sm font-medium">{camera.name}</span>
         </span>
-        <span className={cn("shrink-0 text-[11.5px]", rec.tone)}>{rec.text}</span>
+        <span className={cn("shrink-0 text-xs", rec.tone)}>{rec.text}</span>
       </div>
     </div>
   );

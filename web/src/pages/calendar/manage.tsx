@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
+import { RES } from "@/lib/perms";
 import { useTranslation } from "react-i18next";
 import { CloudDownload, FolderSync, Globe, HardDrive, Pencil, Plus, RefreshCw, Trash2, Recycle, Rss } from "lucide-react";
 import { api, isApiError, unwrap } from "@/lib/api";
@@ -30,9 +32,11 @@ export function ManageCalendarsDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const toast = useToast();
   const invalidate = useInvalidateCalendar();
   const [adding, setAdding] = useState(false);
+  const res = (c: Calendar) => `${RES.calendar}/${c.id}`;
   const [editing, setEditing] = useState<Calendar | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Calendar | null>(null);
   const [sharing, setSharing] = useState<Calendar | null>(null);
@@ -65,10 +69,12 @@ export function ManageCalendarsDialog({
         className="max-w-lg"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
-              <Plus className="size-3.5" />
-              {t("calendar.manage.add")}
-            </Button>
+            {can(RES.calendar, "configure") && (
+              <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
+                <Plus className="size-4" />
+                {t("calendar.manage.add")}
+              </Button>
+            )}
             <span className="flex-1" />
             <Button variant="primary" onClick={onClose}>
               {t("common.done")}
@@ -77,59 +83,65 @@ export function ManageCalendarsDialog({
         }
       >
         {calendars.length === 0 ? (
-          <p className="text-fg-subtle py-6 text-center text-[13px]">{t("calendar.manage.empty")}</p>
+          <p className="text-fg-subtle py-6 text-center text-sm">{t("calendar.manage.empty")}</p>
         ) : (
-          <div className="divide-edge border-edge divide-y rounded-lg border">
+          <div className="divide-edge border-edge divide-y rounded-md border">
             {calendars.map((c) => {
               const Icon = KIND_ICONS[c.kind] ?? HardDrive;
               return (
-                <div key={c.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                  <span className="size-3 shrink-0 rounded-full" style={{ background: c.color }} />
+                <div key={c.id} className="flex items-center gap-2 px-3 py-2">
+                  <span className="size-3 shrink-0 rounded-sm" style={{ background: c.color }} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-fg flex items-center gap-1.5 text-[13px] font-medium">
+                    <p className="text-fg flex items-center gap-1.5 text-sm font-medium">
                       {c.name}
-                      <Icon className="text-fg-subtle size-3.5" />
+                      <Icon className="text-fg-subtle size-4" />
                     </p>
-                    <p className={cn("text-[11.5px]", c.syncError ? "text-danger" : "text-fg-subtle")}>
+                    <p className={cn("text-xs", c.syncError ? "text-danger" : "text-fg-subtle")}>
                       {c.syncError
                         ? c.syncError
                         : t(`calendar.kinds.${c.kind}`)}
                     </p>
                   </div>
-                  {c.kind !== "local" && (
+                  {c.kind !== "local" && can(res(c), "control") && (
                     <button
                       type="button"
                       onClick={() => sync.mutate(c.id)}
-                      className="text-fg-subtle hover:text-fg rounded-md p-1.5"
+                      className="text-fg-subtle hover:text-fg inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
                       title={t("calendar.manage.syncNow")}
                     >
                       <RefreshCw className={cn("size-4", sync.isPending && "animate-spin")} />
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setSharing(c)}
-                    className="text-fg-subtle hover:text-fg rounded-md p-1.5"
-                    title={t("calendar.manage.feedTitle")}
-                  >
-                    <Rss className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(c)}
-                    className="text-fg-subtle hover:text-fg rounded-md p-1.5"
-                    title={t("common.edit")}
-                  >
-                    <Pencil className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(c)}
-                    className="text-fg-subtle hover:text-danger rounded-md p-1.5"
-                    title={t("common.delete")}
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
+                  {can(res(c), "configure") && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setSharing(c)}
+                        className="text-fg-subtle hover:text-fg inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
+                        title={t("calendar.manage.feedTitle")}
+                      >
+                        <Rss className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditing(c)}
+                        className="text-fg-subtle hover:text-fg inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
+                        title={t("common.edit")}
+                      >
+                        <Pencil className="size-4" />
+                      </button>
+                    </>
+                  )}
+                  {can(res(c), "delete") && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(c)}
+                      className="text-fg-subtle hover:text-danger inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
+                      title={t("common.delete")}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -155,7 +167,7 @@ export function ManageCalendarsDialog({
 
 /**
  * Publishing a calendar outward: one subscription URL any iCalendar client
- * can poll. The URL is the credential, so the dialog treats it like one —
+ * can poll. The URL is the credential, so the dialog treats it like one:
  * rotate replaces it, stop kills it at once.
  */
 function FeedDialog({ calendar, onClose }: { calendar: Calendar; onClose: () => void }) {
@@ -211,14 +223,14 @@ function FeedDialog({ calendar, onClose }: { calendar: Calendar; onClose: () => 
         }
       >
         <div className="space-y-3">
-          <p className="text-fg-muted text-[13px]">{t("calendar.manage.feedIntro", { name: calendar.name })}</p>
+          <p className="text-fg-muted text-sm">{t("calendar.manage.feedIntro", { name: calendar.name })}</p>
           {feed.data?.published && url ? (
             <>
               <CopyBlock label={t("calendar.manage.feedUrl")} value={url} />
-              <p className="text-fg-subtle text-[12px]">{t("calendar.manage.feedHint")}</p>
+              <p className="text-fg-subtle text-xs">{t("calendar.manage.feedHint")}</p>
             </>
           ) : (
-            <p className="text-fg-subtle text-[12px]">{t("calendar.manage.feedOff")}</p>
+            <p className="text-fg-subtle text-xs">{t("calendar.manage.feedOff")}</p>
           )}
         </div>
       </DialogContent>
@@ -235,8 +247,8 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
           type="button"
           onClick={() => onChange(c)}
           className={cn(
-            "size-6 rounded-full transition-transform",
-            value === c && "ring-accent scale-110 ring-2 ring-offset-2",
+            "size-6 cursor-pointer rounded-md",
+            value === c && "ring-accent ring-offset-surface ring-2 ring-offset-2",
           )}
           style={{ background: c }}
           aria-label={c}
@@ -290,7 +302,7 @@ function EditCalendarDialog({ calendar, onClose }: { calendar: Calendar; onClose
           </>
         }
       >
-        <div className="space-y-3.5">
+        <div className="space-y-3">
           <Field label={t("calendar.manage.name")}>
             {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
@@ -324,7 +336,7 @@ function ReminderStages({ value, onChange }: { value: number[]; onChange: (v: nu
                   onChange(active ? value.filter((x) => x !== h) : [...value, h].sort((a, b) => a - b))
                 }
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-[12px] transition-colors",
+                  "h-7 cursor-pointer rounded-sm border px-2 text-xs transition-colors",
                   active
                     ? "border-accent bg-accent-soft text-accent-soft-fg font-medium"
                     : "border-edge text-fg-muted hover:text-fg",
@@ -414,7 +426,7 @@ function AddCalendarDialog({ onClose }: { onClose: () => void }) {
       : kind === "caldav"
         ? url.trim()
         : url.trim();
-    create.mutate({ finalUrl, finalName: name.trim() || collectionName || "Calendar" });
+    create.mutate({ finalUrl, finalName: name.trim() || collectionName || t("calendar.editor.calendar") });
   };
 
   return (
@@ -433,7 +445,7 @@ function AddCalendarDialog({ onClose }: { onClose: () => void }) {
                 disabled={discover.isPending || !url.trim()}
                 onClick={() => discover.mutate()}
               >
-                <CloudDownload className="size-3.5" />
+                <CloudDownload className="size-4" />
                 {t("calendar.manage.discover")}
               </Button>
             ) : (
@@ -448,7 +460,7 @@ function AddCalendarDialog({ onClose }: { onClose: () => void }) {
           </>
         }
       >
-        <div className="space-y-3.5">
+        <div className="space-y-3">
           {/* kind picker */}
           <div className="grid grid-cols-4 gap-1.5">
             {(["local", "caldav", "ics", "trash"] as const).map((k) => {
@@ -462,7 +474,7 @@ function AddCalendarDialog({ onClose }: { onClose: () => void }) {
                     setDiscovered(null);
                   }}
                   className={cn(
-                    "flex flex-col items-center gap-1 rounded-lg border px-2 py-2.5 text-[11.5px] transition-colors",
+                    "flex cursor-pointer flex-col items-center gap-1 rounded-md border px-2 py-2 text-xs transition-colors",
                     kind === k
                       ? "border-accent bg-accent-soft text-accent-soft-fg font-medium"
                       : "border-edge text-fg-muted hover:text-fg",
@@ -500,17 +512,17 @@ function AddCalendarDialog({ onClose }: { onClose: () => void }) {
               {discovered !== null && discovered.length > 0 && (
                 <Field label={t("calendar.manage.pickCollection")}>
                   {() => (
-                    <div className="divide-edge border-edge max-h-44 divide-y overflow-y-auto rounded-lg border">
+                    <div className="divide-edge border-edge max-h-44 divide-y overflow-y-auto rounded-md border">
                       {discovered.map((d) => (
                         <button
                           key={d.path}
                           type="button"
                           disabled={create.isPending}
                           onClick={() => submit(d.path, d.name)}
-                          className="hover:bg-bg-subtle block w-full px-3 py-2 text-left text-[13px]"
+                          className="hover:bg-surface-hover block w-full px-3 py-2 text-left text-sm"
                         >
                           {d.name}
-                          <span className="text-fg-subtle block truncate text-[11px]">{d.path}</span>
+                          <span className="text-fg-subtle block truncate text-xs">{d.path}</span>
                         </button>
                       ))}
                     </div>
@@ -534,7 +546,7 @@ function AddCalendarDialog({ onClose }: { onClose: () => void }) {
                 <Button size="sm" variant="secondary" onClick={() => fileRef.current?.click()}>
                   {t("calendar.manage.uploadIcs")}
                 </Button>
-                {icsFileName && <span className="text-fg-subtle text-[12px]">{icsFileName}</span>}
+                {icsFileName && <span className="text-fg-subtle text-xs">{icsFileName}</span>}
                 <input
                   ref={fileRef}
                   type="file"

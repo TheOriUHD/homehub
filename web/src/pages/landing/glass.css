@@ -1,0 +1,272 @@
+/* The landing page's look: dark frosted glass over a dusk view (the Liquid
+   Glass look puts the wallpaper there, in glass-app.css). It is the one
+   page outside the app's flat design system, on purpose, which is why this
+   lives here as plain CSS rather than as utilities check-style would refuse.
+   dusk.webp is painted by references/landing-dusk-paint.mjs. */
+
+.glass-scene {
+  position: relative;
+  isolation: isolate;
+  background: oklch(0.2 0.03 290);
+  color: var(--hh-fg);
+}
+
+.glass-scene::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  /* The room's bright sofas sit where the lower tiles scroll past. */
+  background:
+    linear-gradient(180deg, rgb(12 10 20 / 10%) 35%, rgb(12 10 20 / 62%) 90%),
+    url("./dusk.webp") center 62% / cover no-repeat;
+}
+
+.glass {
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 18px;
+  background-color: rgb(24 20 34 / 42%);
+  box-shadow:
+    0 8px 32px rgb(0 0 0 / 28%),
+    inset 0 1px 0 rgb(255 255 255 / 8%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+}
+
+/* Without blur the same glass would be unreadable over the sky. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background-color: rgb(24 20 34 / 86%);
+  }
+}
+
+.glass-round {
+  border-radius: 999px;
+}
+
+.glass-lift {
+  transition:
+    transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 180ms ease-out;
+}
+
+.glass-lift:hover {
+  transform: translateY(-4px);
+  border-color: rgb(255 255 255 / 28%);
+  background-color: rgb(24 20 34 / 52%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-lift,
+  .glass-lift:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
+.glass-inset {
+  border-radius: 10px;
+  background: rgb(255 255 255 / 7%);
+}
+
+.glass-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  color: white;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%);
+}
+
+.glass-chip-0 { background: linear-gradient(145deg, #5b8def, #3a5fc8); }
+.glass-chip-1 { background: linear-gradient(145deg, #a06cf0, #6d3fc9); }
+.glass-chip-2 { background: linear-gradient(145deg, #3fbf8f, #1f8a6a); }
+.glass-chip-3 { background: linear-gradient(145deg, #f0a24e, #d0702c); }
+.glass-chip-4 { background: linear-gradient(145deg, #ec6a9c, #c23f78); }
+.glass-chip-5 { background: linear-gradient(145deg, #e3bb4a, #b98a24); }
+
+.glass-pill {
+  display: inline-flex;
+  height: 2rem;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding-inline: 0.875rem;
+  color: var(--hh-fg-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+
+.glass-pill:hover {
+  border-color: rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 10%);
+  color: var(--hh-fg);
+}
+
+.glass-button {
+  display: inline-flex;
+  height: 2rem;
+  align-items: center;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  padding-inline: 0.875rem;
+  color: var(--hh-fg);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 150ms;
+}
+
+.glass-button:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.glass-button-primary {
+  border-color: transparent;
+  background: white;
+  color: oklch(0.2 0.02 280);
+}
+
+.glass-button-primary:hover {
+  background: rgb(255 255 255 / 85%);
+}
+
+.glass-rail-link {
+  display: flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--hh-fg-muted);
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+
+.glass-rail-link:hover {
+  background: white;
+  color: oklch(0.2 0.02 280);
+}
+
+/* The availability chart's bars: one colour per verdict, as on the tiles. */
+.glass-column-ok {
+  background: linear-gradient(180deg, oklch(0.8 0.15 155), oklch(0.62 0.14 155 / 75%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+
+.glass-column-warn {
+  background: linear-gradient(180deg, oklch(0.84 0.14 80), oklch(0.68 0.13 70 / 75%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+
+.glass-column-bad {
+  background: linear-gradient(180deg, oklch(0.72 0.17 25), oklch(0.58 0.16 25 / 75%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+
+/* No samples that hour: the bar's outline, so it never passes for a dip. */
+.glass-column-empty {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%);
+}
+
+/* The hour still running. */
+.glass-column-now {
+  box-shadow:
+    0 0 0 2px rgb(255 255 255 / 85%),
+    0 0 16px rgb(255 255 255 / 30%);
+}
+
+/* ---- the classic look ------------------------------------------------------
+   The same page in the app's flat design: its own surfaces and edges, the
+   person's light or dark theme, no picture behind and no frost. index.tsx puts
+   .flat-scene on the page instead of .glass-scene when the look is classic. */
+
+.flat-scene {
+  background: var(--hh-bg);
+  color: var(--hh-fg);
+}
+
+.flat-scene .glass {
+  border: 1px solid var(--hh-edge);
+  border-radius: var(--radius-lg);
+  background: var(--hh-surface);
+  box-shadow: none;
+}
+
+.flat-scene .glass-lift {
+  transition: border-color 150ms, background-color 150ms;
+}
+
+.flat-scene .glass-lift:hover {
+  transform: none;
+  border-color: var(--hh-edge-strong);
+  background: var(--hh-surface-hover);
+}
+
+.flat-scene .glass-inset {
+  border-radius: var(--radius-md);
+  background: var(--hh-bg-subtle);
+}
+
+.flat-scene .glass-chip {
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.flat-scene .glass-pill,
+.flat-scene .glass-rail-link {
+  border-radius: var(--radius-md);
+}
+
+.flat-scene .glass-pill:hover,
+.flat-scene .glass-rail-link:hover {
+  border-color: transparent;
+  background: var(--hh-surface-hover);
+  color: var(--hh-fg);
+}
+
+.flat-scene .glass-button {
+  border-color: var(--hh-edge);
+  border-radius: var(--radius-md);
+  background: var(--hh-surface);
+}
+
+.flat-scene .glass-button:hover {
+  border-color: var(--hh-edge-strong);
+  background: var(--hh-surface-hover);
+}
+
+.flat-scene .glass-button-primary {
+  border-color: transparent;
+  background: var(--hh-accent);
+  color: var(--hh-accent-fg);
+}
+
+.flat-scene .glass-button-primary:hover {
+  background: var(--hh-accent-hover);
+}
+
+.flat-scene .glass-column-ok,
+.flat-scene .glass-column-warn,
+.flat-scene .glass-column-bad {
+  box-shadow: none;
+}
+
+.flat-scene .glass-column-ok { background: var(--hh-success); }
+.flat-scene .glass-column-warn { background: var(--hh-warning); }
+.flat-scene .glass-column-bad { background: var(--hh-danger); }
+
+.flat-scene .glass-column-empty {
+  box-shadow: inset 0 0 0 1px var(--hh-edge-strong);
+}
+
+.flat-scene .glass-column-now {
+  box-shadow: 0 0 0 2px var(--hh-fg);
+}

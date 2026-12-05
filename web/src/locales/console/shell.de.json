@@ -1,0 +1,43 @@
+{
+  "apps": {
+    "label": "Apps",
+    "systems": "Systeme",
+    "protect": "Protect",
+    "home": "Zuhause",
+    "network": "Netzwerk"
+  },
+  "rail": {
+    "label": "Seiten",
+    "dashboard": "Dashboard",
+    "devices": "Geräte",
+    "workloads": "Workloads",
+    "health": "Zustand",
+    "updates": "Updates",
+    "history": "Verlauf",
+    "tools": "Werkzeuge",
+    "backups": "Backups",
+    "assistant": "Assistent",
+    "liveView": "Liveansicht",
+    "detections": "Erkennungen",
+    "cameras": "Kameras",
+    "playback": "Wiedergabe",
+    "timeline": "Zeitachse",
+    "homeAssistant": "Home Assistant",
+    "calendar": "Kalender",
+    "printer": "3D-Drucker",
+    "minecraft": "Minecraft",
+    "gameServers": "Spieleserver",
+    "settings": "Einstellungen",
+    "logs": "Protokolle",
+    "alarms": "Alarmverwaltung",
+    "integrations": "Integrationen",
+    "admins": "Admins",
+    "topology": "Topologie",
+    "ports": "Ports",
+    "clients": "Clientgeräte",
+    "networks": "Netzwerke",
+    "events": "Ereignisse",
+    "more": "Mehr",
+    "console": "Konsole"
+  }
+}

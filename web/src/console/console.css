@@ -1,0 +1,593 @@
+/* The console look: HomeHub as a UniFi OS style console.
+
+   Loaded only when the admin picked the console look (main.tsx), so nothing
+   here needs scoping. Every value is UniFi's own, as measured by Aperture from
+   the reference screens and checked against the owner's screenshots (page
+   #121416 vs #111314, header #292b2f vs #282a2e: one step of JPEG noise).
+   See src/console/README.md for the source of each number.
+
+   Two layers:
+   1. HomeHub's semantic tokens, pointed at the UniFi palette, so every page
+      that predates the console speaks it too.
+   2. The console's own component classes (u-*), plain CSS because this file is
+      loaded on demand, outside Tailwind's pass.
+   The token block's selector outranks app.css's :root[data-theme="dark"]. */
+
+:root[data-look="console"][data-theme] {
+  --hh-bg: #111314;
+  --hh-bg-subtle: #16181a;
+  --hh-surface: #1b1e21;
+  --hh-surface-hover: #212427;
+  --hh-overlay: #1b1e21;
+  --hh-edge: #222527;
+  --hh-edge-strong: #2f3236;
+  --hh-fg: #f2f4f5;
+  --hh-fg-muted: #a5a8ac;
+  --hh-fg-subtle: #6f7378;
+  --hh-accent: #4797ff;
+  --hh-accent-hover: #2b86ff;
+  --hh-accent-fg: #ffffff;
+  --hh-accent-soft: #022650;
+  --hh-accent-soft-fg: #4797ff;
+  --hh-success: #39c66d;
+  --hh-success-soft: #123e1f;
+  --hh-success-soft-fg: #4ecb78;
+  --hh-warning: #eb9608;
+  --hh-warning-soft: #3a2810;
+  --hh-warning-soft-fg: #f0a33a;
+  --hh-danger: #f2565b;
+  --hh-danger-hover: #f2626a;
+  --hh-danger-soft: #4a1a1c;
+  --hh-danger-soft-fg: #ff7b80;
+  --hh-info: #4797ff;
+  --hh-info-soft: #093b7a;
+  --hh-info-soft-fg: #4797ff;
+  --hh-ring: rgba(71, 151, 255, 0.6);
+  --hh-scrim: rgba(0, 0, 0, 0.6);
+  --hh-switch-thumb: #ffffff;
+  --hh-shadow-1: 0 0 #0000;
+  --hh-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --hh-series-1: #4797ff;
+  --hh-series-2: #39c66d;
+  --hh-series-3: #eb9608;
+  --hh-series-4: #a78bfa;
+  --hh-series-5: #f472b6;
+  --hh-series-6: #5fa8ff;
+
+  /* UniFi radii: 6 for controls, 8 for panels, cards, menus and dialogs. */
+  --hh-radius-xs: 2px;
+  --hh-radius-sm: 4px;
+  --hh-radius-md: 6px;
+  --hh-radius-lg: 8px;
+  --hh-radius-xl: 8px;
+  --hh-radius-2xl: 8px;
+  --hh-radius-3xl: 8px;
+  --hh-radius-4xl: 8px;
+
+  /* 14 is UniFi's base: table cells, buttons, inputs, menus. 13 is table
+     headers, section titles and the header tab; 12 hints and captions. */
+  --hh-text-xs: 12px;
+  --hh-text-sm: 14px;
+  --hh-text-base: 14px;
+  --hh-text-lg: 16px;
+  --hh-text-xl: 18px;
+  --hh-text-2xl: 20px;
+  --hh-text-3xl: 24px;
+
+  color-scheme: dark;
+}
+
+body {
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
+  font-variant-numeric: normal;
+}
+
+::selection {
+  background: rgba(71, 151, 255, 0.32);
+  color: inherit;
+}
+
+* {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #2c2f33;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: #3a3e43;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(71, 151, 255, 0.6);
+  outline-offset: 0;
+}
+
+input[type="range"],
+progress {
+  accent-color: #4797ff;
+}
+
+/* UniFi's checkboxes and radios: hollow 16px with a light rim, blue when on. */
+input[type="checkbox"],
+input[type="radio"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  border: 1px solid #6f7378;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="checkbox"] {
+  border-radius: 3px;
+}
+input[type="radio"] {
+  border-radius: 50%;
+}
+input[type="checkbox"]:checked {
+  border-color: #4797ff;
+  background: #4797ff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2l2.6 2.6L12 5.4' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 14px no-repeat;
+}
+input[type="radio"]:checked {
+  border-color: #4797ff;
+  box-shadow: inset 0 0 0 3px #111314, inset 0 0 0 8px #4797ff;
+}
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The component classes sit in Tailwind's components layer, so a utility on
+   the same element (h-7, px-2.5) still wins, as with Tailwind's own classes. */
+@layer components {
+/* ---- buttons ----------------------------------------------------------- */
+
+.u-btn,
+.u-btn-primary,
+.u-btn-outline,
+.u-btn-ghost,
+.u-btn-subtle,
+.u-btn-danger {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 150ms, border-color 150ms, color 150ms;
+}
+.u-btn:disabled,
+.u-btn-primary:disabled,
+.u-btn-outline:disabled,
+.u-btn-ghost:disabled,
+.u-btn-subtle:disabled,
+.u-btn-danger:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.u-btn-primary {
+  background: #006fff;
+  color: #fff;
+}
+.u-btn-primary:hover {
+  background: #2b86ff;
+}
+.u-btn-primary:active {
+  background: #0062e0;
+}
+/* A section's create action: "Add Person", "Create Alarm". */
+.u-btn-outline {
+  border-color: rgba(71, 151, 255, 0.6);
+  color: #4797ff;
+}
+.u-btn-outline:hover {
+  border-color: #4797ff;
+  background: rgba(71, 151, 255, 0.1);
+}
+.u-btn-ghost {
+  border-color: #2f3236;
+  color: #f2f4f5;
+}
+.u-btn-ghost:hover {
+  border-color: #3a3e43;
+  background: rgba(255, 255, 255, 0.04);
+}
+.u-btn-subtle {
+  background: #282a2e;
+  color: #f2f4f5;
+}
+.u-btn-subtle:hover {
+  background: #303338;
+}
+.u-btn-danger {
+  background: #f0494e;
+  color: #fff;
+}
+.u-btn-danger:hover {
+  background: #f2626a;
+}
+.u-btn-icon {
+  display: inline-flex;
+  height: 32px;
+  width: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: #a5a8ac;
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+.u-btn-icon:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f2f4f5;
+}
+/* Links are how UniFi draws most actions: "Create New | Manage". */
+.u-link {
+  color: #4797ff;
+  cursor: pointer;
+  transition: color 150ms;
+}
+.u-link:hover {
+  color: #2b86ff;
+}
+.u-link:disabled,
+.u-link[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* ---- surfaces ---------------------------------------------------------- */
+
+/* Outlined section on the page: settings groups, dashboard widgets. */
+.u-panel {
+  border: 1px solid #222527;
+  border-radius: 8px;
+}
+/* Filled frame: playback's camera list, timeline, player and event strip. */
+.u-frame {
+  background: #1b1e21;
+  border-radius: 8px;
+}
+.u-card {
+  background: #1b1e21;
+  border: 1px solid #222527;
+  border-radius: 8px;
+}
+
+/* ---- pills ------------------------------------------------------------- */
+
+.u-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  background: #282a2e;
+  color: #a5a8ac;
+}
+.u-pill-blue {
+  background: #093b7a;
+  color: #4797ff;
+}
+.u-pill-green {
+  background: #123e1f;
+  color: #4ecb78;
+}
+.u-pill-orange {
+  background: #3a2810;
+  color: #f0a33a;
+}
+.u-pill-red {
+  background: #4a1a1c;
+  color: #ff7b80;
+}
+/* The tag chips in UniFi tables: "2.4 GHz", "Default", "+7". */
+.u-tag {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  border-radius: 4px;
+  padding: 0 6px;
+  background: #282a2e;
+  color: #c5c7c8;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* ---- inputs ------------------------------------------------------------ */
+
+.u-input {
+  height: 32px;
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.045);
+  padding: 0 12px;
+  color: #f2f4f5;
+  font-size: 14px;
+  transition: border-color 150ms, background-color 150ms;
+}
+.u-input::placeholder {
+  color: #6f7378;
+}
+.u-input:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.u-input:focus {
+  border-color: #4797ff;
+  background: rgba(255, 255, 255, 0.06);
+  outline: none;
+}
+.u-input:disabled {
+  opacity: 0.5;
+}
+.u-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #a5a8ac;
+  font-size: 12px;
+  font-weight: 500;
+}
+.u-hint {
+  color: #6f7378;
+  font-size: 12px;
+  line-height: 1.625;
+}
+
+/* ---- segmented control (1h | 1D | 1W | 1M) ----------------------------- */
+
+.u-seg {
+  display: inline-flex;
+  height: 32px;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid #2f3236;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.u-seg-item {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  color: #a5a8ac;
+  cursor: pointer;
+  transition: color 150ms, background-color 150ms;
+}
+.u-seg-item + .u-seg-item {
+  border-left: 1px solid #2f3236;
+}
+.u-seg-item:hover {
+  color: #f2f4f5;
+}
+.u-seg-item[aria-pressed="true"],
+.u-seg-item[aria-selected="true"],
+.u-seg-item.is-active {
+  background: rgba(71, 151, 255, 0.1);
+  color: #4797ff;
+}
+/* The filled tab bar at the top of a filter sidebar ("Main | SFP"). */
+.u-tabs {
+  display: flex;
+  height: 36px;
+  gap: 2px;
+  border-radius: 6px;
+  background: #1b1e21;
+  padding: 2px;
+}
+.u-tabs > .u-seg-item {
+  border: 0;
+  border-radius: 4px;
+}
+.u-tabs > .u-seg-item[aria-selected="true"],
+.u-tabs > .u-seg-item.is-active {
+  background: #282a2e;
+  color: #4797ff;
+}
+
+/* ---- tables ------------------------------------------------------------ */
+
+.u-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.u-tbl th {
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid #222527;
+  color: #f2f4f5;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.u-tbl td {
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid #222527;
+  color: #c5c7c8;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.u-tbl td.u-wrap {
+  white-space: normal;
+}
+.u-tbl thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #111314;
+}
+.u-tbl tbody tr {
+  transition: background-color 120ms;
+}
+.u-tbl-hover tbody tr {
+  cursor: pointer;
+}
+.u-tbl-hover tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.u-tbl tbody tr.is-selected,
+.u-tbl tbody tr.is-selected:hover {
+  background: #022650;
+}
+.u-tbl tbody tr.is-faded td {
+  color: #6f7378;
+}
+.u-tbl .u-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- rail and side nav ------------------------------------------------- */
+
+.u-nav-item {
+  position: relative;
+  display: flex;
+  height: 36px;
+  width: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #babcbd;
+  transition: color 150ms, background-color 150ms;
+}
+.u-nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f2f4f5;
+}
+.u-nav-item.is-active,
+.u-nav-item.is-active:hover {
+  border-color: rgba(71, 151, 255, 0.35);
+  background: #022650;
+  color: #4797ff;
+}
+.u-side-item {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 6px;
+  padding: 0 12px;
+  color: #dcdedf;
+  font-size: 14px;
+  transition: background-color 150ms;
+}
+.u-side-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.u-side-item.is-active,
+.u-side-item.is-active:hover {
+  background: #282a2e;
+  color: #4797ff;
+}
+
+/* ---- video OSD (Protect) ----------------------------------------------- */
+
+.u-osd-chip {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  padding: 0 12px;
+  background: rgba(24, 26, 29, 0.8);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 13px;
+  font-weight: 500;
+}
+.u-osd-btn {
+  display: grid;
+  height: 32px;
+  width: 32px;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(24, 26, 29, 0.75);
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.u-osd-btn:hover {
+  background: rgba(40, 42, 46, 0.95);
+}
+.u-osd-btn.is-active {
+  background: #006fff;
+  color: #fff;
+}
+/* UniFi stamps the time and camera on the frame, top left. */
+.u-osd-stamp {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes u-rec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.u-rec-pulse {
+  animation: u-rec-pulse 1.6s ease-in-out infinite;
+}
+}
+
+/* On phones a wide table scrolls sideways in its own box instead of being cut
+   off by its card. On larger screens the box is not there (display: contents),
+   so sticky headers keep sticking to the page's scroller. */
+.u-tbl-scroll {
+  display: contents;
+}
+@media (max-width: 1023px) {
+  .u-tbl-scroll {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

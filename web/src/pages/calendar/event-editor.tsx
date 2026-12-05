@@ -147,7 +147,7 @@ export function EventEditor({
           <div className="flex w-full items-center gap-2">
             {editing && !readOnly && (
               <Button variant="danger" size="sm" disabled={pending} onClick={requestDelete}>
-                <Trash2 className="size-3.5" />
+                <Trash2 className="size-4" />
                 {t("common.delete")}
               </Button>
             )}
@@ -167,14 +167,14 @@ export function EventEditor({
           </div>
         }
       >
-        <div className="space-y-3.5">
+        <div className="space-y-3">
           <Input
             autoFocus={!editing}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t("calendar.editor.titlePlaceholder")}
             disabled={readOnly}
-            className="text-[15px] font-medium"
+            className="text-base font-medium"
           />
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -192,7 +192,7 @@ export function EventEditor({
                     {(editing ? calendars : writable).map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         <span className="flex items-center gap-2">
-                          <span className="size-2.5 rounded-full" style={{ background: c.color }} />
+                          <span className="size-2.5 rounded-sm" style={{ background: c.color }} />
                           {c.name}
                         </span>
                       </SelectItem>
@@ -201,15 +201,15 @@ export function EventEditor({
                 </Select>
               )}
             </Field>
-            <div className="border-edge flex items-center justify-between rounded-lg border px-3.5 py-2">
-              <span className="text-fg text-[13px] font-medium">{t("calendar.editor.allDay")}</span>
+            <div className="border-edge flex h-8 items-center justify-between self-end rounded-md border px-3">
+              <span className="text-fg text-sm font-medium">{t("calendar.editor.allDay")}</span>
               <Switch checked={allDay} onCheckedChange={setAllDay} disabled={readOnly} />
             </div>
           </div>
 
           <div className="space-y-2">
             <TimeRow
-              icon={<Clock className="size-3.5" />}
+              icon={<Clock className="size-4" />}
               label={t("calendar.editor.starts")}
               date={startDate}
               time={startTime}
@@ -222,7 +222,7 @@ export function EventEditor({
               onTime={setStartTime}
             />
             <TimeRow
-              icon={<Clock className="size-3.5 opacity-0" />}
+              icon={<Clock className="size-4 opacity-0" />}
               label={t("calendar.editor.ends")}
               date={endDate}
               time={endTime}
@@ -236,7 +236,7 @@ export function EventEditor({
           <Field label={t("calendar.editor.repeat")}>
             {() => (
               <div className="flex items-center gap-2">
-                <Repeat className="text-fg-subtle size-3.5 shrink-0" />
+                <Repeat className="text-fg-subtle size-4 shrink-0" />
                 <Select value={repeat} onValueChange={setRepeat} disabled={readOnly}>
                   <SelectTrigger className="flex-1">
                     <SelectValue />
@@ -259,27 +259,27 @@ export function EventEditor({
               value={customRule}
               onChange={(e) => setCustomRule(e.target.value)}
               placeholder="FREQ=WEEKLY;BYDAY=MO,WE,FR"
-              className="font-mono text-[12.5px]"
+              className="font-mono text-sm"
               disabled={readOnly}
             />
           )}
 
           <IconInput
-            icon={<MapPin className="size-3.5" />}
+            icon={<MapPin className="size-4" />}
             value={location}
             onChange={setLocation}
             placeholder={t("calendar.editor.location")}
             disabled={readOnly}
           />
           <IconInput
-            icon={<Link2 className="size-3.5" />}
+            icon={<Link2 className="size-4" />}
             value={url}
             onChange={setUrl}
             placeholder={t("calendar.editor.url")}
             disabled={readOnly}
           />
           <div className="flex items-start gap-2">
-            <AlignLeft className="text-fg-subtle mt-2.5 size-3.5 shrink-0" />
+            <AlignLeft className="text-fg-subtle mt-2.5 size-4 shrink-0" />
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -287,13 +287,13 @@ export function EventEditor({
               disabled={readOnly}
               rows={3}
               className={cn(
-                "border-edge bg-surface text-fg placeholder:text-fg-subtle w-full rounded-lg border px-3 py-2 text-[13px]",
+                "border-edge bg-surface text-fg placeholder:text-fg-subtle w-full rounded-lg border px-3 py-2 text-sm",
                 "focus:border-accent focus:outline-none",
               )}
             />
           </div>
           {readOnly && (
-            <p className="text-fg-subtle text-[12px]">{t("calendar.editor.readOnly")}</p>
+            <p className="text-fg-muted text-xs">{t("calendar.editor.readOnly")}</p>
           )}
         </div>
 
@@ -336,13 +336,13 @@ function TimeRow({
   return (
     <div className="flex items-center gap-2">
       <span className="text-fg-subtle shrink-0">{icon}</span>
-      <span className="text-fg-muted w-12 shrink-0 text-[12.5px]">{label}</span>
+      <span className="text-fg-muted w-12 shrink-0 text-xs">{label}</span>
       <Input
         type="date"
         value={date}
         onChange={(e) => onDate(e.target.value)}
         disabled={disabled}
-        className="h-8.5 flex-1 text-[13px]"
+        className="min-w-0 flex-1"
       />
       {!allDay && (
         <Input
@@ -350,7 +350,7 @@ function TimeRow({
           value={time}
           onChange={(e) => onTime(e.target.value)}
           disabled={disabled}
-          className="h-8.5 w-28 text-[13px]"
+          className="w-32"
         />
       )}
     </div>
@@ -378,7 +378,7 @@ function IconInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         disabled={disabled}
-        className="h-8.5 flex-1 text-[13px]"
+        className="flex-1"
       />
     </div>
   );
@@ -403,7 +403,7 @@ function ScopeDialog({
         title={mode === "save" ? t("calendar.scope.saveTitle") : t("calendar.scope.deleteTitle")}
         className="max-w-sm"
       >
-        <p className="text-fg-muted mb-3 text-[13px]">{t("calendar.scope.body")}</p>
+        <p className="text-fg-muted mb-3 text-sm">{t("calendar.scope.body")}</p>
         <div className="space-y-1.5">
           {(["this", "following", "all"] as EditScope[]).map((scope) => (
             <button
@@ -411,12 +411,12 @@ function ScopeDialog({
               type="button"
               disabled={pending}
               onClick={() => onPick(scope)}
-              className="border-edge hover:bg-bg-subtle hover:border-accent/50 block w-full rounded-lg border px-3.5 py-2.5 text-left transition-colors"
+              className="border-edge hover:bg-surface-hover hover:border-edge-strong block w-full cursor-pointer rounded-md border px-3 py-2 text-left transition-colors"
             >
-              <span className="text-fg text-[13px] font-medium">
+              <span className="text-fg text-sm font-medium">
                 {t(`calendar.scope.${scope}`)}
               </span>
-              <span className="text-fg-subtle block text-[11.5px]">
+              <span className="text-fg-subtle block text-xs">
                 {t(`calendar.scope.${scope}Hint`)}
               </span>
             </button>

@@ -8,6 +8,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import type { PatchpilotHostRun } from "@/lib/api";
 import { useToast } from "@/ui/toast";
+import { HostRunSafety } from "./host-run-safety";
 import { ppTopic, runStatusTone, useAbortRun, usePatchpilotRunDetail, useSkipHost } from "./shared";
 
 /**
@@ -80,10 +81,10 @@ export function RunMonitor({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent wide title={t("patchpilot.monitor.title")} className="max-w-5xl">
         {/* Roll-up stats */}
-        <div className="border-edge mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border p-3">
+        <div className="border-edge mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-3">
           <div className="flex items-center gap-2">
-            <StatusDot tone={runStatusTone(run?.status ?? "")} pulse={run?.status === "running"} />
-            <span className="text-fg text-sm font-semibold">
+            <StatusDot tone={runStatusTone(run?.status ?? "")} />
+            <span className="text-fg text-sm font-medium">
               {t(`patchpilot.status.${run?.status ?? "running"}`)}
             </span>
           </div>
@@ -93,13 +94,13 @@ export function RunMonitor({
           {skipped > 0 && <Stat label={t("patchpilot.status.skipped")} value={String(skipped)} tone="warning" />}
           {run?.startedAt && <Elapsed startedAt={run.startedAt} finishedAt={run.finishedAt} running={run.status === "running"} />}
           {run?.summary && run.status !== "running" && (
-            <span className="text-fg-muted ml-auto text-[13px]">{run.summary}</span>
+            <span className="text-fg-muted ml-auto text-sm">{run.summary}</span>
           )}
         </div>
 
-        <div className="flex gap-3" style={{ height: "60vh" }}>
+        <div className="flex flex-col gap-3 sm:flex-row" style={{ height: "60vh" }}>
           {/* Host rail */}
-          <div className="no-scrollbar w-56 shrink-0 space-y-1 overflow-y-auto">
+          <div className="no-scrollbar max-h-28 w-full shrink-0 space-y-1 overflow-y-auto sm:max-h-none sm:w-56">
             {hostRuns.map((h) => {
               const active = h.id === selected?.id;
               return (
@@ -108,31 +109,31 @@ export function RunMonitor({
                   type="button"
                   onClick={() => setPinned(h.id)}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors",
+                    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors",
                     active ? "bg-surface-hover text-fg" : "text-fg-muted hover:bg-surface-hover/60",
                   )}
                 >
                   <HostStatusIcon status={h.status} />
                   <span className="min-w-0 flex-1 truncate">{h.hostName}</span>
                   {h.status === "success" && h.packagesUpgraded > 0 && (
-                    <Badge tone="neutral">{h.packagesUpgraded}</Badge>
+                    <span className="text-fg-muted text-xs tabular-nums">{h.packagesUpgraded}</span>
                   )}
-                  {active && <ChevronRight className="text-fg-subtle size-3.5 shrink-0" />}
+                  {active && <ChevronRight className="text-fg-subtle size-4 shrink-0" />}
                 </button>
               );
             })}
           </div>
 
           {/* Console for the selected host */}
-          <div className="border-edge flex min-w-0 flex-1 flex-col rounded-lg border">
-            <div className="border-edge flex items-center gap-2 border-b px-3 py-2">
+          <div className="border-edge flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border">
+            <div className="border-edge flex flex-wrap items-center gap-2 border-b px-3 py-2">
               {selected && <HostStatusIcon status={selected.status} />}
-              <span className="text-fg text-[13px] font-semibold">{selected?.hostName ?? "—"}</span>
+              <span className="text-fg text-sm font-medium">{selected?.hostName ?? "—"}</span>
               {selected && (
                 <Badge tone={runStatusTone(selected.status)}>{t(`patchpilot.status.${selected.status}`)}</Badge>
               )}
               {selected?.errorSummary && (
-                <span className="text-danger truncate text-[12px]" title={selected.errorSummary}>
+                <span className="text-danger truncate text-xs" title={selected.errorSummary}>
                   {selected.errorSummary}
                 </span>
               )}
@@ -154,24 +155,27 @@ export function RunMonitor({
                       )
                     }
                   >
-                    <SkipForward className="size-3.5" />
+                    <SkipForward className="size-4" />
                     {t("patchpilot.monitor.skip")}
                   </Button>
                 )}
               <div className="ml-auto">
                 {pinned ? (
                   <Button variant="ghost" size="sm" onClick={() => setPinned(null)}>
-                    <PinOff className="size-3.5" />
+                    <PinOff className="size-4" />
                     {t("patchpilot.monitor.following")}
                   </Button>
                 ) : (
-                  <span className="text-fg-subtle flex items-center gap-1 text-[12px]">
-                    <Pin className="size-3" />
+                  <span className="text-fg-subtle flex items-center gap-1 text-xs">
+                    <Pin className="size-4" />
                     {t("patchpilot.monitor.autoFollow")}
                   </span>
                 )}
               </div>
             </div>
+            {selected && selected.status !== "pending" && (
+              <SafetyStrip instanceId={instanceId} hostRun={selected} />
+            )}
             <Console
               text={(selected?.log ?? "") + (liveLog[selected?.id ?? ""] ?? "")}
               running={selected?.status === "running"}
@@ -235,20 +239,20 @@ function isTerminal(status: string): boolean {
 }
 
 function HostStatusIcon({ status }: { status: string }) {
-  if (status === "running") return <Loader2 className="text-info size-3.5 shrink-0 animate-spin" />;
-  if (status === "success") return <CheckCircle2 className="text-success size-3.5 shrink-0" />;
-  if (status === "failed") return <XCircle className="text-danger size-3.5 shrink-0" />;
-  if (status === "skipped") return <ServerCog className="text-fg-subtle size-3.5 shrink-0" />;
+  if (status === "running") return <Loader2 className="text-info size-4 shrink-0 animate-spin" />;
+  if (status === "success") return <CheckCircle2 className="text-success size-4 shrink-0" />;
+  if (status === "failed") return <XCircle className="text-danger size-4 shrink-0" />;
+  if (status === "skipped") return <ServerCog className="text-fg-subtle size-4 shrink-0" />;
   return <StatusDot tone="neutral" />;
 }
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "success" | "danger" | "warning" }) {
   return (
     <div className="flex items-baseline gap-1.5">
-      <span className="text-fg-subtle text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-fg-muted text-xs">{label}</span>
       <span
         className={cn(
-          "text-fg text-sm font-semibold tabular-nums",
+          "text-fg text-sm font-medium tabular-nums",
           tone === "success" && "text-success",
           tone === "danger" && "text-danger",
           tone === "warning" && "text-warning",
@@ -261,6 +265,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "su
 }
 
 function Elapsed({ startedAt, finishedAt, running }: { startedAt: string; finishedAt?: string | null; running: boolean }) {
+  const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!running) return;
@@ -271,7 +276,7 @@ function Elapsed({ startedAt, finishedAt, running }: { startedAt: string; finish
   const secs = Math.max(0, Math.round((end - new Date(startedAt).getTime()) / 1000));
   const mm = Math.floor(secs / 60);
   const ss = secs % 60;
-  return <Stat label="⏱" value={`${mm}:${String(ss).padStart(2, "0")}`} />;
+  return <Stat label={t("patchpilot.monitor.elapsed")} value={`${mm}:${String(ss).padStart(2, "0")}`} />;
 }
 
 /** Console auto-scrolls to the newest output unless the operator scrolled up. */
@@ -292,7 +297,7 @@ function Console({ text, running }: { text: string; running: boolean }) {
     <pre
       ref={ref}
       onScroll={onScroll}
-      className="bg-surface text-fg-muted min-h-0 flex-1 overflow-auto rounded-b-lg p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap"
+      className="bg-bg-subtle text-fg-muted min-h-0 flex-1 overflow-auto rounded-b-lg p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap"
     >
       {text || (running ? t("patchpilot.monitor.waiting") : t("patchpilot.runs.noLog"))}
     </pre>
@@ -300,3 +305,13 @@ function Console({ text, running }: { text: string; running: boolean }) {
 }
 
 export type { PatchpilotHostRun };
+
+/** The selected host's safety record, when it has one. */
+function SafetyStrip({ instanceId, hostRun }: { instanceId: string; hostRun: PatchpilotHostRun }) {
+  if (!hostRun.snapshotState && !hostRun.healthState && !hostRun.rollbackState) return null;
+  return (
+    <div className="border-edge border-b px-3 py-2">
+      <HostRunSafety instanceId={instanceId} hostRun={hostRun} />
+    </div>
+  );
+}

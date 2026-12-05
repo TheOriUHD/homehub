@@ -1,8 +1,11 @@
 import { useState, type CSSProperties } from "react";
+import { Slider as GlassSlider } from "glisse";
+import { GLASS } from "@/lib/look";
 import { cn } from "@/lib/utils";
 
 /**
- * Slider is a styled native range input. While dragging it renders the local
+ * Slider is Glisse's slider, or a styled native range input in the classic
+ * look. While dragging it renders the local
  * value; `onValueCommit` fires once when the drag (or keyboard adjustment)
  * ends, so callers can send one request instead of one per tick.
  */
@@ -32,7 +35,6 @@ export function Slider({
   // Local value during a drag; null when idle (render the prop).
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? value;
-  const pct = max > min ? ((Math.min(Math.max(shown, min), max) - min) / (max - min)) * 100 : 0;
 
   const commit = () => {
     if (draft == null) return;
@@ -40,38 +42,63 @@ export function Slider({
     if (draft !== value) onValueCommit?.(draft);
   };
 
+  const end = () => commit();
+  const keyUp = (e: { key: string }) => {
+    if (e.key !== "Tab") commit();
+  };
+
+  if (!GLASS) {
+    const pct = max > min ? ((Math.min(Math.max(shown, min), max) - min) / (max - min)) * 100 : 0;
+    return (
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={shown}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          setDraft(v);
+          onValueChange?.(v);
+        }}
+        onPointerUp={end}
+        onKeyUp={keyUp}
+        onBlur={end}
+        style={
+          {
+            background: `linear-gradient(to right, var(--hh-accent) ${pct}%, var(--hh-edge-strong) ${pct}%)`,
+          } as CSSProperties
+        }
+        className={cn(
+          "h-1 w-full cursor-pointer appearance-none rounded-sm transition-opacity outline-none",
+          "focus-visible:ring-accent focus-visible:ring-1",
+          "disabled:cursor-not-allowed disabled:opacity-50",
+          "[&::-webkit-slider-thumb]:bg-surface [&::-webkit-slider-thumb]:border-fg-subtle [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-2.5 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-sm [&::-webkit-slider-thumb]:border",
+          "[&::-moz-range-thumb]:bg-surface [&::-moz-range-thumb]:border-fg-subtle [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:w-2 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-sm [&::-moz-range-thumb]:border",
+          className,
+        )}
+      />
+    );
+  }
+
   return (
-    <input
-      type="range"
+    <GlassSlider
       min={min}
       max={max}
       step={step}
       value={shown}
       disabled={disabled}
       aria-label={ariaLabel}
-      onChange={(e) => {
-        const v = Number(e.target.value);
+      onValueChange={(v) => {
         setDraft(v);
         onValueChange?.(v);
       }}
-      onPointerUp={commit}
-      onKeyUp={(e) => {
-        if (e.key !== "Tab") commit();
-      }}
-      onBlur={commit}
-      style={
-        {
-          background: `linear-gradient(to right, var(--hh-accent) ${pct}%, var(--hh-edge-strong) ${pct}%)`,
-        } as CSSProperties
-      }
-      className={cn(
-        "h-1.5 w-full cursor-pointer appearance-none rounded-full transition-opacity outline-none",
-        "focus-visible:ring-ring/40 focus-visible:ring-2",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        "[&::-webkit-slider-thumb]:bg-surface [&::-webkit-slider-thumb]:border-edge-strong [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:shadow-1",
-        "[&::-moz-range-thumb]:bg-surface [&::-moz-range-thumb]:border-edge-strong [&::-moz-range-thumb]:size-3.5 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:shadow-1",
-        className,
-      )}
+      onPointerUp={end}
+      onKeyUp={keyUp}
+      onBlur={end}
+      className={cn("w-full", className)}
     />
   );
 }

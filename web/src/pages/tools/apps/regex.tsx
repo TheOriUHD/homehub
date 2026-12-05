@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Braces,
   CircleAlert,
   FlaskConical,
-  Hash,
   Highlighter,
   Info,
   Replace as ReplaceIcon,
@@ -15,8 +15,10 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
-import { Input } from "@/ui/input";
+import { Input, Textarea } from "@/ui/input";
+import { EmptyState } from "@/ui/states";
 import { Switch } from "@/ui/switch";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { CopyIconButton, ToolCard } from "../kit";
 
 /**
@@ -48,26 +50,16 @@ type Seg = { text: string; ord: number | null; zero?: boolean };
 const MAX_MATCHES = 5000; // collection cap — guards against runaway iteration
 const LIST_LIMIT = 200; // rendered match rows (all matches still counted)
 const WORKER_TIMEOUT_MS = 2000; // wall-clock budget before a match is deemed catastrophic
-const SLOW_MESSAGE =
-  "Pattern too slow — possible catastrophic backtracking. Simplify the pattern or shorten the test string.";
 
-const FLAGS: { flag: string; name: string; desc: string }[] = [
-  { flag: "g", name: "global", desc: "Find all matches, not just the first" },
-  { flag: "i", name: "ignore case", desc: "Case-insensitive matching" },
-  { flag: "m", name: "multiline", desc: "^ and $ match at line breaks" },
-  { flag: "s", name: "dotAll", desc: ". also matches newline characters" },
-  { flag: "u", name: "unicode", desc: "Treat the pattern as Unicode code points" },
-  { flag: "y", name: "sticky", desc: "Match only from the regex's lastIndex" },
-];
-const FLAG_ORDER = FLAGS.map((f) => f.flag);
+const FLAG_ORDER = ["g", "i", "m", "s", "u", "y"];
 
-const PRESETS: { label: string; pattern: string; flags: string }[] = [
-  { label: "Email", pattern: "[\\w.+-]+@[a-z0-9.-]+\\.[a-z]{2,}", flags: "gi" },
-  { label: "URL", pattern: "https?:\\/\\/[^\\s/$.?#][^\\s]*", flags: "gi" },
-  { label: "IPv4", pattern: "\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b", flags: "g" },
-  { label: "Hex color", pattern: "#(?:[0-9a-f]{6}|[0-9a-f]{3})\\b", flags: "gi" },
-  { label: "ISO date", pattern: "(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})", flags: "g" },
-  { label: "Number", pattern: "-?\\d+(?:\\.\\d+)?", flags: "g" },
+const PRESETS: { key: string; pattern: string; flags: string }[] = [
+  { key: "email", pattern: "[\\w.+-]+@[a-z0-9.-]+\\.[a-z]{2,}", flags: "gi" },
+  { key: "url", pattern: "https?:\\/\\/[^\\s/$.?#][^\\s]*", flags: "gi" },
+  { key: "ipv4", pattern: "\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b", flags: "g" },
+  { key: "hexColor", pattern: "#(?:[0-9a-f]{6}|[0-9a-f]{3})\\b", flags: "gi" },
+  { key: "isoDate", pattern: "(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})", flags: "g" },
+  { key: "number", pattern: "-?\\d+(?:\\.\\d+)?", flags: "g" },
 ];
 
 const EXAMPLE = {
@@ -78,9 +70,9 @@ const EXAMPLE = {
     "Escalate to ops@lan.local and cc noreply@mail-server.net on outages.",
 };
 
-const FIELD_BASE = "border-edge bg-bg-subtle w-full rounded-lg border p-2.5 font-mono text-[13px] text-fg leading-relaxed";
-const TEXTAREA = cn(FIELD_BASE, "min-h-[220px] resize-y transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/40");
-const PREVIEW = cn(FIELD_BASE, "min-h-[220px] overflow-auto whitespace-pre-wrap break-words");
+const TEXTAREA = "min-h-[220px] resize-y font-mono leading-relaxed";
+const PREVIEW =
+  "border-edge bg-bg-subtle text-fg min-h-[220px] w-full overflow-auto rounded-md border p-2.5 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap";
 
 /** Turn a RegExp construction SyntaxError into just its reason, slashes stripped. */
 function friendlyRegexError(e: unknown): string {
@@ -339,56 +331,46 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 function MatchRow({ m, active, onHover }: { m: MatchInfo; active: boolean; onHover: (n: number | null) => void }) {
+  const { t } = useTranslation();
   return (
-    <div
+    <TR
       onMouseEnter={() => onHover(m.ord)}
       onMouseLeave={() => onHover(null)}
-      className={cn(
-        "rounded-lg border p-2.5 transition-colors",
-        active ? "border-accent bg-accent-soft/20" : "border-edge bg-bg-subtle/40",
-      )}
+      className={cn("transition-colors", active && "bg-accent-soft")}
     >
-      <div className="flex items-center gap-2">
-        <Badge tone="accent" className="tabular-nums">
-          #{m.ord}
-        </Badge>
-        <span className="text-fg-subtle inline-flex items-center gap-1 text-[11.5px] tabular-nums">
-          <Hash className="size-3" />
-          {m.index}–{m.end}
-          {m.end === m.index ? " · empty" : ` · ${m.end - m.index} ch`}
-        </span>
-        <span className="flex-1" />
-        <CopyIconButton value={m.text} label="Copy match" />
-      </div>
-
-      <code className="text-fg mt-1.5 block overflow-x-auto rounded-md bg-surface px-2 py-1 font-mono text-[12.5px] whitespace-pre">
-        {m.text === "" ? <span className="text-fg-subtle">(empty match)</span> : m.text}
-      </code>
-
-      {m.groups.length > 0 && (
-        <div className="mt-2 space-y-1">
-          {m.groups.map((g) => (
-            <div key={g.num} className="flex items-center gap-2">
-              <Badge tone="neutral" className="tabular-nums">{`$${g.num}`}</Badge>
-              {g.name && <Badge tone="info">{g.name}</Badge>}
-              <code
-                className={cn(
-                  "min-w-0 flex-1 truncate rounded bg-surface px-2 py-0.5 font-mono text-[12.5px]",
-                  g.value === undefined ? "text-fg-subtle italic" : "text-fg",
-                )}
-              >
-                {g.value === undefined ? "did not match" : g.value === "" ? "(empty)" : g.value}
-              </code>
-              {g.value !== undefined && <CopyIconButton value={g.value} label={`Copy group ${g.name ?? g.num}`} />}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+      <TD className="text-fg-muted w-10 py-1.5 pl-0 align-top text-xs">{m.ord}</TD>
+      <TD className="text-fg-muted w-32 py-1.5 align-top font-mono text-xs whitespace-nowrap">
+        {m.index}–{m.end}
+      </TD>
+      <TD className="max-w-0 py-1.5">
+        <code className="text-fg block overflow-x-auto font-mono text-xs whitespace-pre">
+          {m.text === "" ? <span className="text-fg-subtle">{t("tools.utility.regex.emptyMatch")}</span> : m.text}
+        </code>
+        {m.groups.map((g) => (
+          <div key={g.num} className="flex items-center gap-2 font-mono text-xs">
+            <span className="text-fg-muted shrink-0">{g.name ?? `$${g.num}`}</span>
+            <code className={cn("min-w-0 flex-1 truncate", g.value === undefined ? "text-fg-subtle italic" : "text-fg")}>
+              {g.value === undefined
+                ? t("tools.utility.regex.groupNoMatch")
+                : g.value === ""
+                  ? t("tools.utility.regex.groupEmpty")
+                  : g.value}
+            </code>
+            {g.value !== undefined && (
+              <CopyIconButton value={g.value} label={t("tools.utility.regex.copyGroup", { name: g.name ?? g.num })} />
+            )}
+          </div>
+        ))}
+      </TD>
+      <TD className="w-8 py-1.5 pr-0 text-right align-top">
+        <CopyIconButton value={m.text} label={t("tools.utility.regex.copyMatch")} />
+      </TD>
+    </TR>
   );
 }
 
 export default function Tool() {
+  const { t } = useTranslation();
   const [pattern, setPattern] = useState(EXAMPLE.pattern);
   const [flagSet, setFlagSet] = useState<Set<string>>(() => new Set(EXAMPLE.flags.split("")));
   const [text, setText] = useState(EXAMPLE.text);
@@ -468,7 +450,7 @@ export default function Tool() {
       worker.removeEventListener("message", onMessage);
       worker.terminate();
       workerRef.current = null; // force a fresh worker for the next job
-      setResult({ kind: "error", message: SLOW_MESSAGE });
+      setResult({ kind: "error", message: t("tools.utility.regex.tooSlow") });
       setReplaced(null);
     }, WORKER_TIMEOUT_MS);
     worker.postMessage({ jobId, pattern: debPattern, flags: flagStr, text: debText, replaceOn, replacement });
@@ -477,7 +459,7 @@ export default function Tool() {
       window.clearTimeout(timer);
       worker.removeEventListener("message", onMessage);
     };
-  }, [debPattern, flagStr, debText, replaceOn, replacement]);
+  }, [debPattern, flagStr, debText, replaceOn, replacement, t]);
 
   // Tear the worker down when the tool unmounts (and null the ref so a dev
   // strict-mode remount rebuilds a live worker instead of reusing a dead one).
@@ -527,14 +509,14 @@ export default function Tool() {
   };
 
   const renderPreview = (): ReactNode => {
-    if (result.kind === "empty") return <span className="text-fg-subtle">Enter a pattern to start matching.</span>;
+    if (result.kind === "empty") return <span className="text-fg-subtle">{t("tools.utility.regex.previewNoPattern")}</span>;
     if (result.kind === "error")
       return debText ? (
         <span className="text-fg-muted">{debText}</span>
       ) : (
-        <span className="text-fg-subtle">Fix the pattern to see matches.</span>
+        <span className="text-fg-subtle">{t("tools.utility.regex.previewError")}</span>
       );
-    if (!debText) return <span className="text-fg-subtle">Type or paste a test string to see matches.</span>;
+    if (!debText) return <span className="text-fg-subtle">{t("tools.utility.regex.previewNoText")}</span>;
     if (segments.length === 0) return <span className="text-fg-muted">{debText}</span>;
     return segments.map((s, i) => {
       if (s.ord == null) return <span key={i}>{s.text}</span>;
@@ -545,9 +527,9 @@ export default function Tool() {
             key={i}
             onMouseEnter={() => setHovered(s.ord)}
             onMouseLeave={() => setHovered(null)}
-            title={`Match ${s.ord} · zero-width`}
+            title={t("tools.utility.regex.matchZeroWidth", { n: s.ord })}
             className={cn(
-              "mx-[0.5px] inline-block h-[1.15em] w-[2px] translate-y-[0.2em] rounded-full bg-accent align-baseline",
+              "bg-accent mx-[0.5px] inline-block h-[1.15em] w-[2px] translate-y-[0.2em] rounded-sm align-baseline",
               active && "ring-2 ring-accent",
             )}
           />
@@ -557,10 +539,10 @@ export default function Tool() {
           key={i}
           onMouseEnter={() => setHovered(s.ord)}
           onMouseLeave={() => setHovered(null)}
-          title={`Match ${s.ord}`}
+          title={t("tools.utility.regex.matchN", { n: s.ord })}
           className={cn(
-            "rounded-[3px] px-[1px] transition-shadow",
-            s.ord % 2 === 1 ? "bg-accent-soft text-accent-soft-fg" : "bg-emerald-400/25 text-fg",
+            "rounded-sm px-[1px] transition-shadow",
+            s.ord % 2 === 1 ? "bg-accent-soft text-accent-soft-fg" : "bg-edge-strong text-fg",
             active && "ring-2 ring-accent",
           )}
         >
@@ -574,29 +556,29 @@ export default function Tool() {
     <div className="space-y-4">
       {/* Pattern & flags */}
       <ToolCard
-        title={"Pattern & flags"}
+        title={t("tools.utility.regex.patternFlags")}
         right={
           result.kind === "error" ? (
             <Badge tone="danger">
               <CircleAlert className="size-3" />
-              Invalid
+              {t("tools.utility.regex.invalid")}
             </Badge>
           ) : result.kind === "ok" && pattern ? (
-            <Badge tone="success">Valid</Badge>
+            <Badge tone="success">{t("tools.utility.regex.valid")}</Badge>
           ) : null
         }
       >
         <Field
-          label="Regular expression"
+          label={t("tools.utility.regex.regularExpression")}
           error={result.kind === "error" ? result.message : undefined}
-          hint="JavaScript RegExp syntax — the slashes and flags are added for you."
+          hint={t("tools.utility.regex.syntaxHint")}
         >
           {(p) => (
             <Input
               {...p}
               value={pattern}
               onChange={(e) => setPattern(e.target.value)}
-              placeholder={"e.g. (?<user>\\w+)@(?<domain>[\\w.]+)"}
+              placeholder={"(?<user>\\w+)@(?<domain>[\\w.]+)"}
               className="font-mono"
               spellCheck={false}
               autoCapitalize="off"
@@ -609,34 +591,34 @@ export default function Tool() {
 
         {/* Regex literal */}
         <div className="mt-3 flex items-center gap-2">
-          <div className="border-edge bg-bg-subtle text-fg flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto rounded-md border px-2 py-1 font-mono text-[12.5px]">
+          <div className="border-edge bg-bg-subtle text-fg flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto rounded-md border px-2 py-1 font-mono text-sm">
             <span className="text-fg-subtle">/</span>
-            <span className="whitespace-pre">{pattern || <span className="text-fg-subtle">pattern</span>}</span>
+            <span className="whitespace-pre">{pattern || <span className="text-fg-subtle">{t("tools.utility.regex.pattern")}</span>}</span>
             <span className="text-fg-subtle">/{flagStr}</span>
           </div>
-          <CopyIconButton value={`/${pattern}/${flagStr}`} label="Copy regex literal" />
+          <CopyIconButton value={`/${pattern}/${flagStr}`} label={t("tools.utility.regex.copyLiteral")} />
         </div>
 
         {/* Flag chips */}
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {FLAGS.map((f) => {
-            const active = flagSet.has(f.flag);
+          {FLAG_ORDER.map((f) => {
+            const active = flagSet.has(f);
             return (
               <button
-                key={f.flag}
+                key={f}
                 type="button"
                 aria-pressed={active}
-                title={`${f.flag} — ${f.desc}`}
-                onClick={() => toggleFlag(f.flag)}
+                title={`${f}: ${t(`tools.utility.regex.flags.${f}.desc`)}`}
+                onClick={() => toggleFlag(f)}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-medium transition-colors",
+                  "inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors",
                   active
                     ? "border-accent bg-accent-soft text-accent-soft-fg"
                     : "border-edge bg-bg-subtle text-fg-muted hover:text-fg hover:border-edge-strong",
                 )}
               >
-                <span className="font-mono text-[13px] font-semibold">{f.flag}</span>
-                <span className="opacity-80">{f.name}</span>
+                <span className="font-mono text-sm font-semibold">{f}</span>
+                <span>{t(`tools.utility.regex.flags.${f}.name`)}</span>
               </button>
             );
           })}
@@ -644,28 +626,23 @@ export default function Tool() {
 
         {/* Presets + actions */}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-fg-subtle mr-0.5 inline-flex items-center gap-1 text-[12px] font-medium">
-            <Sparkles className="size-3.5" />
-            Presets
+          <span className="text-fg-muted mr-0.5 inline-flex items-center gap-1 text-xs">
+            <Sparkles className="size-4" />
+            {t("tools.utility.regex.presets")}
           </span>
           {PRESETS.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              onClick={() => applyPreset(p)}
-              className="border-edge bg-bg-subtle text-fg-muted hover:text-fg hover:border-edge-strong cursor-pointer rounded-md border px-2 py-1 text-[12px] font-medium transition-colors"
-            >
-              {p.label}
-            </button>
+            <Button key={p.key} size="sm" onClick={() => applyPreset(p)}>
+              {t(`tools.utility.regex.preset.${p.key}`)}
+            </Button>
           ))}
           <span className="flex-1" />
           <Button size="sm" variant="ghost" onClick={loadExample}>
-            <FlaskConical className="size-3.5" />
-            Example
+            <FlaskConical className="size-4" />
+            {t("tools.utility.regex.loadExample")}
           </Button>
           <Button size="sm" variant="ghost" onClick={clearAll} disabled={!pattern && !text}>
-            <Trash2 className="size-3.5" />
-            Clear
+            <Trash2 className="size-4" />
+            {t("tools.utility.regex.clearAll")}
           </Button>
         </div>
       </ToolCard>
@@ -674,26 +651,24 @@ export default function Tool() {
       <ToolCard
         title={
           <span className="inline-flex items-center gap-1.5">
-            <Highlighter className="size-3.5" />
-            Test string &amp; matches
+            <Highlighter className="size-4" />
+            {t("tools.utility.regex.testString")}
           </span>
         }
         right={
           <div className="flex items-center gap-2">
-            <Badge tone={count > 0 ? "accent" : "neutral"} className="tabular-nums">
-              {count} {count === 1 ? "match" : "matches"}
-            </Badge>
-            <CopyIconButton value={text} label="Copy test string" />
+            <span className="text-fg-muted text-xs tabular-nums">{t("tools.utility.regex.matchCount", { count })}</span>
+            <CopyIconButton value={text} label={t("tools.utility.regex.copyTestString")} />
           </div>
         }
       >
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <div className="space-y-1.5">
-            <div className="text-fg-subtle text-[12px] font-medium">Input</div>
-            <textarea
+            <div className="text-fg-muted text-xs">{t("tools.utility.regex.input")}</div>
+            <Textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Paste the text to test against…"
+              placeholder={t("tools.utility.regex.inputPlaceholder")}
               spellCheck={false}
               autoCapitalize="off"
               autoCorrect="off"
@@ -702,7 +677,7 @@ export default function Tool() {
             />
           </div>
           <div className="space-y-1.5">
-            <div className="text-fg-subtle text-[12px] font-medium">Highlighted</div>
+            <div className="text-fg-muted text-xs">{t("tools.utility.regex.highlighted")}</div>
             <div className={PREVIEW} aria-live="polite">
               {renderPreview()}
             </div>
@@ -710,13 +685,12 @@ export default function Tool() {
         </div>
 
         {result.kind === "ok" && !result.global && count > 0 && (
-          <div className="border-edge bg-bg-subtle/60 text-fg-muted mt-3 flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-[12.5px]">
-            <Info className="text-accent size-3.5 shrink-0" />
-            Showing the first match only — enable the{" "}
-            <span className="text-fg font-mono font-semibold">g</span> flag to find every match.
+          <div className="border-edge bg-bg-subtle text-fg-muted mt-3 flex flex-wrap items-center gap-2 rounded-md border p-2 text-xs">
+            <Info className="size-4 shrink-0" />
+            {t("tools.utility.regex.firstOnly")}
             <span className="flex-1" />
             <Button size="sm" variant="ghost" onClick={() => toggleFlag("g")}>
-              Enable g
+              {t("tools.utility.regex.enableG")}
             </Button>
           </div>
         )}
@@ -727,35 +701,45 @@ export default function Tool() {
         <ToolCard
           title={
             <span className="inline-flex items-center gap-1.5">
-              <SearchCode className="size-3.5" />
-              Match details
+              <SearchCode className="size-4" />
+              {t("tools.utility.regex.matchDetails")}
             </span>
           }
           right={
             count > 0 ? (
               <div className="flex items-center gap-1">
-                <Braces className="text-fg-subtle size-3.5" />
-                <span className="text-fg-subtle text-[11.5px]">Copy all</span>
-                <CopyIconButton value={allJson} label="Copy all matches as JSON" />
+                <Braces className="text-fg-subtle size-4" />
+                <span className="text-fg-muted text-xs">{t("tools.utility.regex.copyAll")}</span>
+                <CopyIconButton value={allJson} label={t("tools.utility.regex.copyAllJson")} />
               </div>
             ) : null
           }
         >
           {count === 0 ? (
-            <div className="text-fg-muted py-6 text-center text-[13px]">
-              {debText ? "No matches found." : "Enter a test string above to see matches."}
-            </div>
+            <EmptyState title={t(debText ? "tools.utility.regex.noMatches" : "tools.utility.regex.previewNoText")} />
           ) : (
             <div className="space-y-2">
               {result.truncated && (
-                <div className="text-fg-subtle text-[12px]">Stopped at the {MAX_MATCHES.toLocaleString()}-match cap.</div>
+                <div className="text-fg-subtle text-xs">{t("tools.utility.regex.capped", { value: MAX_MATCHES.toLocaleString() })}</div>
               )}
-              {result.matches.slice(0, LIST_LIMIT).map((m) => (
-                <MatchRow key={m.ord} m={m} active={hovered === m.ord} onHover={setHovered} />
-              ))}
+              <Table>
+                <THead>
+                  <TR>
+                    <TH className="pl-0">#</TH>
+                    <TH>{t("tools.utility.regex.position")}</TH>
+                    <TH>{t("tools.utility.regex.match")}</TH>
+                    <TH />
+                  </TR>
+                </THead>
+                <TBody>
+                  {result.matches.slice(0, LIST_LIMIT).map((m) => (
+                    <MatchRow key={m.ord} m={m} active={hovered === m.ord} onHover={setHovered} />
+                  ))}
+                </TBody>
+              </Table>
               {result.matches.length > LIST_LIMIT && (
-                <div className="text-fg-subtle pt-1 text-center text-[12px]">
-                  Showing the first {LIST_LIMIT} of {result.matches.length.toLocaleString()} matches.
+                <div className="text-fg-subtle pt-1 text-center text-xs">
+                  {t("tools.utility.regex.listLimited", { limit: LIST_LIMIT, total: result.matches.length.toLocaleString() })}
                 </div>
               )}
             </div>
@@ -768,8 +752,8 @@ export default function Tool() {
         <ToolCard
           title={
             <span className="inline-flex items-center gap-1.5">
-              <ReplaceIcon className="size-3.5" />
-              Replace
+              <ReplaceIcon className="size-4" />
+              {t("tools.utility.regex.replace")}
             </span>
           }
           right={<Switch checked={replaceOn} onCheckedChange={setReplaceOn} />}
@@ -777,8 +761,8 @@ export default function Tool() {
           {replaceOn ? (
             <div className="space-y-3">
               <Field
-                label="Replacement"
-                hint="Use $1 / $<name> for groups, $& for the whole match, $$ for a literal dollar."
+                label={t("tools.utility.regex.replacement")}
+                hint={t("tools.utility.regex.replacementHint")}
               >
                 {(p) => (
                   <Input
@@ -796,29 +780,29 @@ export default function Tool() {
               </Field>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-fg-subtle text-[12px] font-medium">Result</span>
-                  <CopyIconButton value={replaced ?? ""} label="Copy replaced text" />
+                  <span className="text-fg-muted text-xs">{t("tools.utility.regex.result")}</span>
+                  <CopyIconButton value={replaced ?? ""} label={t("tools.utility.regex.copyReplaced")} />
                 </div>
                 <div className={PREVIEW}>
                   {replaced === null ? (
                     <span className="text-fg-subtle">—</span>
                   ) : replaced === "" ? (
-                    <span className="text-fg-subtle">(empty result)</span>
+                    <span className="text-fg-subtle">{t("tools.utility.regex.emptyResult")}</span>
                   ) : (
                     replaced
                   )}
                 </div>
               </div>
               {!result.global && (
-                <div className="text-fg-subtle inline-flex items-center gap-1 text-[12px]">
-                  <Info className="size-3" />
-                  Without the g flag only the first match is replaced.
+                <div className="text-fg-subtle inline-flex items-center gap-1 text-xs">
+                  <Info className="size-4" />
+                  {t("tools.utility.regex.replaceFirstOnly")}
                 </div>
               )}
             </div>
           ) : (
-            <div className="text-fg-muted text-[13px]">
-              Turn on to preview a find-and-replace across the test string using this pattern.
+            <div className="text-fg-muted text-sm">
+              {t("tools.utility.regex.replaceOff")}
             </div>
           )}
         </ToolCard>

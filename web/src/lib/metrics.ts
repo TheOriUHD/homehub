@@ -87,6 +87,28 @@ export function chartYRange(unit: string, min: number | null, max: number | null
   return [lo, max + pad];
 }
 
+/** useMetricHistory loads a longer window with no live tail, for trends and bars. */
+export function useMetricHistory(resource: string, metric: string, spanMs: number): SeriesPoint[] {
+  const query = useQuery({
+    queryKey: ["metrics", resource, metric, spanMs],
+    queryFn: async () => {
+      const to = new Date();
+      const from = new Date(to.getTime() - spanMs);
+      return unwrap(
+        await api.GET("/metrics/query", {
+          params: { query: { resource, metric, from: from.toISOString(), to: to.toISOString() } },
+        }),
+      );
+    },
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+  return useMemo(
+    () => (query.data?.points ?? []).map((p) => ({ ts: new Date(p.ts).getTime(), value: p.avg })),
+    [query.data],
+  );
+}
+
 /**
  * useMetricSeries loads an hour of history for one resource/metric and appends
  * live samples from the given WS topic (e.g. `metrics:proxmox/<instanceId>`).

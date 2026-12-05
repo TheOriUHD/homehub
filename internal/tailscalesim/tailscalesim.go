@@ -98,8 +98,8 @@ func New() *Sim {
 		user: "theo@example.com", addresses: []string{"100.101.1.1", "fd7a:115c:a1e0::1"},
 		os: "linux", clientVersion: "1.86.2", authorized: true, online: true,
 		created: now.Add(-400 * 24 * time.Hour), expires: now.Add(120 * 24 * time.Hour),
-		lastSeen: now, advertisedRoutes: []string{"192.168.10.0/24", "0.0.0.0/0", "::/0"},
-		enabledRoutes: []string{"192.168.10.0/24"},
+		lastSeen: now, advertisedRoutes: []string{"192.168.1.0/24", "0.0.0.0/0", "::/0"},
+		enabledRoutes: []string{"192.168.1.0/24"},
 	})
 	add(&device{
 		id: PhoneID, name: "phone.example.com.ts.net", hostname: "phone",
@@ -435,7 +435,7 @@ func (s *Sim) devicePayload(d *device, all bool) map[string]any {
 		out["advertisedRoutes"] = d.advertisedRoutes
 		out["enabledRoutes"] = d.enabledRoutes
 		out["clientConnectivity"] = map[string]any{
-			"endpoints": []string{"192.168.10.10:41641"}, "mappingVariesByDestIP": false,
+			"endpoints": []string{"192.168.1.10:41641"}, "mappingVariesByDestIP": false,
 		}
 	}
 	return out

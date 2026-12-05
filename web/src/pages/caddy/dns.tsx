@@ -15,10 +15,9 @@ import {
 } from "lucide-react";
 import { type CaddyDnsRecord, type CaddyDnsState, type CaddyPublishResult } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { cn } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
-import { Card, CardBody } from "@/ui/card";
+import { Card, CardBody, CardHeader } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/ui/dropdown";
@@ -28,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/ui/switch";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { Tooltip } from "@/ui/tooltip";
 import { useToast } from "@/ui/toast";
 import {
@@ -77,18 +77,14 @@ function CfLinkCard({ instanceId, canConfigure }: { instanceId: string; canConfi
   const { t } = useTranslation();
   return (
     <Card>
-      <CardBody className="mx-auto max-w-xl space-y-4 py-8 text-center">
-        <span className="bg-accent-soft text-accent-soft-fg mx-auto flex size-12 items-center justify-center rounded-2xl">
-          <Cloud className="size-6" />
-        </span>
-        <div>
-          <h2 className="text-fg text-lg font-semibold">{t("caddy.dns.link.title")}</h2>
-          <p className="text-fg-muted mt-1 text-sm">{t("caddy.dns.link.body")}</p>
-        </div>
+      <CardHeader title={t("caddy.dns.link.title")} description={t("caddy.dns.link.body")} />
+      <CardBody>
         {canConfigure ? (
-          <CfLinkForm instanceId={instanceId} />
+          <div className="max-w-xl">
+            <CfLinkForm instanceId={instanceId} />
+          </div>
         ) : (
-          <p className="text-fg-subtle text-[13px]">{t("caddy.dns.link.noPermission")}</p>
+          <p className="text-fg-muted text-sm">{t("caddy.dns.link.noPermission")}</p>
         )}
       </CardBody>
     </Card>
@@ -140,7 +136,7 @@ function CfLinkForm({
   };
 
   return (
-    <div className="space-y-4 text-left">
+    <div className="space-y-4">
       <Field
         label={t("caddy.dns.link.token")}
         hint={reconfiguring ? t("caddy.dns.link.tokenKeep") : t("caddy.dns.link.tokenHint")}
@@ -148,7 +144,7 @@ function CfLinkForm({
         {(p) => (
           <PasswordInput
             {...p}
-            className="font-mono text-[13px]"
+            className="font-mono text-xs"
             value={token}
             onChange={(e) => setToken(e.target.value)}
             placeholder={reconfiguring ? "••••••••" : ""}
@@ -156,7 +152,7 @@ function CfLinkForm({
         )}
       </Field>
       {!reconfiguring && (
-        <p className="text-fg-subtle text-[12px]">
+        <p className="text-fg-muted text-xs">
           <Trans
             i18nKey="caddy.dns.link.tokenHowTo"
             components={{
@@ -165,12 +161,12 @@ function CfLinkForm({
                   href="https://dash.cloudflare.com/profile/api-tokens"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-accent inline-flex items-center gap-0.5 hover:underline"
+                  className="text-accent hover:underline"
                 />
               ),
             }}
           />
-          <ExternalLink className="ml-0.5 inline size-3 align-[-1px]" />
+          <ExternalLink className="ml-1 inline size-4 align-text-bottom" aria-hidden />
         </p>
       )}
       {zones && zones.length > 0 && (
@@ -194,16 +190,17 @@ function CfLinkForm({
       <Field label={t("caddy.dns.link.content")} hint={t("caddy.dns.link.contentHint")}>
         {(p) => <Input {...p} placeholder="192.168.1.10" value={content} onChange={(e) => setContent(e.target.value)} />}
       </Field>
-      <label className="flex items-center justify-between gap-3">
-        <span>
-          <span className="text-fg block text-[13.5px] font-medium">{t("caddy.dns.link.proxied")}</span>
-          <span className="text-fg-subtle block text-[12px]">{t("caddy.dns.link.proxiedHint")}</span>
-        </span>
-        <Switch checked={proxied} onCheckedChange={setProxied} />
-      </label>
-      <Button variant="primary" className="w-full" loading={linkMut.isPending} onClick={submit} disabled={!reconfiguring && !token.trim() && !zones}>
-        {zones ? t("caddy.dns.link.confirm") : reconfiguring ? t("common.save") : t("caddy.dns.link.verify")}
-      </Button>
+      <SwitchRow
+        label={t("caddy.dns.link.proxied")}
+        hint={t("caddy.dns.link.proxiedHint")}
+        checked={proxied}
+        onChange={setProxied}
+      />
+      <div className="flex justify-end">
+        <Button variant="primary" loading={linkMut.isPending} onClick={submit} disabled={!reconfiguring && !token.trim() && !zones}>
+          {zones ? t("caddy.dns.link.confirm") : reconfiguring ? t("common.save") : t("caddy.dns.link.verify")}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -233,17 +230,17 @@ function DnsBoard({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <Badge tone="accent">
-          <Globe className="size-3" />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-fg flex items-center gap-1.5 text-sm font-medium">
+          <Globe className="text-fg-subtle size-4" aria-hidden />
           {state.zoneName}
-        </Badge>
+        </span>
         {state.recordContent && (
-          <span className="text-fg-subtle text-[12.5px]">
-            {t("caddy.dns.defaultTarget")}: <span className="text-fg-muted font-mono">{state.recordContent}</span>
+          <span className="text-fg-muted text-xs">
+            {t("caddy.dns.defaultTarget")}: <span className="font-mono">{state.recordContent}</span>
           </span>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {canControl && (
             <>
               <Button variant="secondary" onClick={() => setRecord({})}>
@@ -265,12 +262,12 @@ function DnsBoard({
               </DropdownTrigger>
               <DropdownContent align="end">
                 <DropdownItem onSelect={() => setSettingsOpen(true)}>
-                  <Pencil className="size-3.5" />
+                  <Pencil className="size-4" />
                   {t("caddy.dns.settings")}
                 </DropdownItem>
                 <DropdownSeparator />
                 <DropdownItem destructive onSelect={() => setConfirmUnlink(true)}>
-                  <Unlink className="size-3.5" />
+                  <Unlink className="size-4" />
                   {t("caddy.dns.unlink")}
                 </DropdownItem>
               </DropdownContent>
@@ -280,13 +277,13 @@ function DnsBoard({
       </div>
 
       {state.missingDns.length > 0 && canControl && (
-        <div className="bg-warning-soft text-warning-soft-fg flex flex-wrap items-center gap-2 rounded-lg px-4 py-2.5 text-[13px]">
+        <div className="bg-warning-soft text-warning-soft-fg flex flex-wrap items-center gap-2 rounded-lg px-4 py-2 text-sm">
           <span>{t("caddy.dns.missing", { count: state.missingDns.length })}</span>
           {state.missingDns.map((d) => (
             <button
               key={d}
               onClick={() => setRecord({ presetName: d })}
-              className="border-warning/40 hover:bg-warning/10 rounded border px-1.5 py-0.5 font-mono text-[12px] transition-colors"
+              className="border-warning/40 hover:bg-warning/10 cursor-pointer rounded-sm border px-1.5 py-0.5 font-mono text-xs transition-colors"
               title={t("caddy.dns.missingAdd", { domain: d })}
             >
               {d} +
@@ -297,79 +294,75 @@ function DnsBoard({
 
       <Card>
         {state.records.length === 0 ? (
-          <EmptyState icon={Globe} title={t("caddy.dns.empty.title")} body={t("caddy.dns.empty.body")} />
+          <EmptyState icon={Globe} title={t("caddy.dns.empty.title")} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="text-fg-subtle border-edge border-b text-left text-[11px] font-semibold uppercase tracking-wide">
-                  <th className="px-4 py-2.5">{t("caddy.dns.cols.type")}</th>
-                  <th className="px-3 py-2.5">{t("caddy.dns.cols.name")}</th>
-                  <th className="px-3 py-2.5">{t("caddy.dns.cols.content")}</th>
-                  <th className="px-3 py-2.5">{t("caddy.dns.cols.proxy")}</th>
-                  <th className="px-3 py-2.5">{t("caddy.dns.cols.route")}</th>
-                  <th className="px-4 py-2.5 text-right" />
-                </tr>
-              </thead>
-              <tbody className="divide-edge/60 divide-y">
-                {state.records.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-bg-subtle/50">
-                    <td className="px-4 py-2">
-                      <Badge tone={rec.type === "A" || rec.type === "AAAA" ? "info" : rec.type === "CNAME" ? "accent" : "neutral"}>{rec.type}</Badge>
-                    </td>
-                    <td className="text-fg max-w-56 truncate px-3 py-2 font-mono text-[12.5px]" title={rec.name}>
-                      {rec.name}
-                    </td>
-                    <td className="text-fg-muted max-w-64 truncate px-3 py-2 font-mono text-[12.5px]" title={rec.content}>
-                      {rec.content}
-                    </td>
-                    <td className="px-3 py-2">
-                      <Tooltip label={rec.proxied ? t("caddy.dns.proxied") : t("caddy.dns.dnsOnly")}>
-                        {rec.proxied ? <Cloud className="size-4 text-orange-400" /> : <CloudOff className="text-fg-subtle size-4" />}
-                      </Tooltip>
-                    </td>
-                    <td className="px-3 py-2">
-                      {rec.routeDomain ? (
-                        <span className="text-success inline-flex items-center gap-1.5 text-[12.5px]">
-                          ✓ <span className="text-fg-muted font-mono text-[12px]">{rec.routeUpstream}</span>
-                        </span>
-                      ) : ["A", "AAAA", "CNAME"].includes(rec.type) ? (
-                        canControl ? (
-                          <button
-                            onClick={() => setPublish({ name: rec.name, createDns: false })}
-                            className="text-accent text-[12.5px] hover:underline"
-                          >
-                            {t("caddy.dns.createRoute")}
-                          </button>
-                        ) : (
-                          <span className="text-fg-subtle text-[12.5px]">{t("caddy.dns.noRoute")}</span>
-                        )
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("caddy.dns.cols.type")}</TH>
+                <TH>{t("caddy.dns.cols.name")}</TH>
+                <TH>{t("caddy.dns.cols.content")}</TH>
+                <TH>{t("caddy.dns.cols.proxy")}</TH>
+                <TH>{t("caddy.dns.cols.route")}</TH>
+                <TH aria-label={t("common.actions")} />
+              </TR>
+            </THead>
+            <TBody>
+              {state.records.map((rec) => (
+                <TR key={rec.id}>
+                  <TD className="text-fg-muted font-mono text-xs">{rec.type}</TD>
+                  <TD className="text-fg max-w-56 truncate font-mono text-xs" title={rec.name}>
+                    {rec.name}
+                  </TD>
+                  <TD className="text-fg-muted max-w-64 truncate font-mono text-xs" title={rec.content}>
+                    {rec.content}
+                  </TD>
+                  <TD>
+                    <Tooltip label={rec.proxied ? t("caddy.dns.proxied") : t("caddy.dns.dnsOnly")}>
+                      {rec.proxied ? <Cloud className="text-fg size-4" /> : <CloudOff className="text-fg-subtle size-4" />}
+                    </Tooltip>
+                  </TD>
+                  <TD>
+                    {rec.routeDomain ? (
+                      <StatusText tone="success" className="text-fg-muted font-mono text-xs">
+                        {rec.routeUpstream}
+                      </StatusText>
+                    ) : ["A", "AAAA", "CNAME"].includes(rec.type) ? (
+                      canControl ? (
+                        <button
+                          onClick={() => setPublish({ name: rec.name, createDns: false })}
+                          className="text-accent cursor-pointer text-xs whitespace-nowrap hover:underline"
+                        >
+                          {t("caddy.dns.createRoute")}
+                        </button>
                       ) : (
-                        <span className="text-fg-subtle">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      {canControl && (
-                        <div className="flex items-center justify-end gap-1">
-                          {/* Editing is offered only for types the dialog can
-                              round-trip — an MX/SRV needs priority/data fields
-                              a full-overwrite PUT would silently destroy. */}
-                          {(RECORD_TYPES as readonly string[]).includes(rec.type) && (
-                            <Button size="sm" variant="ghost" aria-label={t("common.edit")} onClick={() => setRecord({ edit: rec })}>
-                              <Pencil className="size-3.5" />
-                            </Button>
-                          )}
-                          <Button size="sm" variant="ghost" aria-label={t("common.delete")} onClick={() => setDeleting(rec)}>
-                            <Trash2 className="text-danger size-3.5" />
+                        <span className="text-fg-subtle text-xs">{t("caddy.dns.noRoute")}</span>
+                      )
+                    ) : (
+                      <span className="text-fg-subtle">—</span>
+                    )}
+                  </TD>
+                  <TD>
+                    {canControl && (
+                      <div className="flex items-center justify-end gap-1">
+                        {/* Editing is offered only for types the dialog can
+                            round-trip — an MX/SRV needs priority/data fields
+                            a full-overwrite PUT would silently destroy. */}
+                        {(RECORD_TYPES as readonly string[]).includes(rec.type) && (
+                          <Button size="sm" variant="ghost" aria-label={t("common.edit")} onClick={() => setRecord({ edit: rec })}>
+                            <Pencil className="size-4" />
                           </Button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        )}
+                        <Button size="sm" variant="ghost" aria-label={t("common.delete")} onClick={() => setDeleting(rec)}>
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
         )}
       </Card>
 
@@ -500,17 +493,32 @@ function PublishDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={t("caddy.dns.publishTitle")} description={t("caddy.dns.publishBody")}>
+      <DialogContent
+        title={t("caddy.dns.publishTitle")}
+        description={t("caddy.dns.publishBody")}
+        footer={
+          result ? (
+            <Button variant="secondary" onClick={onClose}>
+              {t("common.close")}
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={onClose}>
+                {t("common.cancel")}
+              </Button>
+              <Button variant="primary" loading={publish.isPending} disabled={!host.trim()} onClick={submit}>
+                <Rocket className="size-4" />
+                {t("caddy.dns.publish")}
+              </Button>
+            </>
+          )
+        }
+      >
         {result ? (
           <div className="space-y-3">
-            <p className="text-fg font-mono text-[14px] font-semibold">{result.domain}</p>
+            <p className="text-fg font-mono text-xs font-medium">{result.domain}</p>
             <OutcomeRow ok={result.dnsStatus === "created" || result.dnsStatus === "exists" || result.dnsStatus === "skipped" || result.dnsStatus === "unlinked"} label={t("caddy.dns.outcome.dns")} status={t(`caddy.dns.dnsStatus.${result.dnsStatus}`)} message={result.dnsMessage} />
             <OutcomeRow ok={result.siteStatus === "created"} label={t("caddy.dns.outcome.site")} status={t(`caddy.dns.siteStatus.${result.siteStatus}`)} message={result.siteMessage} />
-            <div className="flex justify-end">
-              <Button variant="secondary" onClick={onClose}>
-                {t("common.close")}
-              </Button>
-            </div>
           </div>
         ) : (
           <div className="space-y-4">
@@ -518,11 +526,11 @@ function PublishDialog({
               {(p) => (
                 <div className="flex items-center gap-2">
                   <Input {...p} autoFocus placeholder="@" value={name} onChange={(e) => setName(e.target.value)} />
-                  <span className="text-fg-subtle shrink-0 font-mono text-[12px]">→ {fqdn}</span>
+                  <span className="text-fg-muted max-w-3/5 shrink-0 truncate font-mono text-xs">{fqdn}</span>
                 </div>
               )}
             </Field>
-            <div className="grid grid-cols-[110px_1fr_110px] gap-2">
+            <div className="grid grid-cols-[88px_1fr_88px] gap-2">
               <Field label={t("caddy.editor.scheme")}>
                 {(p) => (
                   <Select value={scheme} onValueChange={setScheme}>
@@ -543,44 +551,28 @@ function PublishDialog({
                 {(p) => <Input {...p} placeholder="8080" value={port} onChange={(e) => setPort(e.target.value)} />}
               </Field>
             </div>
-            <label className="flex items-center justify-between gap-3">
-              <span>
-                <span className="text-fg block text-[13.5px] font-medium">{t("caddy.dns.form.createDns")}</span>
-                <span className="text-fg-subtle block text-[12px]">
-                  {t("caddy.dns.form.createDnsHint", { content: state.recordContent || "—" })}
-                </span>
-              </span>
-              <Switch checked={createDns} onCheckedChange={setCreateDns} />
-            </label>
+            <SwitchRow
+              label={t("caddy.dns.form.createDns")}
+              hint={t("caddy.dns.form.createDnsHint", { content: state.recordContent || "—" })}
+              checked={createDns}
+              onChange={setCreateDns}
+            />
             {createDns && (
-              <label className="flex items-center justify-between gap-3">
-                <span>
-                  <span className="text-fg block text-[13.5px] font-medium">{t("caddy.dns.link.proxied")}</span>
-                  <span className="text-fg-subtle block text-[12px]">{t("caddy.dns.link.proxiedHint")}</span>
-                </span>
-                <Switch checked={proxied} onCheckedChange={setProxied} />
-              </label>
+              <SwitchRow
+                label={t("caddy.dns.link.proxied")}
+                hint={t("caddy.dns.link.proxiedHint")}
+                checked={proxied}
+                onChange={setProxied}
+              />
             )}
             {inheritedDns && (
-              <label className="flex items-center justify-between gap-3">
-                <span>
-                  <span className="text-fg block text-[13.5px] font-medium">
-                    {t("caddy.dns.form.dnsChallenge", { provider: inheritedDns })}
-                  </span>
-                  <span className="text-fg-subtle block text-[12px]">{t("caddy.dns.form.dnsChallengeHint")}</span>
-                </span>
-                <Switch checked={useDnsChallenge} onCheckedChange={setUseDnsChallenge} />
-              </label>
+              <SwitchRow
+                label={t("caddy.dns.form.dnsChallenge", { provider: inheritedDns })}
+                hint={t("caddy.dns.form.dnsChallengeHint")}
+                checked={useDnsChallenge}
+                onChange={setUseDnsChallenge}
+              />
             )}
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={onClose}>
-                {t("common.cancel")}
-              </Button>
-              <Button variant="primary" loading={publish.isPending} disabled={!host.trim()} onClick={submit}>
-                <Rocket className="size-4" />
-                {t("caddy.dns.publish")}
-              </Button>
-            </div>
           </div>
         )}
       </DialogContent>
@@ -590,13 +582,38 @@ function PublishDialog({
 
 function OutcomeRow({ ok, label, status, message }: { ok: boolean; label: string; status: string; message: string }) {
   return (
-    <div className={cn("rounded-lg border px-3 py-2", ok ? "border-success/30 bg-success-soft/40" : "border-danger/30 bg-danger-soft/40")}>
+    <div className="border-edge rounded-lg border px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-fg text-[13px] font-semibold">{label}</span>
-        <Badge tone={ok ? "success" : "danger"}>{status}</Badge>
+        <span className="text-fg text-sm font-medium">{label}</span>
+        <StatusText tone={ok ? "success" : "danger"} className="text-xs">
+          {status}
+        </StatusText>
       </div>
-      {message && <p className="text-fg-muted mt-0.5 text-[12.5px]">{message}</p>}
+      {message && <p className="text-fg-muted mt-1 text-xs">{message}</p>}
     </div>
+  );
+}
+
+/** A labelled setting with its switch on the right, used by every form here. */
+function SwitchRow({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span>
+        <span className="text-fg block text-sm font-medium">{label}</span>
+        <span className="text-fg-muted block text-xs">{hint}</span>
+      </span>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </label>
   );
 }
 
@@ -648,9 +665,21 @@ function RecordDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={edit ? t("caddy.dns.editRecord") : t("caddy.dns.addRecord")}>
+      <DialogContent
+        title={edit ? t("caddy.dns.editRecord") : t("caddy.dns.addRecord")}
+        footer={
+          <>
+            <Button variant="ghost" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button variant="primary" loading={busy} disabled={!name.trim() || !content.trim()} onClick={submit}>
+              {edit ? t("common.save") : t("caddy.dns.addRecord")}
+            </Button>
+          </>
+        }
+      >
         <div className="space-y-4">
-          <div className="grid grid-cols-[110px_1fr] gap-2">
+          <div className="grid grid-cols-[96px_1fr] gap-2">
             <Field label={t("caddy.dns.cols.type")}>
               {(p) => (
                 <Select value={type} onValueChange={setType}>
@@ -672,25 +701,16 @@ function RecordDialog({
             </Field>
           </div>
           <Field label={t("caddy.dns.cols.content")}>
-            {(p) => <Input {...p} className="font-mono text-[13px]" value={content} onChange={(e) => setContent(e.target.value)} />}
+            {(p) => <Input {...p} className="font-mono text-xs" value={content} onChange={(e) => setContent(e.target.value)} />}
           </Field>
           {type !== "TXT" && (
-            <label className="flex items-center justify-between gap-3">
-              <span>
-                <span className="text-fg block text-[13.5px] font-medium">{t("caddy.dns.link.proxied")}</span>
-                <span className="text-fg-subtle block text-[12px]">{t("caddy.dns.link.proxiedHint")}</span>
-              </span>
-              <Switch checked={proxied} onCheckedChange={setProxied} />
-            </label>
+            <SwitchRow
+              label={t("caddy.dns.link.proxied")}
+              hint={t("caddy.dns.link.proxiedHint")}
+              checked={proxied}
+              onChange={setProxied}
+            />
           )}
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button variant="primary" loading={busy} disabled={!name.trim() || !content.trim()} onClick={submit}>
-              {edit ? t("common.save") : t("caddy.dns.addRecord")}
-            </Button>
-          </div>
         </div>
       </DialogContent>
     </Dialog>

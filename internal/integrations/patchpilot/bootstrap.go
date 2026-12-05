@@ -87,7 +87,7 @@ func allNeededCommands(mgr string) []string {
 
 // resolvePaths runs the resolution script (as the login user — no root needed)
 // and returns the name→path map.
-func resolvePaths(ctx context.Context, conn *SSHConn, mgr string) (map[string]string, error) {
+func resolvePaths(ctx context.Context, conn hostConn, mgr string) (map[string]string, error) {
 	cmds := strings.Join(allNeededCommands(mgr), " ")
 	// Under /bin/sh (not the login shell), so a non-POSIX login shell can't
 	// break the resolution script.

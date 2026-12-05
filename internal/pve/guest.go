@@ -201,6 +201,21 @@ func (c *Client) Vzdump(ctx context.Context, node string, vmid int, storage, mod
 	return upid, err
 }
 
+// ContainerInterface is one NIC of a running container. Inet carries the
+// address a DHCP container got, which its config does not know.
+type ContainerInterface struct {
+	Name  string `json:"name"`
+	Inet  string `json:"inet"`
+	Inet6 string `json:"inet6"`
+}
+
+// ContainerInterfaces lists a running container's NICs.
+func (c *Client) ContainerInterfaces(ctx context.Context, node string, vmid int) ([]ContainerInterface, error) {
+	var out []ContainerInterface
+	err := c.get(ctx, guestPath(node, KindLXC, vmid, "interfaces"), nil, &out)
+	return out, err
+}
+
 // AgentInterface is one NIC as the QEMU guest agent reports it.
 type AgentInterface struct {
 	Name            string `json:"name"`

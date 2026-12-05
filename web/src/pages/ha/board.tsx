@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CircleOff,
-  LayoutDashboard,
   Loader2,
   Pencil,
   Plus,
@@ -16,7 +15,7 @@ import { api, unwrap, isApiError, type HaDashboard, type HaDashboardCard, type H
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
-import { ErrorState } from "@/ui/states";
+import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
 import { useToast } from "@/ui/toast";
 import { CompactEntityControl, EntityCard } from "./entity-card";
@@ -139,17 +138,17 @@ export function HaBoardPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-fg text-[15px] font-semibold">{t("ha.board.title")}</h2>
-          <p className="text-fg-muted text-[13px]">{t("ha.board.subtitle")}</p>
+          <h2 className="text-fg text-base font-semibold">{t("ha.board.title")}</h2>
+          <p className="text-fg-muted text-sm">{t("ha.board.subtitle")}</p>
         </div>
         {save.isPending && (
           <span className="text-fg-subtle flex items-center gap-1.5 text-xs" role="status">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <Loader2 className="size-4 animate-spin" aria-hidden />
             {t("common.saving")}
           </span>
         )}
         {editing ? (
-          <Button variant="primary" size="sm" onClick={() => setEditing(false)}>
+          <Button variant="primary" onClick={() => setEditing(false)}>
             {t("common.done")}
           </Button>
         ) : (
@@ -197,7 +196,7 @@ export function HaBoardPage() {
             <button
               type="button"
               onClick={() => setEditor({})}
-              className="border-edge-strong text-fg-muted hover:border-accent hover:text-fg flex min-h-32 cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed text-sm font-medium transition-colors"
+              className="border-edge-strong text-fg-muted hover:border-accent hover:text-fg flex min-h-24 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed text-sm font-medium transition-colors"
             >
               <Plus className="size-4" aria-hidden />
               {t("ha.board.addCard")}
@@ -224,20 +223,20 @@ export function HaBoardPage() {
   );
 }
 
-/** The welcome the first visit deserves: what this board is, and the one way in. */
+/** One line and the one way in. */
 function BoardEmptyState({ onAdd }: { onAdd: () => void }) {
   const { t } = useTranslation();
   return (
-    <Card className="flex flex-col items-center justify-center px-6 py-16 text-center">
-      <div className="bg-accent-soft text-accent-soft-fg mb-4 flex size-14 items-center justify-center rounded-2xl">
-        <LayoutDashboard className="size-6" aria-hidden />
-      </div>
-      <h3 className="text-fg text-base font-semibold">{t("ha.board.empty.title")}</h3>
-      <p className="text-fg-muted mt-1.5 max-w-sm text-sm">{t("ha.board.empty.body")}</p>
-      <Button variant="primary" size="lg" className="mt-5" onClick={onAdd}>
-        <Plus className="size-4" aria-hidden />
-        {t("ha.board.addCard")}
-      </Button>
+    <Card>
+      <EmptyState
+        title={t("ha.board.empty.title")}
+        action={
+          <Button variant="primary" onClick={onAdd}>
+            <Plus className="size-4" aria-hidden />
+            {t("ha.board.addCard")}
+          </Button>
+        }
+      />
     </Card>
   );
 }
@@ -263,31 +262,31 @@ function CardToolbar({
   const { t } = useTranslation();
   const size = cardSize(card);
   return (
-    <div className="border-edge bg-bg-subtle/60 mb-1.5 flex items-center gap-0.5 rounded-md border px-1 py-0.5">
+    <div className="border-edge bg-bg-subtle mb-1 flex items-center gap-0.5 rounded-md border p-0.5">
       <Button
         size="icon"
         variant="ghost"
-        className="size-6"
+        className="size-7"
         disabled={index === 0}
         aria-label={t("ha.board.moveLeft")}
         onClick={() => onMove(-1)}
       >
-        <ArrowLeft className="size-3.5" aria-hidden />
+        <ArrowLeft aria-hidden />
       </Button>
       <Button
         size="icon"
         variant="ghost"
-        className="size-6"
+        className="size-7"
         disabled={index === count - 1}
         aria-label={t("ha.board.moveRight")}
         onClick={() => onMove(1)}
       >
-        <ArrowRight className="size-3.5" aria-hidden />
+        <ArrowRight aria-hidden />
       </Button>
       <Button
         size="sm"
         variant="ghost"
-        className="h-6 px-1.5 font-mono text-[11px]"
+        className="h-7 px-2 text-xs"
         aria-label={t("ha.board.cycleSize", { size: t(`ha.board.sizeName.${size}`) })}
         onClick={onCycleSize}
       >
@@ -297,20 +296,20 @@ function CardToolbar({
       <Button
         size="icon"
         variant="ghost"
-        className="size-6"
+        className="size-7"
         aria-label={t("ha.board.editCard")}
         onClick={onEdit}
       >
-        <Pencil className="size-3.5" aria-hidden />
+        <Pencil aria-hidden />
       </Button>
       <Button
         size="icon"
         variant="danger-ghost"
-        className="size-6"
+        className="size-7"
         aria-label={t("ha.board.removeCard")}
         onClick={onRemove}
       >
-        <X className="size-3.5" aria-hidden />
+        <X aria-hidden />
       </Button>
     </div>
   );
@@ -436,17 +435,17 @@ function GroupCard({
   const labels = cardLabels(card);
   return (
     <Card className="flex h-full flex-col overflow-hidden">
-      <div className="border-edge flex items-baseline justify-between gap-3 border-b px-4 py-2.5">
-        <p className="text-fg min-w-0 truncate text-sm font-semibold">
+      <div className="border-edge flex items-baseline justify-between gap-3 border-b px-3 py-2">
+        <p className="text-fg min-w-0 truncate text-base font-semibold">
           {card.title || t("ha.board.groupUntitled")}
         </p>
-        <span className="text-fg-subtle shrink-0 text-xs">{groupSummary(t, card, byId)}</span>
+        <span className="text-fg-muted shrink-0 text-xs tabular-nums">{groupSummary(t, card, byId)}</span>
       </div>
       <ul className="divide-edge max-h-80 min-h-0 flex-1 divide-y overflow-y-auto">
         {card.entityIds.map((id) => {
           const entity = byId.get(id);
           return (
-            <li key={id} className="flex min-h-11 items-center justify-between gap-3 px-4 py-1.5">
+            <li key={id} className="flex min-h-9 items-center justify-between gap-3 px-3 py-0.5">
               {entity ? (
                 <>
                   <button
@@ -454,7 +453,7 @@ function GroupCard({
                     onClick={() => onOpenDetail(entity.entityId)}
                     className="group min-w-0 cursor-pointer text-left"
                   >
-                    <p className="text-fg group-hover:text-accent truncate text-[13px] font-medium transition-colors">
+                    <p className="text-fg group-hover:text-accent truncate text-sm transition-colors">
                       {labels?.[id] || entity.name}
                     </p>
                   </button>
@@ -485,12 +484,12 @@ function GroupCard({
 function MissingEntityCard({ entityId }: { entityId: string }) {
   const { t } = useTranslation();
   return (
-    <Card className="flex h-full flex-col items-start justify-center gap-1.5 border-dashed p-4">
+    <Card className="flex h-full flex-col items-start justify-center gap-1 border-dashed p-3">
       <div className="text-fg-muted flex items-center gap-2">
         <CircleOff className="size-4 shrink-0" aria-hidden />
-        <p className="text-[13px] font-medium">{t("ha.board.unavailable")}</p>
+        <p className="text-sm font-medium">{t("ha.board.unavailable")}</p>
       </div>
-      {entityId && <p className="text-fg-subtle font-mono text-[11px] break-all">{entityId}</p>}
+      {entityId && <p className="text-fg-subtle font-mono text-xs break-all">{entityId}</p>}
       <p className="text-fg-subtle text-xs">{t("ha.board.unavailableBody")}</p>
     </Card>
   );

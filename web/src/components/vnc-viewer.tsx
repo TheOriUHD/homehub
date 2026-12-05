@@ -170,7 +170,7 @@ export function VncViewer({
           role="status"
           className="bg-bg/60 absolute inset-0 z-10 flex items-center justify-center animate-[hh-fade-in_150ms_var(--ease-out-quick)]"
         >
-          <Loader2 aria-hidden className="text-fg-subtle size-5 animate-spin" />
+          <Loader2 aria-hidden className="text-fg-subtle size-4 animate-spin" />
           <span className="sr-only">{t("term.connecting")}</span>
         </div>
       )}
@@ -178,19 +178,12 @@ export function VncViewer({
       {ended && (
         <div
           role="alert"
-          className="bg-bg/80 absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center backdrop-blur-[2px] animate-[hh-fade-in_150ms_var(--ease-out-quick)]"
+          className="bg-bg/80 absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center animate-[hh-fade-in_120ms_var(--ease-out-quick)]"
         >
-          <div
-            className={cn(
-              "mb-3 flex size-11 items-center justify-center rounded-xl",
-              error ? "bg-danger-soft text-danger-soft-fg" : "bg-bg-subtle text-fg-subtle",
-            )}
-          >
-            <Icon className="size-5" />
-          </div>
+          <Icon aria-hidden className={cn("mb-2 size-4", error ? "text-danger" : "text-fg-subtle")} />
           <p className="text-fg max-w-md text-sm font-medium">{message}</p>
-          <Button variant="secondary" size="sm" className="mt-4" onClick={() => void reconnect()}>
-            <RotateCw aria-hidden className="size-3.5" />
+          <Button variant="secondary" size="sm" className="mt-3" onClick={() => void reconnect()}>
+            <RotateCw aria-hidden className="size-4" />
             {t("term.reconnect")}
           </Button>
         </div>

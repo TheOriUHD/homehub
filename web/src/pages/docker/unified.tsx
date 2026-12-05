@@ -2,17 +2,16 @@ import { useMemo, useState } from "react";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, ArrowUpRight, Boxes, Container, FileText, Play, RotateCcw, Server, Square, SquareTerminal } from "lucide-react";
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { AlertTriangle, FileText, Play, RotateCcw, Server, Square, SquareTerminal } from "lucide-react";
 import { api, unwrap, isApiError, type DockerContainer, type Integration } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLiveInvalidate } from "@/lib/live";
 import { SYSTEMS_RES, statusTone, useIntegrations } from "@/lib/systems";
 import { cn } from "@/lib/utils";
 import { Card } from "@/ui/card";
+import { PageHeader } from "@/ui/page-header";
 import { Button } from "@/ui/button";
-import { Badge, StatusDot } from "@/ui/badge";
+import { StatusDot, StatusText } from "@/ui/badge";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { PageLoader } from "@/ui/misc";
@@ -83,13 +82,12 @@ export function DockerHubPage() {
     return (
       <Card>
         <EmptyState
-          icon={Container}
           title={t("docker.unified.empty.title")}
           body={t("docker.unified.empty.body")}
           action={
             can(SYSTEMS_RES, "configure") ? (
-              <Link to="/systems" className="text-accent text-[13px] font-medium hover:underline">
-                {t("docker.unified.empty.action")} →
+              <Link to="/systems" className="text-accent text-sm font-medium hover:underline">
+                {t("docker.unified.empty.action")}
               </Link>
             ) : undefined
           }
@@ -111,21 +109,14 @@ export function DockerHubPage() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {hosts.map((host) => (
         <HostLive key={host.id} hostId={host.id} />
       ))}
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <Container className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("systems.types.docker")}</h1>
-          <p className="text-fg-muted text-sm">
-            {t("docker.unified.hostsSummary", { online, total: hosts.length })}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={t("systems.types.docker")}
+        context={t("docker.unified.hostsSummary", { online, total: hosts.length })}
+      />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <MiniStat
@@ -144,7 +135,7 @@ export function DockerHubPage() {
         />
       </div>
 
-      <nav className="border-edge flex gap-1 overflow-x-auto overflow-y-hidden border-b">
+      <nav className="border-edge no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b">
         {tabs.map((tab) => {
           const active = tab.exact ? pathname === tab.to : pathname.startsWith(tab.to);
           return (
@@ -152,7 +143,7 @@ export function DockerHubPage() {
               key={tab.to}
               to={tab.to}
               className={cn(
-                "-mb-px shrink-0 border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
+                "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 active ? "border-accent text-fg" : "text-fg-muted hover:text-fg border-transparent",
               )}
             >
@@ -187,23 +178,6 @@ export function DockerAllContainersPage() {
 
   const loading = hosts.length > 0 && results.every((r) => r.isLoading);
   const failedHosts = hosts.filter((_, i) => results[i]?.isError);
-
-  // Fleet counters for the tile row. Container sums settle once every
-  // per-host list has answered; partial sums would flicker upward.
-  const hostsOnline = hosts.filter((h) => h.status === "connected").length;
-  const settled = results.every((r) => !r.isPending);
-  const totalContainers = results.reduce((sum, r) => sum + (r.data?.length ?? 0), 0);
-  const runningContainers = results.reduce(
-    (sum, r) => sum + (r.data?.filter((c) => c.state === "running").length ?? 0),
-    0,
-  );
-  const stoppedContainers = results.reduce(
-    (sum, r) => sum + (r.data?.filter((c) => c.state === "exited" || c.state === "dead").length ?? 0),
-    0,
-  );
-  const unreachableCount = hosts.filter(
-    (h, i) => h.status === "unreachable" || results[i]?.isError,
-  ).length;
 
   const rows = useMemo(() => {
     const merged: MergedRow[] = [];
@@ -252,53 +226,6 @@ export function DockerAllContainersPage() {
 
   return (
     <div className="space-y-4">
-      <div
-        className={cn(
-          "grid gap-4 sm:grid-cols-2",
-          unreachableCount > 0 ? "lg:grid-cols-4" : "lg:grid-cols-3",
-        )}
-      >
-        <StatTile
-          icon={Server}
-          label={t("docker.unified.stats.hostsOnline")}
-          value={
-            <span className="flex items-baseline gap-1.5">
-              {hostsOnline}/{hosts.length}
-              <StatusDot
-                tone={hostsOnline === hosts.length ? "success" : hostsOnline > 0 ? "warning" : "danger"}
-              />
-            </span>
-          }
-        />
-        <StatTile
-          icon={Play}
-          label={t("docker.unified.stats.running")}
-          value={
-            settled ? (
-              <span>
-                {runningContainers}
-                <span className="text-fg-muted text-sm font-medium">/{totalContainers}</span>
-              </span>
-            ) : (
-              "—"
-            )
-          }
-        />
-        <StatTile
-          icon={Square}
-          label={t("docker.unified.stats.stopped")}
-          value={settled ? stoppedContainers.toLocaleString() : "—"}
-        />
-        {unreachableCount > 0 && (
-          <StatTile
-            icon={AlertTriangle}
-            tone="danger"
-            label={t("docker.unified.stats.unreachable")}
-            value={unreachableCount.toLocaleString()}
-          />
-        )}
-      </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <Input
           placeholder={t("docker.containers.searchPlaceholder")}
@@ -336,7 +263,7 @@ export function DockerAllContainersPage() {
 
       {failedHosts.length > 0 && (
         <div
-          className="bg-warning-soft text-warning-soft-fg flex items-start gap-2 rounded-lg px-3 py-2 text-[13px]"
+          className="bg-warning-soft text-warning-soft-fg flex items-start gap-2 rounded-lg px-4 py-3 text-sm"
           role="alert"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -346,13 +273,9 @@ export function DockerAllContainersPage() {
         </div>
       )}
 
-      <Card>
+      <Card className="overflow-hidden">
         {rows.length === 0 ? (
-          <EmptyState
-            icon={Boxes}
-            title={t("docker.containers.empty.title")}
-            body={t("docker.unified.emptyBody")}
-          />
+          <EmptyState title={t("docker.containers.empty.title")} body={t("docker.unified.emptyBody")} />
         ) : (
           <Table>
             <THead>
@@ -389,20 +312,20 @@ export function DockerAllContainersPage() {
                       </span>
                     </TD>
                     <TD>
-                      <div className="min-w-0">
-                        <p className="text-fg flex items-center gap-1.5 truncate font-medium">
+                      <div className="max-w-44 min-w-0 md:max-w-none">
+                        <p className="text-fg truncate font-medium">
                           {container.name}
                           {container.composeProject && (
-                            <Badge tone="accent">{container.composeProject}</Badge>
+                            <span className="text-fg-muted ml-2 text-xs font-normal">{container.composeProject}</span>
                           )}
                         </p>
-                        <p className="text-fg-subtle truncate text-xs">{container.image}</p>
+                        <p className="text-fg-muted truncate font-mono text-xs">{container.image}</p>
                       </div>
                     </TD>
                     <TD>
-                      <Badge tone={containerStateTone[container.state as keyof typeof containerStateTone] ?? "neutral"}>
+                      <StatusText tone={containerStateTone[container.state as keyof typeof containerStateTone] ?? "neutral"}>
                         {containerStateLabel(t, container.state)}
-                      </Badge>
+                      </StatusText>
                     </TD>
                     <TD onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-0.5">
@@ -417,7 +340,7 @@ export function DockerAllContainersPage() {
                                 action.mutate({ hostId: host.id, name: container.name, action: "start" })
                               }
                             >
-                              <Play className="size-3.5" />
+                              <Play className="size-4" />
                             </Button>
                           </Tooltip>
                         )}
@@ -433,7 +356,7 @@ export function DockerAllContainersPage() {
                                   action.mutate({ hostId: host.id, name: container.name, action: "stop" })
                                 }
                               >
-                                <Square className="size-3.5" />
+                                <Square className="size-4" />
                               </Button>
                             </Tooltip>
                             <Tooltip label={t("docker.actions.restart")}>
@@ -446,7 +369,7 @@ export function DockerAllContainersPage() {
                                   action.mutate({ hostId: host.id, name: container.name, action: "restart" })
                                 }
                               >
-                                <RotateCcw className="size-3.5" />
+                                <RotateCcw className="size-4" />
                               </Button>
                             </Tooltip>
                           </>
@@ -457,9 +380,9 @@ export function DockerAllContainersPage() {
                             params={{ instanceId: host.id, name: container.name }}
                             search={{ tab: "logs" }}
                             aria-label={t("docker.container.logs")}
-                            className="interactive-muted flex size-7 items-center justify-center"
+                            className="interactive-muted flex size-8 items-center justify-center"
                           >
-                            <FileText className="size-3.5" />
+                            <FileText className="size-4" />
                           </Link>
                         </Tooltip>
                         <Tooltip label={t("docker.container.shell")}>
@@ -468,9 +391,9 @@ export function DockerAllContainersPage() {
                             params={{ instanceId: host.id, name: container.name }}
                             search={{ tab: "shell" }}
                             aria-label={t("docker.container.shell")}
-                            className="interactive-muted flex size-7 items-center justify-center"
+                            className="interactive-muted flex size-8 items-center justify-center"
                           >
-                            <SquareTerminal className="size-3.5" />
+                            <SquareTerminal className="size-4" />
                           </Link>
                         </Tooltip>
                       </div>
@@ -489,30 +412,38 @@ export function DockerAllContainersPage() {
 // ---- hosts overview --------------------------------------------------------
 
 export function DockerHostsPage() {
+  const { t } = useTranslation();
   const { hosts } = useDockerHosts();
   const results = useHostContainers(hosts);
 
   return (
-    <div className="grid items-start gap-4 md:grid-cols-2">
-      {hosts.map((host, i) => (
-        <HostCard
-          key={host.id}
-          host={host}
-          containers={results[i]?.data}
-          failed={Boolean(results[i]?.isError)}
-        />
-      ))}
-    </div>
+    <Card className="overflow-hidden">
+      <Table>
+        <THead>
+          <tr>
+            <TH>{t("docker.unified.columns.host")}</TH>
+            <TH>{t("docker.unified.columns.status")}</TH>
+            <TH>{t("docker.unified.columns.endpoint")}</TH>
+            <TH className="text-right">{t("docker.unified.stats.running")}</TH>
+            <TH>{t("docker.unified.columns.details")}</TH>
+          </tr>
+        </THead>
+        <TBody>
+          {hosts.map((host, i) => (
+            <HostRow key={host.id} host={host} containers={results[i]?.data} failed={Boolean(results[i]?.isError)} />
+          ))}
+        </TBody>
+      </Table>
+    </Card>
   );
 }
 
 /**
- * One host's dashboard card in the fleet-card language: icon tile, name with
- * a status dot, the endpoint it talks to, a running/total bar with per-state
- * chips, and the quick action into the per-host module. Unreachable hosts
- * stay on the board — dimmed, with the reported error.
+ * One host in the fleet table: name, state, the endpoint it talks to, running
+ * over total with a bar, and the non-running states. Unreachable hosts stay
+ * on the board with the reported error.
  */
-function HostCard({
+function HostRow({
   host,
   containers,
   failed,
@@ -522,11 +453,12 @@ function HostCard({
   failed: boolean;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const offline = host.status !== "connected";
   const list = containers ?? [];
   const running = list.filter((c) => c.state === "running").length;
 
-  // The endpoint this host is reached over, straight from the stored config —
+  // The endpoint this host is reached over, straight from the stored config:
   // a TCP address, or the local socket.
   const endpoint =
     typeof host.config.host === "string" && host.config.host
@@ -535,132 +467,59 @@ function HostCard({
         ? t("docker.unified.socket")
         : null;
 
-  // Non-running states as toned chips; the bar already tells the running story.
   const stateCounts = CONTAINER_STATES.filter((s) => s !== "running")
     .map((state) => [state, list.filter((c) => c.state === state).length] as const)
     .filter(([, n]) => n > 0);
 
   return (
-    <Card className={cn("flex flex-col", offline && "opacity-75")}>
-      <div className="flex items-start gap-3 p-4 pb-0">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-9 shrink-0 items-center justify-center rounded-lg">
-          <Container className="size-4.5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-fg flex items-center gap-2 text-sm font-semibold">
-            <Link
-              to="/docker/$instanceId"
-              params={{ instanceId: host.id }}
-              className="hover:text-accent truncate transition-colors"
-            >
-              {host.name}
-            </Link>
-            <StatusDot tone={statusTone[host.status]} pulse={offline} />
-          </p>
-          <p className="text-fg-muted truncate text-xs">
-            {t("systems.types.docker")}
-            {endpoint && <span className="text-fg-subtle font-mono"> · {endpoint}</span>}
-          </p>
-        </div>
-      </div>
-
-      {offline ? (
-        <div className="p-4">
-          <div
-            className="bg-danger-soft text-danger-soft-fg flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-[13px]"
-            role="alert"
-          >
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>
-              {t(`integrations.status.${host.status}`)}
-              {host.statusMessage && ` — ${host.statusMessage}`}
-            </span>
-          </div>
-        </div>
-      ) : failed ? (
-        <div className="p-4">
-          <div
-            className="bg-warning-soft text-warning-soft-fg flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-[13px]"
-            role="alert"
-          >
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            {t("docker.unified.countUnavailable")}
-          </div>
-        </div>
-      ) : (
-        <div className="px-4 pt-3.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-fg-subtle text-[11px] font-semibold tracking-wide uppercase">
-              {t("docker.unified.tabs.containers")}
-            </p>
-            <p className="text-fg text-sm font-semibold tabular-nums">
-              {containers ? (
-                <>
-                  {running}
-                  <span className="text-fg-muted font-medium">/{list.length}</span>
-                </>
-              ) : (
-                "—"
-              )}
-            </p>
-          </div>
-          <div className="bg-bg-subtle mt-1.5 h-1.5 w-full overflow-hidden rounded-full">
-            <div
-              className="bg-accent h-full rounded-full transition-[width]"
-              style={{ width: `${list.length > 0 ? (running / list.length) * 100 : 0}%` }}
-            />
-          </div>
-          {stateCounts.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {stateCounts.map(([state, n]) => (
-                <Badge key={state} tone={containerStateTone[state] ?? "neutral"}>
-                  {t("docker.unified.stateCount", { n, state: containerStateLabel(t, state) })}
-                </Badge>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="border-edge mt-4 flex items-center gap-1 border-t px-2 py-1.5">
+    <TR interactive onClick={() => void navigate({ to: "/docker/$instanceId", params: { instanceId: host.id } })}>
+      <TD className="font-medium whitespace-nowrap">
         <Link
           to="/docker/$instanceId"
           params={{ instanceId: host.id }}
-          className="text-fg-muted hover:text-fg hover:bg-surface-hover flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors"
+          className="text-fg hover:text-accent transition-colors"
+          onClick={(e) => e.stopPropagation()}
         >
-          <ArrowUpRight className="size-3.5" aria-hidden />
-          {t("docker.unified.open")}
+          {host.name}
         </Link>
-      </div>
-    </Card>
-  );
-}
-
-function StatTile({
-  icon: Icon,
-  label,
-  value,
-  tone = "accent",
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: ReactNode;
-  tone?: "accent" | "danger";
-}) {
-  return (
-    <Card className="flex items-center gap-3.5 p-4">
-      <span
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-lg",
-          tone === "danger" ? "bg-danger-soft text-danger-soft-fg" : "bg-accent-soft text-accent-soft-fg",
+      </TD>
+      <TD>
+        <StatusText tone={statusTone[host.status]}>{t(`integrations.status.${host.status}`)}</StatusText>
+      </TD>
+      <TD className="text-fg-muted font-mono text-xs">{endpoint ?? "—"}</TD>
+      <TD className="text-right whitespace-nowrap">
+        {offline || failed || !containers ? (
+          <span className="text-fg-muted">—</span>
+        ) : (
+          <span className="inline-flex items-center justify-end gap-2">
+            <span className="bg-bg-subtle block h-1 w-16 overflow-hidden rounded-sm">
+              <span
+                className="bg-success block h-full rounded-sm"
+                style={{ width: `${list.length > 0 ? (running / list.length) * 100 : 0}%` }}
+              />
+            </span>
+            <span className="text-fg">
+              {running}
+              <span className="text-fg-muted">/{list.length}</span>
+            </span>
+          </span>
         )}
-      >
-        <Icon className="size-4" aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-fg-subtle text-[11px] font-semibold tracking-wide uppercase">{label}</p>
-        <div className="text-fg mt-0.5 truncate text-lg font-semibold tracking-tight">{value}</div>
-      </div>
-    </Card>
+      </TD>
+      <TD className="text-fg-muted">
+        {offline ? (
+          (host.statusMessage ?? "")
+        ) : failed ? (
+          t("docker.unified.countUnavailable")
+        ) : (
+          <span className="flex flex-wrap gap-x-3">
+            {stateCounts.map(([state, n]) => (
+              <StatusText key={state} tone={containerStateTone[state] ?? "neutral"}>
+                {t("docker.unified.stateCount", { n, state: containerStateLabel(t, state) })}
+              </StatusText>
+            ))}
+          </span>
+        )}
+      </TD>
+    </TR>
   );
 }

@@ -46,6 +46,14 @@ func (s *Server) startTaskLocked(nodeName, ttype, id string, delay time.Duration
 		time.Sleep(delay)
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		if exit := s.failTasks[ttype]; exit != "" {
+			delete(s.failTasks, ttype)
+			t.status = "stopped"
+			t.exit = exit
+			t.end = time.Now().Unix()
+			t.log = append(t.log, "TASK ERROR: "+exit)
+			return
+		}
 		if apply != nil {
 			apply()
 		}
@@ -55,6 +63,26 @@ func (s *Server) startTaskLocked(nodeName, ttype, id string, delay time.Duration
 		t.log = append(t.log, "TASK OK")
 	}()
 	return t.upid
+}
+
+// getClusterTasks lists every node's tasks. Like PVE it leaves status and
+// endtime off a task that is still running, which is how callers tell.
+func (s *Server) getClusterTasks(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	items := []j{}
+	for _, t := range s.tasks {
+		item := j{
+			"upid": t.upid, "node": t.node, "pid": t.pid, "pstart": t.pstart,
+			"starttime": t.start, "type": t.ttype, "id": t.id, "user": "root@pam",
+		}
+		if t.status == "stopped" {
+			item["status"] = t.exit
+			item["endtime"] = t.end
+		}
+		items = append(items, item)
+	}
+	writeData(w, items)
 }
 
 func (s *Server) getTasks(w http.ResponseWriter, r *http.Request) {

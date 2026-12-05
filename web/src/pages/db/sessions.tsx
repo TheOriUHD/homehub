@@ -67,7 +67,7 @@ export function DbSessionsPage() {
 
   if (sessions.isLoading) {
     return (
-      <Card className="p-5">
+      <Card className="p-3">
         <SkeletonRows rows={3} />
       </Card>
     );
@@ -84,11 +84,7 @@ export function DbSessionsPage() {
   if (list.length === 0) {
     return (
       <Card>
-        <EmptyState
-          icon={Activity}
-          title={t("db.sessions.empty.title")}
-          body={t("db.sessions.empty.body")}
-        />
+        <EmptyState icon={Activity} title={t("db.sessions.empty.title")} />
       </Card>
     );
   }
@@ -105,7 +101,7 @@ export function DbSessionsPage() {
               <TH>{t("db.sessions.columns.user")}</TH>
               <TH>{t("db.sessions.columns.database")}</TH>
               <TH>{t("db.sessions.columns.command")}</TH>
-              <TH>{t("db.sessions.columns.time")}</TH>
+              <TH className="text-right">{t("db.sessions.columns.time")}</TH>
               <TH>{t("db.sessions.columns.state")}</TH>
               <TH>{t("db.sessions.columns.query")}</TH>
               {canControl && <TH className="text-right">{t("common.actions")}</TH>}
@@ -118,19 +114,19 @@ export function DbSessionsPage() {
               return (
                 <Fragment key={session.id}>
                   <TR>
-                    <TD className="text-fg-muted font-mono text-[13px]">{session.id}</TD>
+                    <TD className="text-fg-muted font-mono text-xs">{session.id}</TD>
                     <TD>
                       {session.user && (
-                        <span className="text-fg block text-[13px] font-medium">{session.user}</span>
+                        <span className="text-fg block font-medium">{session.user}</span>
                       )}
-                      <span className="text-fg-subtle block font-mono text-xs">{session.client}</span>
+                      <span className="text-fg-muted block font-mono text-xs">{session.client}</span>
                     </TD>
-                    <TD className="text-fg-muted font-mono text-[13px]">{session.database || "—"}</TD>
-                    <TD className="text-fg-muted text-[13px]">{session.command}</TD>
-                    <TD className="text-fg-muted text-[13px] whitespace-nowrap tabular-nums">
+                    <TD className="text-fg-muted font-mono text-xs">{session.database || "—"}</TD>
+                    <TD className="text-fg-muted">{session.command}</TD>
+                    <TD className="text-fg-muted text-right whitespace-nowrap">
                       {fmtTime(session.timeSec)}
                     </TD>
-                    <TD className="text-fg-muted text-[13px]">{session.state || "—"}</TD>
+                    <TD className="text-fg-muted">{session.state || "—"}</TD>
                     <TD className="max-w-56">
                       {session.query ? (
                         <button
@@ -140,7 +136,7 @@ export function DbSessionsPage() {
                           aria-label={expanded ? t("db.sessions.hideQuery") : t("db.sessions.showQuery")}
                           className="text-fg-muted hover:text-fg flex w-full cursor-pointer items-center gap-1.5 text-left"
                         >
-                          <Chevron className="text-fg-subtle size-3.5 shrink-0" aria-hidden />
+                          <Chevron className="text-fg-subtle size-4 shrink-0" aria-hidden />
                           <span className="truncate font-mono text-xs">{session.query}</span>
                         </button>
                       ) : (

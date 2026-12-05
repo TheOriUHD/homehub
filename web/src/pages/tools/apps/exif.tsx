@@ -18,12 +18,14 @@ import {
   Table2,
   X,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "@/lib/file-lang";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { useToast } from "@/ui/toast";
 import { CopyIconButton, ToolCard } from "../kit";
@@ -45,7 +47,7 @@ type Fmt = "image/jpeg" | "image/png" | "image/webp";
 
 const FORMATS: { id: Fmt; label: string; ext: string; lossy: boolean }[] = [
   { id: "image/jpeg", label: "JPEG", ext: "jpg", lossy: true },
-  { id: "image/png", label: "PNG (lossless)", ext: "png", lossy: false },
+  { id: "image/png", label: "PNG", ext: "png", lossy: false },
   { id: "image/webp", label: "WebP", ext: "webp", lossy: true },
 ];
 
@@ -120,11 +122,11 @@ const cleanName = (orig: string, ext: string) => `${orig.replace(/\.[^.]+$/, "")
 function DetailRow({ label, value, sensitive }: { label: string; value: string; sensitive?: boolean }) {
   return (
     <div className="flex items-center gap-2 py-1">
-      <span className="text-fg-subtle flex w-36 shrink-0 items-center gap-1.5 text-[12.5px]">
-        {sensitive && <ShieldAlert className="size-3 shrink-0 text-amber-500" />}
+      <span className="text-fg-muted flex w-36 shrink-0 items-center gap-1.5 text-xs">
+        {sensitive && <ShieldAlert className="text-warning size-4 shrink-0" />}
         {label}
       </span>
-      <span className="text-fg min-w-0 flex-1 truncate font-mono text-[13px]">{value || "—"}</span>
+      <span className="text-fg min-w-0 flex-1 truncate font-mono text-xs">{value || "—"}</span>
       {value.length > 0 && <CopyIconButton value={value} />}
     </div>
   );
@@ -142,7 +144,7 @@ function GroupCard({ icon: Icon, title, rows }: { icon: typeof Camera; title: st
         </span>
       }
     >
-      <div className="divide-edge/60 divide-y">
+      <div className="divide-edge divide-y">
         {rows.map((r) => (
           <DetailRow key={r.label} label={r.label} value={r.value} sensitive={r.sensitive} />
         ))}
@@ -154,6 +156,7 @@ function GroupCard({ icon: Icon, title, rows }: { icon: typeof Camera; title: st
 // ---- component ------------------------------------------------------------
 
 export default function Tool() {
+  const { t } = useTranslation();
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -173,7 +176,7 @@ export default function Tool() {
   const [format, setFormat] = useState<Fmt>("image/jpeg");
   const [quality, setQuality] = useState(0.92);
   const [stripped, setStripped] = useState<{ url: string; size: number } | null>(null);
-  const [stripError, setStripError] = useState<string | null>(null);
+  const [stripError, setStripError] = useState<"encode" | "tooLarge" | null>(null);
 
   // Revoke object URLs when they are replaced or the tool unmounts.
   useEffect(() => () => void (imgUrl && URL.revokeObjectURL(imgUrl)), [imgUrl]);
@@ -194,7 +197,7 @@ export default function Tool() {
 
   async function load(f: File) {
     if (!f.type.startsWith("image/")) {
-      toast("error", `“${f.name}” is not an image. Pick a JPEG, PNG, WebP, HEIC or TIFF file.`);
+      toast("error", t("tools.utility.exif.notImage", { name: f.name }));
       return;
     }
     reset();
@@ -259,7 +262,7 @@ export default function Tool() {
         (blob) => {
           if (!alive) return;
           if (!blob) {
-            setStripError("The browser could not re-encode this image.");
+            setStripError("encode");
             setStripped(null);
             return;
           }
@@ -269,7 +272,7 @@ export default function Tool() {
         q,
       );
     } catch {
-      setStripError("This image is too large to re-encode in the browser.");
+      setStripError("tooLarge");
       setStripped(null);
     }
     return () => {
@@ -286,61 +289,61 @@ export default function Tool() {
     };
 
     const camera: Row[] = [];
-    g(camera, "Make", fmtRaw(tags.Make));
-    g(camera, "Model", fmtRaw(tags.Model));
-    g(camera, "Lens", fmtRaw(tags.LensModel ?? tags.Lens ?? tags.LensID));
-    g(camera, "Lens maker", fmtRaw(tags.LensMake));
-    g(camera, "Software", fmtRaw(tags.Software));
+    g(camera, t("tools.utility.exif.tag.make"), fmtRaw(tags.Make));
+    g(camera, t("tools.utility.exif.tag.model"), fmtRaw(tags.Model));
+    g(camera, t("tools.utility.exif.tag.lens"), fmtRaw(tags.LensModel ?? tags.Lens ?? tags.LensID));
+    g(camera, t("tools.utility.exif.tag.lensMaker"), fmtRaw(tags.LensMake));
+    g(camera, t("tools.utility.exif.tag.software"), fmtRaw(tags.Software));
     g(
       camera,
-      "Camera serial",
+      t("tools.utility.exif.tag.cameraSerial"),
       fmtRaw(tags.SerialNumber ?? tags.BodySerialNumber ?? tags.InternalSerialNumber ?? tags.CameraSerialNumber),
       true,
     );
-    g(camera, "Lens serial", fmtRaw(tags.LensSerialNumber), true);
-    g(camera, "Owner", fmtRaw(tags.OwnerName ?? tags.CameraOwnerName), true);
-    g(camera, "Artist", fmtRaw(tags.Artist));
-    g(camera, "Copyright", fmtRaw(tags.Copyright));
+    g(camera, t("tools.utility.exif.tag.lensSerial"), fmtRaw(tags.LensSerialNumber), true);
+    g(camera, t("tools.utility.exif.tag.owner"), fmtRaw(tags.OwnerName ?? tags.CameraOwnerName), true);
+    g(camera, t("tools.utility.exif.tag.artist"), fmtRaw(tags.Artist));
+    g(camera, t("tools.utility.exif.tag.copyright"), fmtRaw(tags.Copyright));
 
     const exposure: Row[] = [];
     g(exposure, "ISO", isoStr(tags.ISO ?? tags.ISOSpeedRatings ?? tags.PhotographicSensitivity));
-    g(exposure, "Aperture", aperture(tags.FNumber));
-    g(exposure, "Shutter", shutter(tags.ExposureTime));
-    g(exposure, "Focal length", focal(tags.FocalLength, tags.FocalLengthIn35mmFormat));
-    g(exposure, "Exposure comp.", evComp(tags.ExposureCompensation ?? tags.ExposureBiasValue));
-    g(exposure, "Program", fmtRaw(tags.ExposureProgram));
-    g(exposure, "Metering", fmtRaw(tags.MeteringMode));
-    g(exposure, "Flash", fmtRaw(tags.Flash));
-    g(exposure, "White balance", fmtRaw(tags.WhiteBalance));
+    g(exposure, t("tools.utility.exif.tag.aperture"), aperture(tags.FNumber));
+    g(exposure, t("tools.utility.exif.tag.shutter"), shutter(tags.ExposureTime));
+    g(exposure, t("tools.utility.exif.tag.focalLength"), focal(tags.FocalLength, tags.FocalLengthIn35mmFormat));
+    g(exposure, t("tools.utility.exif.tag.exposureComp"), evComp(tags.ExposureCompensation ?? tags.ExposureBiasValue));
+    g(exposure, t("tools.utility.exif.tag.program"), fmtRaw(tags.ExposureProgram));
+    g(exposure, t("tools.utility.exif.tag.metering"), fmtRaw(tags.MeteringMode));
+    g(exposure, t("tools.utility.exif.tag.flash"), fmtRaw(tags.Flash));
+    g(exposure, t("tools.utility.exif.tag.whiteBalance"), fmtRaw(tags.WhiteBalance));
 
     const dates: Row[] = [];
-    g(dates, "Taken", fmtRaw(tags.DateTimeOriginal));
-    g(dates, "Digitized", fmtRaw(tags.CreateDate ?? tags.DateTimeDigitized));
-    g(dates, "Modified", fmtRaw(tags.ModifyDate ?? tags.DateTime));
+    g(dates, t("tools.utility.exif.tag.taken"), fmtRaw(tags.DateTimeOriginal));
+    g(dates, t("tools.utility.exif.tag.digitized"), fmtRaw(tags.CreateDate ?? tags.DateTimeDigitized));
+    g(dates, t("tools.utility.exif.tag.modified"), fmtRaw(tags.ModifyDate ?? tags.DateTime));
 
     const lat = num(tags.latitude);
     const lng = num(tags.longitude);
     const gps: Row[] = [];
     if (lat != null && lng != null) {
-      g(gps, "Latitude", `${lat.toFixed(6)}°`, true);
-      g(gps, "Longitude", `${lng.toFixed(6)}°`, true);
+      g(gps, t("tools.utility.exif.tag.latitude"), `${lat.toFixed(6)}°`, true);
+      g(gps, t("tools.utility.exif.tag.longitude"), `${lng.toFixed(6)}°`, true);
     }
-    g(gps, "Altitude", num(tags.GPSAltitude) != null ? `${Math.round(num(tags.GPSAltitude)!)} m` : undefined, true);
-    g(gps, "Heading", num(tags.GPSImgDirection) != null ? `${Math.round(num(tags.GPSImgDirection)!)}°` : undefined);
+    g(gps, t("tools.utility.exif.tag.altitude"), num(tags.GPSAltitude) != null ? `${Math.round(num(tags.GPSAltitude)!)} m` : undefined, true);
+    g(gps, t("tools.utility.exif.tag.heading"), num(tags.GPSImgDirection) != null ? `${Math.round(num(tags.GPSImgDirection)!)}°` : undefined);
 
     return { camera, exposure, dates, gps, lat, lng };
-  }, [tags]);
+  }, [tags, t]);
 
   const sensitiveHits = useMemo(() => {
     if (!tags) return [] as string[];
     const hits: string[] = [];
-    if (num(tags.latitude) != null && num(tags.longitude) != null) hits.push("GPS location");
+    if (num(tags.latitude) != null && num(tags.longitude) != null) hits.push(t("tools.utility.exif.hit.gps"));
     if (tags.SerialNumber ?? tags.BodySerialNumber ?? tags.InternalSerialNumber ?? tags.CameraSerialNumber)
-      hits.push("Camera serial number");
-    if (tags.LensSerialNumber) hits.push("Lens serial number");
-    if (tags.OwnerName ?? tags.CameraOwnerName) hits.push("Owner name");
+      hits.push(t("tools.utility.exif.hit.cameraSerial"));
+    if (tags.LensSerialNumber) hits.push(t("tools.utility.exif.hit.lensSerial"));
+    if (tags.OwnerName ?? tags.CameraOwnerName) hits.push(t("tools.utility.exif.hit.owner"));
     return hits;
-  }, [tags]);
+  }, [tags, t]);
 
   const rawRows = useMemo(() => {
     if (!tags) return [] as Row[];
@@ -366,7 +369,7 @@ export default function Tool() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    toast("success", "Saved metadata-free copy");
+    toast("success", t("tools.utility.exif.saved"));
   };
 
   // ---- render --------------------------------------------------------------
@@ -400,32 +403,23 @@ export default function Tool() {
             onPick(e.dataTransfer.files);
           }}
           className={cn(
-            "border-edge bg-surface hover:border-accent/60 hover:bg-accent-soft/10 flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center transition-colors",
-            dragOver && "border-accent bg-accent-soft/20",
+            "border-edge bg-surface hover:border-edge-strong flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center transition-colors",
+            dragOver && "border-accent bg-accent-soft",
           )}
         >
-          <span className="bg-accent-soft text-accent-soft-fg flex size-14 items-center justify-center rounded-2xl">
-            <ImageUp className="size-7" />
-          </span>
-          <span className="text-fg text-[15px] font-semibold">Drop an image here, or click to browse</span>
-          <span className="text-fg-subtle max-w-md text-[13px]">
-            JPEG, PNG, WebP, HEIC and TIFF are supported. Everything happens in your browser — your photo never
-            leaves this device.
-          </span>
-          {error && (
-            <span className="bg-danger-soft text-danger-soft-fg mt-1 rounded-lg px-3 py-1.5 text-[13px]">{error}</span>
-          )}
+          <ImageUp className="text-fg-muted size-4" />
+          <span className="text-fg text-sm font-medium">{t("tools.utility.exif.dropTitle")}</span>
+          <span className="text-fg-subtle text-xs">{t("tools.utility.exif.dropHint")}</span>
+          {error && <span className="bg-danger-soft text-danger-soft-fg mt-1 rounded-md px-3 py-1 text-sm">{error}</span>}
         </button>
       ) : (
         <ToolCard>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="bg-accent-soft text-accent-soft-fg flex size-11 shrink-0 items-center justify-center rounded-xl">
-              <FileImage className="size-5" />
-            </span>
+            <FileImage className="text-fg-muted size-4 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="text-fg truncate text-[14px] font-semibold">{file.name}</p>
-              <p className="text-fg-subtle flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
-                <span>{file.type || "image"}</span>
+              <p className="text-fg truncate text-base font-semibold">{file.name}</p>
+              <p className="text-fg-subtle flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                <span>{file.type || t("tools.utility.exif.image")}</span>
                 <span aria-hidden>·</span>
                 <span>{formatBytes(file.size)}</span>
                 {dims && (
@@ -440,19 +434,19 @@ export default function Tool() {
                   <>
                     <span aria-hidden>·</span>
                     <span className="inline-flex items-center gap-1">
-                      <Loader2 className="size-3 animate-spin" /> reading…
+                      <Loader2 className="size-4 animate-spin" /> {t("tools.utility.exif.reading")}
                     </span>
                   </>
                 )}
               </p>
             </div>
             <Button variant="ghost" size="sm" onClick={() => inputRef.current?.click()}>
-              <ImageUp className="size-3.5" />
-              Replace
+              <ImageUp className="size-4" />
+              {t("tools.utility.exif.replaceImage")}
             </Button>
             <Button variant="ghost" size="sm" onClick={reset}>
-              <X className="size-3.5" />
-              Clear
+              <X className="size-4" />
+              {t("tools.utility.exif.clearImage")}
             </Button>
           </div>
         </ToolCard>
@@ -462,11 +456,11 @@ export default function Tool() {
         <>
           {/* Privacy summary */}
           {!parsing && tags && sensitiveHits.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
-              <ShieldAlert className="size-5 shrink-0 text-amber-500" />
+            <div className="bg-warning-soft flex flex-wrap items-center gap-3 rounded-lg px-4 py-3">
+              <ShieldAlert className="text-warning size-4 shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="text-fg text-[13.5px] font-semibold">This photo carries privacy-sensitive metadata</p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <p className="text-fg text-sm font-medium">{t("tools.utility.exif.sensitiveTitle")}</p>
+                <div className="mt-1 flex flex-wrap gap-1">
                   {sensitiveHits.map((h) => (
                     <Badge key={h} tone="warning">
                       {h}
@@ -474,54 +468,46 @@ export default function Tool() {
                   ))}
                 </div>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => stripRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
-              >
-                <Eraser className="size-3.5" />
-                Strip it
+              <Button size="sm" onClick={() => stripRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+                <Eraser className="size-4" />
+                {t("tools.utility.exif.stripMetadata")}
               </Button>
             </div>
           )}
           {!parsing && tags && sensitiveHits.length === 0 && (
-            <div className="text-fg-muted flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-2.5 text-[13px]">
-              <ShieldCheck className="size-4 shrink-0 text-emerald-500" />
-              No location or serial-number data detected in this image.
+            <div className="bg-success-soft text-success-soft-fg flex items-center gap-2 rounded-lg px-4 py-2 text-sm">
+              <ShieldCheck className="size-4 shrink-0" />
+              {t("tools.utility.exif.noSensitive")}
             </div>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Left: grouped metadata */}
             <div className="space-y-4">
               {!parsing && !tags && (
                 <ToolCard>
-                  <div className="text-fg-muted flex items-start gap-2.5 text-[13px]">
+                  <div className="text-fg-muted flex items-start gap-2 text-sm">
                     <Info className="mt-0.5 size-4 shrink-0" />
-                    <span>
-                      No embedded metadata found. This image has already been stripped, or it never carried EXIF (many
-                      screenshots and messaging-app exports don’t). You can still re-encode it below for a
-                      guaranteed-clean copy.
-                    </span>
+                    <span>{t("tools.utility.exif.noMetadata")}</span>
                   </div>
                 </ToolCard>
               )}
               {groups && (
                 <>
-                  <GroupCard icon={Camera} title="Camera & lens" rows={groups.camera} />
-                  <GroupCard icon={Aperture} title="Exposure" rows={groups.exposure} />
-                  <GroupCard icon={Calendar} title="Dates" rows={groups.dates} />
+                  <GroupCard icon={Camera} title={t("tools.utility.exif.cameraLens")} rows={groups.camera} />
+                  <GroupCard icon={Aperture} title={t("tools.utility.exif.exposure")} rows={groups.exposure} />
+                  <GroupCard icon={Calendar} title={t("tools.utility.exif.dates")} rows={groups.dates} />
                   {groups.gps.length > 0 && (
                     <ToolCard
                       title={
                         <span className="flex items-center gap-2">
                           <MapPin className="text-fg-subtle size-4" />
-                          Location
-                          <Badge tone="warning">Sensitive</Badge>
+                          {t("tools.utility.exif.location")}
+                          <Badge tone="warning">{t("tools.utility.exif.sensitive")}</Badge>
                         </span>
                       }
                     >
-                      <div className="divide-edge/60 divide-y">
+                      <div className="divide-edge divide-y">
                         {groups.gps.map((r) => (
                           <DetailRow key={r.label} label={r.label} value={r.value} sensitive={r.sensitive} />
                         ))}
@@ -531,11 +517,11 @@ export default function Tool() {
                           href={`https://www.google.com/maps?q=${groups.lat},${groups.lng}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="border-edge bg-surface text-fg hover:bg-surface-hover shadow-1 mt-3 inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium"
+                          className="border-edge bg-surface text-fg hover:bg-surface-hover mt-3 inline-flex h-7.5 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium"
                         >
-                          <MapPin className="size-3.5" />
-                          Open in Google Maps
-                          <ExternalLink className="text-fg-subtle size-3" />
+                          <MapPin className="size-4" />
+                          {t("tools.utility.exif.openMaps")}
+                          <ExternalLink className="text-fg-subtle size-4" />
                         </a>
                       )}
                     </ToolCard>
@@ -546,20 +532,16 @@ export default function Tool() {
 
             {/* Right: preview + stripper */}
             <div className="space-y-4">
-              <ToolCard title="Preview">
+              <ToolCard title={t("tools.utility.exif.preview")}>
                 <div className="bg-bg-subtle border-edge flex items-center justify-center overflow-hidden rounded-lg border p-2">
                   {imgUrl && decodable !== false ? (
                     <img
                       src={imgUrl}
                       alt={file.name}
-                      className="max-h-72 w-auto max-w-full rounded object-contain"
+                      className="max-h-72 w-auto max-w-full rounded-md object-contain"
                     />
                   ) : (
-                    <div className="text-fg-subtle flex flex-col items-center gap-2 py-10 text-center text-[13px]">
-                      <FileImage className="size-8" />
-                      This browser can’t render this format (e.g. HEIC) to preview or strip. Metadata above still
-                      applies.
-                    </div>
+                    <p className="text-fg-muted py-8 text-center text-sm">{t("tools.utility.exif.noPreview")}</p>
                   )}
                 </div>
               </ToolCard>
@@ -569,18 +551,15 @@ export default function Tool() {
                   title={
                     <span className="flex items-center gap-2">
                       <Eraser className="text-fg-subtle size-4" />
-                      Strip metadata
+                      {t("tools.utility.exif.stripMetadata")}
                     </span>
                   }
                 >
-                  <div className="space-y-3.5">
-                    <p className="text-fg-subtle text-[12.5px]">
-                      Re-encoding through a canvas rebuilds the file from pixels alone — EXIF, GPS, serial numbers
-                      and embedded thumbnails are all dropped. Works for JPEG, PNG and WebP.
-                    </p>
+                  <div className="space-y-3">
+                    <p className="text-fg-subtle text-xs">{t("tools.utility.exif.stripHint")}</p>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="Output format">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <Field label={t("tools.utility.exif.outputFormat")}>
                         {(p) => (
                           <Select value={format} onValueChange={(v) => setFormat(v as Fmt)}>
                             <SelectTrigger {...p}>
@@ -589,7 +568,7 @@ export default function Tool() {
                             <SelectContent>
                               {FORMATS.map((f) => (
                                 <SelectItem key={f.id} value={f.id}>
-                                  {f.label}
+                                  {f.lossy ? f.label : t("tools.utility.exif.lossless", { format: f.label })}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -597,12 +576,12 @@ export default function Tool() {
                         )}
                       </Field>
                       {activeFmt.lossy && (
-                        <div className="space-y-1.5">
+                        <div className="space-y-1">
                           <div className="flex items-baseline justify-between">
-                            <label htmlFor="exif-quality" className="text-fg text-[13px] font-medium">
-                              Quality
+                            <label htmlFor="exif-quality" className="text-fg text-sm font-medium">
+                              {t("tools.utility.exif.quality")}
                             </label>
-                            <span className="text-fg-subtle font-mono text-[12px]">{Math.round(quality * 100)}%</span>
+                            <span className="text-fg-subtle font-mono text-xs">{Math.round(quality * 100)}%</span>
                           </div>
                           <input
                             id="exif-quality"
@@ -612,41 +591,41 @@ export default function Tool() {
                             step={0.01}
                             value={quality}
                             onChange={(e) => setQuality(Number(e.target.value))}
-                            className="text-accent accent-current h-8.5 w-full cursor-pointer"
+                            className="text-accent accent-current h-8 w-full cursor-pointer"
                           />
                         </div>
                       )}
                     </div>
 
                     {stripError ? (
-                      <div className="bg-danger-soft text-danger-soft-fg rounded-lg px-3 py-2 text-[13px]">
-                        {stripError}
+                      <div className="bg-danger-soft text-danger-soft-fg rounded-lg px-3 py-2 text-sm">
+                        {stripError === "encode" ? t("tools.utility.exif.errEncode") : t("tools.utility.exif.errTooLarge")}
                       </div>
                     ) : decodable === false ? (
-                      <div className="bg-bg-subtle text-fg-muted rounded-lg px-3 py-2 text-[13px]">
-                        Stripping needs a format the browser can render to a canvas.
+                      <div className="bg-bg-subtle text-fg-muted rounded-lg px-3 py-2 text-sm">
+                        {t("tools.utility.exif.needsCanvas")}
                       </div>
                     ) : (
                       <>
                         <div className="border-edge bg-bg-subtle grid grid-cols-3 gap-2 rounded-lg border p-3 text-center">
                           <div>
-                            <p className="text-fg-subtle text-[11px] tracking-wide uppercase">Original</p>
-                            <p className="text-fg mt-0.5 font-mono text-[13px]">
+                            <p className="text-fg-muted text-xs">{t("tools.utility.exif.original")}</p>
+                            <p className="text-fg mt-0.5 font-mono text-sm">
                               {file ? formatBytes(file.size) : "—"}
                             </p>
                           </div>
                           <div>
-                            <p className="text-fg-subtle text-[11px] tracking-wide uppercase">Cleaned</p>
-                            <p className="text-fg mt-0.5 font-mono text-[13px]">
+                            <p className="text-fg-muted text-xs">{t("tools.utility.exif.cleaned")}</p>
+                            <p className="text-fg mt-0.5 font-mono text-sm">
                               {stripped ? formatBytes(stripped.size) : "…"}
                             </p>
                           </div>
                           <div>
-                            <p className="text-fg-subtle text-[11px] tracking-wide uppercase">Change</p>
+                            <p className="text-fg-muted text-xs">{t("tools.utility.exif.change")}</p>
                             <p
                               className={cn(
-                                "mt-0.5 font-mono text-[13px]",
-                                delta < 0 ? "text-emerald-500" : delta > 0 ? "text-amber-500" : "text-fg",
+                                "mt-0.5 font-mono text-sm",
+                                delta < 0 ? "text-success" : delta > 0 ? "text-warning" : "text-fg",
                               )}
                             >
                               {stripped ? `${deltaPct > 0 ? "+" : ""}${deltaPct}%` : "…"}
@@ -661,8 +640,8 @@ export default function Tool() {
                           disabled={!stripped}
                           onClick={download}
                         >
-                          <Download className="size-3.5" />
-                          Download clean {activeFmt.ext.toUpperCase()}
+                          <Download className="size-4" />
+                          {t("tools.utility.exif.downloadClean", { format: activeFmt.ext.toUpperCase() })}
                         </Button>
                       </>
                     )}
@@ -678,52 +657,58 @@ export default function Tool() {
               title={
                 <span className="flex items-center gap-2">
                   <Table2 className="text-fg-subtle size-4" />
-                  All tags
+                  {t("tools.utility.exif.allTags")}
                   <Badge tone="neutral">{Object.keys(tags).length}</Badge>
                 </span>
               }
-              right={<CopyIconButton value={rawJson} label="Copy all tags as JSON" />}
+              right={<CopyIconButton value={rawJson} label={t("tools.utility.exif.copyTags")} />}
             >
               <div className="space-y-3">
                 <div className="relative">
-                  <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+                  <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                   <Input
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
-                    placeholder="Filter tags…"
-                    className="h-8 pl-8"
+                    placeholder={t("tools.utility.exif.filterTags")}
+                    className="pl-8"
                   />
                 </div>
                 <div className="border-edge max-h-96 overflow-auto rounded-lg border">
-                  <table className="w-full text-[12.5px]">
-                    <tbody className="divide-edge/60 divide-y">
+                  <Table className="table-fixed">
+                    <THead>
+                      <TR>
+                        <TH className="w-1/3">{t("tools.utility.exif.tagColumn")}</TH>
+                        <TH>{t("tools.utility.exif.valueColumn")}</TH>
+                      </TR>
+                    </THead>
+                    <TBody>
                       {rawRows.map((r) => (
-                        <tr key={r.label} className="hover:bg-bg-subtle/50 group">
-                          <td className="text-fg-muted w-1/3 min-w-[9rem] px-3 py-1.5 align-top font-mono">
+                        <TR key={r.label} className="group">
+                          <TD className="text-fg-muted font-mono text-xs break-words">
                             <span className="flex items-center gap-1.5">
-                              {r.sensitive && <ShieldAlert className="size-3 shrink-0 text-amber-500" />}
-                              {r.label}
+                              {r.sensitive && <ShieldAlert className="text-warning size-4 shrink-0" />}
+                              <span className="min-w-0">{r.label}</span>
                             </span>
-                          </td>
-                          <td className="text-fg px-3 py-1.5 align-top font-mono break-words">
-                            <span className="flex items-start gap-1">
+                          </TD>
+                          <TD className="text-fg font-mono text-xs break-words">
+                            <span className="flex items-center gap-1">
                               <span className="min-w-0 flex-1">{r.value}</span>
                               <span className="opacity-0 transition-opacity group-hover:opacity-100">
                                 <CopyIconButton value={`${r.label}: ${r.value}`} />
                               </span>
                             </span>
-                          </td>
-                        </tr>
+                          </TD>
+                        </TR>
                       ))}
                       {rawRows.length === 0 && (
-                        <tr>
-                          <td colSpan={2} className="text-fg-subtle px-3 py-6 text-center text-[13px]">
-                            No tags match “{filter}”.
-                          </td>
-                        </tr>
+                        <TR>
+                          <TD colSpan={2} className="text-fg-muted py-4 text-center">
+                            {t("tools.utility.exif.noTagMatch", { filter })}
+                          </TD>
+                        </TR>
                       )}
-                    </tbody>
-                  </table>
+                    </TBody>
+                  </Table>
                 </div>
               </div>
             </ToolCard>

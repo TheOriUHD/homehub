@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Boxes, Play, Power, RotateCcw, Square } from "lucide-react";
+import { Play, Power, RotateCcw, Square } from "lucide-react";
 import { api, unwrap, isApiError, type PveGuest, type PveGuestAction } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLiveInvalidate } from "@/lib/live";
 import { cn, formatBytes, formatDuration } from "@/lib/utils";
 import { Card } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge } from "@/ui/badge";
+import { Badge, StatusText } from "@/ui/badge";
 import { Input } from "@/ui/input";
 import { Checkbox } from "@/ui/misc";
 import { ConfirmDialog } from "@/ui/confirm";
@@ -118,29 +118,29 @@ export function PveGuestsPage() {
           onChange={(e) => setFilter(e.target.value)}
         />
         {selected.size > 0 && (
-          <div className="bg-accent-soft text-accent-soft-fg flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] font-medium">
+          <div className="bg-accent-soft text-accent-soft-fg flex flex-wrap items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium">
             {t("pve.guests.selected", { count: selected.size })}
-            <span className="flex gap-1">
+            <span className="flex flex-wrap gap-1">
               <Button size="sm" variant="secondary" onClick={() => bulk.mutate("start")} loading={bulk.isPending}>
-                <Play className="size-3.5" /> {t("pve.actions.start")}
+                <Play className="size-4" /> {t("pve.actions.start")}
               </Button>
               <Button size="sm" variant="secondary" onClick={() => bulk.mutate("shutdown")} loading={bulk.isPending}>
-                <Power className="size-3.5" /> {t("pve.actions.shutdown")}
+                <Power className="size-4" /> {t("pve.actions.shutdown")}
               </Button>
               <Button size="sm" variant="secondary" onClick={() => bulk.mutate("reboot")} loading={bulk.isPending}>
-                <RotateCcw className="size-3.5" /> {t("pve.actions.reboot")}
+                <RotateCcw className="size-4" /> {t("pve.actions.reboot")}
               </Button>
               <Button size="sm" variant="danger-ghost" onClick={() => setConfirmBulk("stop")} loading={bulk.isPending}>
-                <Square className="size-3.5" /> {t("pve.actions.stop")}
+                <Square className="size-4" /> {t("pve.actions.stop")}
               </Button>
             </span>
           </div>
         )}
       </div>
 
-      <Card>
+      <Card className="overflow-hidden">
         {filtered.length === 0 ? (
-          <EmptyState icon={Boxes} title={t("pve.guests.empty.title")} body={t("pve.guests.empty.body")} />
+          <EmptyState title={t("pve.guests.empty.title")} body={t("pve.guests.empty.body")} />
         ) : (
           <Table>
             <THead>
@@ -158,9 +158,9 @@ export function PveGuestsPage() {
                 <TH className="hidden sm:table-cell">{t("pve.guests.columns.node")}</TH>
                 <TH>{t("pve.guests.columns.status")}</TH>
                 <TH className="hidden lg:table-cell">{t("pve.guests.columns.ip")}</TH>
-                <TH className="hidden md:table-cell">{t("pve.guests.columns.cpu")}</TH>
-                <TH className="hidden md:table-cell">{t("pve.guests.columns.memory")}</TH>
-                <TH className="hidden lg:table-cell">{t("pve.guests.columns.uptime")}</TH>
+                <TH className="hidden text-right md:table-cell">{t("pve.guests.columns.cpu")}</TH>
+                <TH className="hidden text-right md:table-cell">{t("pve.guests.columns.memory")}</TH>
+                <TH className="hidden text-right lg:table-cell">{t("pve.guests.columns.uptime")}</TH>
               </tr>
             </THead>
             <TBody>
@@ -192,44 +192,36 @@ export function PveGuestsPage() {
                     )}
                   </TD>
                   <TD>
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={cn(
-                          "flex size-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold",
-                          guest.kind === "qemu" ? "bg-accent-soft text-accent-soft-fg" : "bg-info-soft text-info-soft-fg",
-                        )}
-                      >
-                        {guest.kind === "qemu" ? "VM" : "CT"}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-fg flex items-center gap-1.5 truncate font-medium">
-                          {guest.name || `#${guest.vmid}`}
-                          {guest.template && <Badge tone="neutral">{t("pve.guests.template")}</Badge>}
-                        </p>
-                        <p className="text-fg-subtle text-xs">{guest.vmid}</p>
-                      </div>
+                    <div className="max-w-44 min-w-0 md:max-w-none">
+                      <p className="text-fg flex items-center gap-2 font-medium">
+                        <span className="min-w-0 truncate">{guest.name || `#${guest.vmid}`}</span>
+                        {guest.template && <Badge tone="neutral">{t("pve.guests.template")}</Badge>}
+                      </p>
+                      <p className="text-fg-muted text-xs">
+                        {guest.kind === "qemu" ? "VM" : "CT"} <span className="font-mono">{guest.vmid}</span>
+                      </p>
                     </div>
                   </TD>
                   <TD className="text-fg-muted hidden sm:table-cell">{guest.node}</TD>
                   <TD>
                     {!guest.template && (
-                      <Badge tone={guestStatusTone[guest.status as keyof typeof guestStatusTone] ?? "neutral"}>
+                      <StatusText tone={guestStatusTone[guest.status as keyof typeof guestStatusTone] ?? "neutral"}>
                         {guestStatusLabel(t, guest.status)}
-                      </Badge>
+                      </StatusText>
                     )}
                   </TD>
                   <TD className="hidden lg:table-cell">
                     <AgentIpCell instanceId={instanceId} guest={guest} />
                   </TD>
-                  <TD className="text-fg-muted hidden md:table-cell">
+                  <TD className="text-fg-muted hidden text-right md:table-cell">
                     {guest.status === "running" ? `${Math.round(guest.cpu * 100)}%` : "—"}
                   </TD>
-                  <TD className="text-fg-muted hidden md:table-cell">
+                  <TD className="text-fg-muted hidden text-right whitespace-nowrap md:table-cell">
                     {guest.status === "running"
                       ? `${formatBytes(guest.memBytes)} / ${formatBytes(guest.maxMemBytes)}`
                       : formatBytes(guest.maxMemBytes)}
                   </TD>
-                  <TD className="text-fg-muted hidden lg:table-cell">
+                  <TD className="text-fg-muted hidden text-right whitespace-nowrap lg:table-cell">
                     {guest.status === "running" ? formatDuration(guest.uptimeSeconds) : "—"}
                   </TD>
                 </TR>
@@ -277,7 +269,7 @@ function AgentIpCell({ instanceId, guest }: { instanceId: string; guest: PveGues
   const ip = agent.data?.available ? primaryIpv4(agent.data) : null;
 
   return (
-    <span ref={ref} className={cn("font-mono text-xs", ip ? "text-fg" : "text-fg-subtle")}>
+    <span ref={ref} className={cn("font-mono text-xs", ip ? "text-fg" : "text-fg-muted")}>
       {ip ?? "—"}
     </span>
   );

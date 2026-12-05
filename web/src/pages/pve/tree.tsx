@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronRight, Database, Network, Server } from "lucide-react";
 import { api, unwrap, type PveGuest } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { StatusDot } from "@/ui/badge";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { nodeAnchor, storageAnchor } from "./util";
@@ -79,13 +80,12 @@ export function PveResourceTree({
   const title = summary.data?.clusterName || t("pve.tree.datacenter");
 
   return (
-    <div className={cn("bg-surface border-edge shadow-1 flex flex-col rounded-xl border", className)}>
+    <div className={cn("bg-surface border-edge flex flex-col rounded-lg border", className)}>
       <div className="border-edge border-b p-2">
         <Input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder={t("pve.tree.filter")}
-          className="h-8 text-[13px]"
           aria-label={t("pve.tree.filter")}
         />
       </div>
@@ -95,7 +95,7 @@ export function PveResourceTree({
           to={base}
           active={location.pathname === base && !location.hash}
           depth={0}
-          icon={<Network className="size-3.5 shrink-0" />}
+          icon={<Network className="size-4 shrink-0" />}
           label={title}
           strong
           onNavigate={onNavigate}
@@ -110,7 +110,7 @@ export function PveResourceTree({
         )}
 
         {!loading && visible.length === 0 && (
-          <p className="text-fg-subtle px-2.5 py-3 text-[12.5px]">{t("pve.tree.noMatch")}</p>
+          <p className="text-fg-muted px-2 py-3 text-sm">{t("pve.tree.noMatch")}</p>
         )}
 
         {visible.map(({ node, guests: guestRows, storage: storageRows }) => {
@@ -125,7 +125,7 @@ export function PveResourceTree({
                 hash={nodeAnchor(node.name)}
                 active={location.pathname === base && location.hash === nodeAnchor(node.name)}
                 depth={1}
-                icon={<Server className="size-3.5 shrink-0" />}
+                icon={<Server className="size-4 shrink-0" />}
                 label={node.name}
                 strong
                 dot={node.status === "online" ? "success" : "danger"}
@@ -146,9 +146,9 @@ export function PveResourceTree({
                         return next;
                       });
                     }}
-                    className="text-fg-subtle hover:text-fg -ml-1 cursor-pointer rounded p-0.5 transition-colors"
+                    className="text-fg-subtle hover:text-fg cursor-pointer rounded-sm transition-colors"
                   >
-                    <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+                    <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
                   </button>
                 }
               />
@@ -173,7 +173,7 @@ export function PveResourceTree({
                         location.pathname === `${base}/storage` && location.hash === storageAnchor(pool)
                       }
                       depth={2}
-                      icon={<Database className="size-3.5 shrink-0" />}
+                      icon={<Database className="size-4 shrink-0" />}
                       label={pool.storage}
                       dim={!pool.active}
                       onNavigate={onNavigate}
@@ -210,19 +210,11 @@ function GuestRow({
       dim={!running}
       onNavigate={onNavigate}
       icon={
-        <span
-          className={cn(
-            "flex h-3.5 w-5 shrink-0 items-center justify-center rounded-[3px] text-[9px] font-bold",
-            guest.kind === "qemu" ? "bg-accent-soft text-accent-soft-fg" : "bg-info-soft text-info-soft-fg",
-            !running && "opacity-60",
-          )}
-        >
-          {guest.kind === "qemu" ? "VM" : "CT"}
-        </span>
+        <span className="w-5 shrink-0 text-xs font-medium">{guest.kind === "qemu" ? "VM" : "CT"}</span>
       }
       label={
         <>
-          <span className="text-fg-subtle tabular-nums">{guest.vmid}</span>{" "}
+          <span className="font-mono text-xs">{guest.vmid}</span>{" "}
           {guest.name || `#${guest.vmid}`}
         </>
       }
@@ -230,12 +222,6 @@ function GuestRow({
     />
   );
 }
-
-const dotColor = {
-  success: "bg-success",
-  danger: "bg-danger",
-  neutral: "bg-fg-subtle/50",
-} as const;
 
 function Row({
   to,
@@ -258,7 +244,7 @@ function Row({
   icon: ReactNode;
   label: ReactNode;
   meta?: string;
-  dot?: keyof typeof dotColor;
+  dot?: "success" | "danger" | "neutral";
   caret?: ReactNode;
   strong?: boolean;
   dim?: boolean;
@@ -273,15 +259,15 @@ function Row({
         onClick={onNavigate}
         title={typeof label === "string" ? label : undefined}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-[12.5px] transition-colors duration-100",
+          "flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-sm transition-colors duration-100",
           active ? "bg-accent-soft text-accent-soft-fg font-medium" : "hover:bg-surface-hover",
           !active && (strong ? "text-fg font-medium" : dim ? "text-fg-subtle" : "text-fg-muted"),
         )}
       >
         {icon}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {meta && <span className="text-fg-subtle shrink-0 text-[11px] tabular-nums">{meta}</span>}
-        {dot && <span className={cn("size-1.5 shrink-0 rounded-full", dotColor[dot])} />}
+        {meta && <span className="text-fg-muted shrink-0 text-xs tabular-nums">{meta}</span>}
+        {dot && <StatusDot tone={dot} size="sm" />}
       </Link>
     </div>
   );

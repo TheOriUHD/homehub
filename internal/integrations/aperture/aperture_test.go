@@ -70,7 +70,7 @@ func TestStatusAndHealth(t *testing.T) {
 	conn, sim := newTestConn(t)
 	ctx := context.Background()
 
-	// The Schlafzimmer fixture is unhealthy → degraded with a count.
+	// The Bedroom fixture is unhealthy → degraded with a count.
 	h := conn.Health(ctx)
 	if h.Status != integration.StatusDegraded || !strings.Contains(h.Message, "1 camera is") {
 		t.Fatalf("expected degraded with count, got %+v", h)

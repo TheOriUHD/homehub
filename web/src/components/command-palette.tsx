@@ -26,12 +26,14 @@ import {
   Users,
   FileCode2,
   FolderOpen,
+  FolderSync,
   Wrench,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { RES } from "@/lib/perms";
-import { SYSTEMS_RES, useIntegrations } from "@/lib/systems";
+import { GLASS } from "@/lib/look";
 import { useTheme } from "@/lib/theme";
+import { RES } from "@/lib/perms";
+import { MONITOR_TYPES, SYSTEMS_RES, monitorHome, systemTypeIcon, systemTypeLabel, useIntegrations } from "@/lib/systems";
 import { useBackupsVisible } from "@/pages/backups/shared";
 import { Dialog } from "@/ui/dialog";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -107,14 +109,20 @@ export function CommandPalette({
           to: truenasRows.length === 1 ? `/truenas/${truenasRows[0].id}` : "/truenas",
         }]
       : []),
+    ...MONITOR_TYPES.flatMap((type) => {
+      const list = rows.filter((row) => row.type === type);
+      if (list.length === 0) return [];
+      return [{ label: systemTypeLabel(t, type), icon: systemTypeIcon(type), to: monitorHome(type, list) }];
+    }),
   ];
 
   const pages = [
-    { label: t("nav.overview"), icon: Home, to: "/" },
+    { label: t("nav.overview"), icon: Home, to: "/overview" },
     { label: t("nav.health"), icon: Activity, to: "/health", requires: RES.health },
     { label: t("nav.tools"), icon: Wrench, to: "/tools" },
     { label: t("tools.editor.title"), icon: FileCode2, to: "/tools/editor" },
     { label: t("tools.files.title"), icon: FolderOpen, to: "/tools/files" },
+    { label: t("tools.sftp.title"), icon: FolderSync, to: "/tools/sftp" },
     { label: t("nav.history"), icon: ChartSpline, to: "/history" },
     { label: t("nav.alerts"), icon: BellRing, to: "/alerts" },
     ...(backupsVisible ? [{ label: t("nav.backups"), icon: DatabaseBackup, to: "/backups" }] : []),
@@ -128,21 +136,22 @@ export function CommandPalette({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] animate-[hh-fade-in_150ms_var(--ease-out-quick)]" />
+        <DialogPrimitive.Overlay className="bg-scrim fixed inset-0 z-40 animate-[hh-fade-in_120ms_var(--ease-out-quick)]" />
         <DialogPrimitive.Content className="fixed top-[18vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 focus:outline-none">
           <DialogPrimitive.Title className="sr-only">{t("palette.hint")}</DialogPrimitive.Title>
           <Command
-            className="bg-overlay border-edge overflow-hidden rounded-xl border shadow-3 animate-[hh-pop-in_160ms_var(--ease-out-quick)]"
+            className="bg-overlay border-edge overflow-hidden rounded-xl border shadow-overlay animate-[hh-pop-in_120ms_var(--ease-out-quick)]"
             loop
           >
             <Command.Input
               autoFocus
+              data-focus-ring="none"
               placeholder={t("palette.placeholder")}
               className="text-fg placeholder:text-fg-subtle border-edge h-12 w-full border-b bg-transparent px-4 text-sm focus:outline-none"
             />
             <Command.List className="max-h-80 overflow-y-auto p-2">
               <Command.Empty className="text-fg-subtle px-3 py-8 text-center text-sm">
-                {t("palette.empty", { query: "" })}
+                {t("palette.noResults")}
               </Command.Empty>
 
               <Command.Group
@@ -170,15 +179,17 @@ export function CommandPalette({
                     {t("users.add")}
                   </PaletteItem>
                 )}
-                <PaletteItem
-                  icon={theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-                  onSelect={() => {
-                    setTheme(theme === "dark" ? "light" : "dark");
-                    onOpenChange(false);
-                  }}
-                >
-                  {theme === "dark" ? t("theme.light") : t("theme.dark")}
-                </PaletteItem>
+                {!GLASS && (
+                  <PaletteItem
+                    icon={theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                    onSelect={() => {
+                      setTheme(theme === "dark" ? "light" : "dark");
+                      onOpenChange(false);
+                    }}
+                  >
+                    {theme === "dark" ? t("theme.light") : t("theme.dark")}
+                  </PaletteItem>
+                )}
                 <PaletteItem
                   icon={<LogOut className="size-4" />}
                   onSelect={() => {

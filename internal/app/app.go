@@ -28,27 +28,39 @@ import (
 	"github.com/TheOriUHD/homehub/internal/convert"
 	"github.com/TheOriUHD/homehub/internal/db"
 	"github.com/TheOriUHD/homehub/internal/dbdump"
+	"github.com/TheOriUHD/homehub/internal/grab"
 	"github.com/TheOriUHD/homehub/internal/httpserver"
 	"github.com/TheOriUHD/homehub/internal/integration"
 	"github.com/TheOriUHD/homehub/internal/integrations/adguard"
 	"github.com/TheOriUHD/homehub/internal/integrations/amp"
 	"github.com/TheOriUHD/homehub/internal/integrations/aperture"
 	"github.com/TheOriUHD/homehub/internal/integrations/caddy"
+	"github.com/TheOriUHD/homehub/internal/integrations/cloudflared"
 	"github.com/TheOriUHD/homehub/internal/integrations/dbsql"
 	"github.com/TheOriUHD/homehub/internal/integrations/docker"
+	"github.com/TheOriUHD/homehub/internal/integrations/forgejo"
+	"github.com/TheOriUHD/homehub/internal/integrations/grafana"
 	"github.com/TheOriUHD/homehub/internal/integrations/homeassistant"
 	"github.com/TheOriUHD/homehub/internal/integrations/minecraft"
 	"github.com/TheOriUHD/homehub/internal/integrations/mongodb"
 	"github.com/TheOriUHD/homehub/internal/integrations/moonraker"
+	"github.com/TheOriUHD/homehub/internal/integrations/ntfy"
 	"github.com/TheOriUHD/homehub/internal/integrations/patchpilot"
+	"github.com/TheOriUHD/homehub/internal/integrations/pbs"
 	"github.com/TheOriUHD/homehub/internal/integrations/pihole"
+	"github.com/TheOriUHD/homehub/internal/integrations/pocketid"
+	"github.com/TheOriUHD/homehub/internal/integrations/postgresql"
+	"github.com/TheOriUHD/homehub/internal/integrations/prometheus"
 	"github.com/TheOriUHD/homehub/internal/integrations/proxmox"
+	"github.com/TheOriUHD/homehub/internal/integrations/switchui"
 	"github.com/TheOriUHD/homehub/internal/integrations/tailscale"
 	"github.com/TheOriUHD/homehub/internal/integrations/truenas"
+	"github.com/TheOriUHD/homehub/internal/integrations/unraid"
+	"github.com/TheOriUHD/homehub/internal/integrations/uptimekuma"
 	"github.com/TheOriUHD/homehub/internal/jobs"
-	"github.com/TheOriUHD/homehub/internal/mctex"
 	"github.com/TheOriUHD/homehub/internal/metrics"
 	"github.com/TheOriUHD/homehub/internal/notify"
+	"github.com/TheOriUHD/homehub/internal/pve"
 	"github.com/TheOriUHD/homehub/internal/rbac"
 	"github.com/TheOriUHD/homehub/internal/settings"
 	"github.com/TheOriUHD/homehub/internal/signals"
@@ -79,14 +91,18 @@ func Run(ctx context.Context) error {
 		logger.Info("trusting reverse-proxy headers", "networks", len(cfg.TrustedProxies))
 	}
 
-	if err := db.Migrate(ctx, cfg.DatabaseURL, logger); err != nil {
-		return err
-	}
+	// Connect first: it is the step that waits for a database still starting
+	// (a container or postgresql.service racing the app at boot). Migrating
+	// first would fail on the very first refused connection and never reach
+	// the wait.
 	pool, err := db.Connect(ctx, cfg.DatabaseURL, logger)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
+	if err := db.Migrate(ctx, cfg.DatabaseURL, logger); err != nil {
+		return err
+	}
 
 	st := store.New(pool)
 	// Register the store as the trust-on-first-use host-key backend for the
@@ -104,8 +120,24 @@ func Run(ctx context.Context) error {
 	auditSvc := audit.New(st, logger)
 	engine := rbac.NewEngine(st)
 	authSvc := auth.New(st, v, auditSvc, settingsSvc, logger)
+	authSvc.UseSetupGate(auth.NewSetupGate(cfg.DataDir, logger))
+	if n, err := st.CountUsers(ctx); err == nil && n == 0 {
+		// Print the token now, so it is in the log the admin is already
+		// watching while the service starts.
+		if err := authSvc.SetupGate().Ensure(); err != nil {
+			return fmt.Errorf("prepare setup token: %w", err)
+		}
+	}
 	jobEngine := jobs.New(st, logger, 4)
-	registerMaintenance(jobEngine, st, logger)
+	// Anything still "running" belongs to the process that just stopped; its
+	// worker is gone, so the row would otherwise read as running forever.
+	if n, err := jobEngine.RecoverInterrupted(ctx); err != nil {
+		logger.Error("failing interrupted jobs", "error", err)
+	} else if n > 0 {
+		logger.Warn("marked jobs interrupted by restart as failed", "count", n)
+	}
+	configureJobKinds(jobEngine)
+	registerMaintenance(jobEngine, st, settingsSvc, logger)
 
 	hub := ws.NewHub(logger, func(ctx context.Context, userID uuid.UUID, viewAsRole *uuid.UUID, topic string) bool {
 		return authorizeTopic(ctx, engine, st, userID, viewAsRole, topic)
@@ -151,6 +183,17 @@ func Run(ctx context.Context) error {
 	manager.Register(caddy.Driver{})
 	manager.Register(aperture.Driver{})
 	manager.Register(moonraker.Driver{})
+	manager.Register(pbs.Driver{})
+	manager.Register(postgresql.Driver{})
+	manager.Register(unraid.Driver{})
+	manager.Register(forgejo.Driver{})
+	manager.Register(prometheus.Driver{})
+	manager.Register(grafana.Driver{})
+	manager.Register(uptimekuma.Driver{})
+	manager.Register(ntfy.Driver{})
+	manager.Register(pocketid.Driver{})
+	manager.Register(cloudflared.Driver{})
+	manager.Register(switchui.Driver{Store: st, Logger: logger})
 	mcRegistry := minecraft.NewRegistry(st, v, logger)
 	mcRegistry.Publish = func(instanceID uuid.UUID, resource string, event string, data any) {
 		// Coarse subscribe topic (the network), but delivered only to clients
@@ -167,6 +210,17 @@ func Run(ctx context.Context) error {
 	// registry owns onboarding, runs, and the per-fleet orchestrator key.
 	ppRegistry := patchpilot.NewRegistry(st, v, logger)
 	ppRegistry.SetJobs(jobEngine)
+	ppRegistry.PVE = func(id uuid.UUID) (*pve.Client, error) {
+		conn, err := manager.Connection(id)
+		if err != nil {
+			return nil, err
+		}
+		pc, ok := conn.(*proxmox.Conn)
+		if !ok {
+			return nil, errors.New("that integration is not Proxmox")
+		}
+		return pc.Client, nil
+	}
 	ppRegistry.Publish = func(instanceID uuid.UUID, event string, data any) {
 		hub.Publish("integration:"+patchpilot.TypeID+"/"+instanceID.String(),
 			map[string]any{"event": event, "data": data})
@@ -239,6 +293,8 @@ func Run(ctx context.Context) error {
 	if err := st.RecoverPatchpilotRuns(ctx); err != nil {
 		logger.Error("recovering interrupted patchpilot runs failed", "error", err)
 	}
+	// A run whose reboot took HomeHub down with it is finished, not failed.
+	ppRegistry.ResumeRebootHandoffs(ctx)
 
 	backupSvc := backup.NewService(st, v, cfg.DatabaseURL, cfg.DataDir, logger)
 	if n, err := st.SweepStaleBackupRuns(ctx); err != nil {
@@ -283,7 +339,8 @@ func Run(ctx context.Context) error {
 	})
 
 	// Universal file converter: runs untrusted uploads through ffmpeg/
-	// ImageMagick/libraw/pandoc privilege-dropped as nobody. One job per batch
+	// ImageMagick/libraw/pandoc sandboxed (dropped to nobody as root, in a
+	// namespace sandbox otherwise; refused if neither works). One job per batch
 	// (never retried), an hourly reaper, and a startup sweep of interrupted work.
 	convertSvc := convert.NewService(st, cfg.DataDir, logger,
 		func(userID uuid.UUID, topic string, data any) { hub.PublishUser(userID, topic, data) },
@@ -295,8 +352,23 @@ func Run(ctx context.Context) error {
 	jobEngine.Register(convert.JobKindCleanup, convertSvc.RunCleanup)
 	convertSvc.SweepOnStartup(ctx)
 
+	// Link downloader: yt-dlp / gallery-dl behind a guarded loopback proxy,
+	// then ffmpeg to make every file phone-ready. It runs its own small worker
+	// pool so a paste of many links cannot starve the shared job workers.
+	grabSvc, err := grab.NewService(st, cfg.DataDir, logger,
+		func(userID uuid.UUID, topic string, data any) { hub.PublishUser(userID, topic, data) })
+	if err != nil {
+		logger.Error("downloader unavailable", "error", err)
+	} else {
+		defer grabSvc.Close()
+		grabSvc.Start(ctx)
+	}
+
 	apiServer := api.NewServer(st, authSvc, engine, auditSvc, settingsSvc, jobEngine, hub, v,
 		manager, metricsSvc, termMgr, backupSvc, mcRegistry, ppRegistry, convertSvc, companion.FS(), cfg.DataDir, logger)
+	if grabSvc != nil {
+		apiServer.SetGrab(grabSvc)
+	}
 
 	// Calendar: local + CalDAV + ICS/trash feeds; upstreams re-sync on a
 	// 15-minute cadence.
@@ -336,6 +408,7 @@ func Run(ctx context.Context) error {
 	flushRecoveries = apiServer.FlushRecoveries
 	flushDigest = apiServer.FlushDigest
 	handler := httpserver.Handler(httpserver.Deps{
+		DataDir:  cfg.DataDir,
 		Logger:   logger,
 		Auth:     authSvc,
 		API:      apiServer,
@@ -345,13 +418,15 @@ func Run(ctx context.Context) error {
 		MC:       mcRegistry,
 		UI:       web.UI(),
 		Helper:   helper.FS(),
-		MCTexDir: mctex.Dir(cfg.DataDir),
 	})
 	server := httpserver.NewServer(cfg.HTTPAddr, handler)
 
 	jobsCtx, stopJobs := context.WithCancel(context.Background())
 	defer stopJobs()
 	jobEngine.Start(jobsCtx)
+	go apiServer.RunLandingProbes(jobsCtx)
+	go apiServer.RunLandingUptime(jobsCtx)
+	go apiServer.RunSFTP(jobsCtx)
 	if err := ensureMaintenanceSchedule(ctx, st); err != nil {
 		logger.Warn("could not ensure maintenance schedule", "error", err)
 	}
@@ -400,8 +475,8 @@ func authorizeTopic(ctx context.Context, engine *rbac.Engine, st *store.Store, u
 		// identity alone), so the live stream matches: anyone signed in who
 		// can read a calendar hears when one changes.
 		return true
-	case topic == "convert":
-		// Personal converter progress — delivered per-user via PublishUser.
+	case topic == "convert", topic == api.GrabTopic:
+		// Personal converter and downloader progress — delivered per-user via PublishUser.
 		return true
 	case topic == "signals":
 		// The global signal stream — one homelab, one truth; identity is the
@@ -478,8 +553,32 @@ func statusNotifier(engine *rbac.Engine, notifySvc *notify.Service) func(integra
 	}
 }
 
+// configureJobKinds sets the time limit and "one at a time per target" rule
+// for the kinds that need more than the defaults (an hour, no dedup).
+// Scheduled kinds are deduplicated per schedule by the engine itself.
+func configureJobKinds(e *jobs.Engine) {
+	// Backups stream a full database dump and the data dir to a remote
+	// target; restores replay it. Two of either for the same target at once
+	// only fight over the same files.
+	e.Configure("backup.app", jobs.KindOptions{Timeout: 3 * time.Hour, DedupKey: jobs.TargetKey("targetId")})
+	e.Configure("backup.restore", jobs.KindOptions{Timeout: 3 * time.Hour, DedupKey: jobs.TargetKey()})
+	e.Configure("db.dump", jobs.KindOptions{Timeout: 3 * time.Hour, DedupKey: jobs.TargetKey("integrationId", "database", "targetId")})
+	// A pull/recreate/redeploy of the same container or stack while one is
+	// in flight would race the first one's container swap.
+	dockerTarget := jobs.TargetKey("integrationId", "container", "project", "reference")
+	for _, kind := range []string{docker.JobPull, docker.JobRecreate, docker.JobRedeploy} {
+		e.Configure(kind, jobs.KindOptions{Timeout: time.Hour, DedupKey: dockerTarget})
+	}
+	// One batch can hold many videos at up to 15 minutes each; the per-file
+	// limits inside the converter are the real bound.
+	e.Configure(convert.JobKindBatch, jobs.KindOptions{Timeout: 12 * time.Hour})
+	// Delivery hits one external webhook, mail server or bot, none of which
+	// set their own deadline; five minutes is far past any healthy send.
+	e.Configure("notify.deliver", jobs.KindOptions{Timeout: 5 * time.Minute})
+}
+
 // registerMaintenance binds the recurring housekeeping job.
-func registerMaintenance(engine *jobs.Engine, st *store.Store, logger *slog.Logger) {
+func registerMaintenance(engine *jobs.Engine, st *store.Store, settingsSvc *settings.Service, logger *slog.Logger) {
 	engine.Register("maintenance.cleanup", func(ctx context.Context, _ json.RawMessage) error {
 		if n, err := st.CleanupSessions(ctx); err != nil {
 			return fmt.Errorf("cleanup sessions: %w", err)
@@ -516,6 +615,20 @@ func registerMaintenance(engine *jobs.Engine, st *store.Store, logger *slog.Logg
 			return fmt.Errorf("prune notifications: %w", err)
 		} else if n > 0 {
 			logger.Info("pruned notifications", "count", n)
+		}
+		// History that otherwise grows for the life of the install: the
+		// audit trail and PatchPilot runs with their captured apt/dnf output.
+		// Windows are admin settings (defaults 365 and 90 days).
+		auditKeep, patchpilotKeep := settingsSvc.HistoryRetention(ctx)
+		if n, err := st.PruneAudit(ctx, auditKeep); err != nil {
+			return fmt.Errorf("prune audit log: %w", err)
+		} else if n > 0 {
+			logger.Info("pruned audit log past retention", "count", n, "days", int(auditKeep.Hours()/24))
+		}
+		if n, err := st.PrunePatchpilotRuns(ctx, patchpilotKeep); err != nil {
+			return fmt.Errorf("prune patchpilot runs: %w", err)
+		} else if n > 0 {
+			logger.Info("pruned patchpilot run history", "count", n, "days", int(patchpilotKeep.Hours()/24))
 		}
 		return nil
 	})

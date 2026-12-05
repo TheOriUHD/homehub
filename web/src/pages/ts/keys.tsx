@@ -2,16 +2,15 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { KeyRound, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { api, isApiError, unwrap, type TsCreatedKey, type TsKey } from "@/lib/api";
 import { useIntegrations } from "@/lib/systems";
 import { Switch } from "@/ui/switch";
-import { CardBody } from "@/ui/card";
 import { useAuth } from "@/lib/auth";
 import { formatRelative } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
+import { Badge, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
-import { Card } from "@/ui/card";
+import { Card, CardBody } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
@@ -52,8 +51,8 @@ export function TsKeysPage() {
       <AutoRenewCard instanceId={instanceId} configurable={configurable} />
       {configurable && (
         <div className="flex justify-end">
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-3.5" />
+          <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            <Plus className="size-4" />
             {t("ts.keys.create")}
           </Button>
         </div>
@@ -61,28 +60,26 @@ export function TsKeysPage() {
 
       {rows.length === 0 ? (
         <Card>
-          <EmptyState icon={KeyRound} title={t("ts.keys.emptyTitle")} body={t("ts.keys.emptyBody")} />
+          <EmptyState title={t("ts.keys.emptyTitle")} body={t("ts.keys.emptyBody")} />
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>{t("ts.keys.description")}</TH>
-                  <TH>{t("ts.keys.properties")}</TH>
-                  <TH>{t("ts.keys.createdCol")}</TH>
-                  <TH>{t("ts.keys.expires")}</TH>
-                  <TH aria-label={t("common.actions")} />
-                </TR>
-              </THead>
-              <TBody>
-                {rows.map((k) => (
-                  <KeyRow key={k.id} instanceId={instanceId} row={k} configurable={configurable} />
-                ))}
-              </TBody>
-            </Table>
-          </div>
+        <Card className="overflow-hidden">
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("ts.keys.description")}</TH>
+                <TH>{t("ts.keys.properties")}</TH>
+                <TH>{t("ts.keys.createdCol")}</TH>
+                <TH>{t("ts.keys.expires")}</TH>
+                <TH aria-label={t("common.actions")} />
+              </TR>
+            </THead>
+            <TBody>
+              {rows.map((k) => (
+                <KeyRow key={k.id} instanceId={instanceId} row={k} configurable={configurable} />
+              ))}
+            </TBody>
+          </Table>
         </Card>
       )}
 
@@ -139,35 +136,32 @@ function KeyRow({
       <TR>
         <TD>
           <div className="flex items-center gap-2">
-            <KeyRound className="text-fg-muted size-4 shrink-0" />
-            <div className="min-w-0">
+            <div className="min-w-0 py-0.5">
               <p className="text-fg truncate font-medium">{row.description || t("ts.keys.noDescription")}</p>
-              <p className="text-fg-muted truncate font-mono text-[11.5px]">{row.id}</p>
+              <p className="text-fg-muted truncate font-mono text-xs">{row.id}</p>
             </div>
             {revoked ? (
-              <Badge tone="danger">{t("ts.keys.revoked")}</Badge>
+              <StatusText tone="danger">{t("ts.keys.revoked")}</StatusText>
             ) : row.invalid ? (
-              <Badge tone="neutral">{t("ts.keys.expired")}</Badge>
+              <StatusText tone="neutral">{t("ts.keys.expired")}</StatusText>
             ) : null}
           </div>
         </TD>
         <TD>
           <span className="flex flex-wrap gap-1">
-            {row.reusable && <Badge tone="info">{t("ts.keys.reusable")}</Badge>}
-            {row.ephemeral && <Badge tone="neutral">{t("ts.keys.ephemeral")}</Badge>}
-            {row.preauthorized && <Badge tone="success">{t("ts.keys.preauthorized")}</Badge>}
+            {row.reusable && <Badge>{t("ts.keys.reusable")}</Badge>}
+            {row.ephemeral && <Badge>{t("ts.keys.ephemeral")}</Badge>}
+            {row.preauthorized && <Badge>{t("ts.keys.preauthorized")}</Badge>}
             {row.tags.map((tag) => (
-              <Badge key={tag} tone="neutral">
-                {tag.replace(/^tag:/, "")}
-              </Badge>
+              <Badge key={tag}>{tag.replace(/^tag:/, "")}</Badge>
             ))}
           </span>
         </TD>
         <TD>
-          <span className="text-fg-muted text-[13px]">{row.created ? formatRelative(row.created) : "—"}</span>
+          <span className="text-fg-muted whitespace-nowrap">{row.created ? formatRelative(row.created) : "—"}</span>
         </TD>
         <TD>
-          <span className="text-fg-muted text-[13px]">{row.expires ? formatRelative(row.expires) : "—"}</span>
+          <span className="text-fg-muted whitespace-nowrap">{row.expires ? formatRelative(row.expires) : "—"}</span>
         </TD>
         <TD>
           {configurable && !revoked && !row.invalid && (
@@ -292,9 +286,9 @@ function CreatedKeyDialog({ createdKey, onClose }: { createdKey: TsCreatedKey; o
         }
       >
         <div className="space-y-3">
-          <p className="text-fg-muted text-[13px]">{t("ts.keys.createdBody")}</p>
-          <div className="border-edge bg-surface flex items-center gap-2 rounded-lg border px-3 py-2">
-            <code className="min-w-0 flex-1 break-all font-mono text-[12.5px]">{createdKey.key}</code>
+          <p className="text-fg-muted text-sm">{t("ts.keys.createdBody")}</p>
+          <div className="border-edge bg-surface flex items-center gap-2 rounded-md border px-3 py-2">
+            <code className="min-w-0 flex-1 font-mono text-xs break-all">{createdKey.key}</code>
             <CopyButton value={createdKey.key} />
           </div>
         </div>
@@ -305,7 +299,7 @@ function CreatedKeyDialog({ createdKey, onClose }: { createdKey: TsCreatedKey; o
 
 /**
  * AutoRenewCard toggles automatic renewal of the API access token HomeHub
- * itself uses — an info notification each day of the final week, and a
+ * itself uses: an info notification each day of the final week, and a
  * self-rotation one day before expiry. Stored on the integration config.
  */
 function AutoRenewCard({ instanceId, configurable }: { instanceId: string; configurable: boolean }) {
@@ -339,8 +333,8 @@ function AutoRenewCard({ instanceId, configurable }: { instanceId: string; confi
     <Card>
       <CardBody className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-fg text-[14px] font-medium">{t("ts.keys.autoRenewTitle")}</p>
-          <p className="text-fg-muted text-[13px]">{t("ts.keys.autoRenewBody")}</p>
+          <p className="text-fg text-base font-semibold">{t("ts.keys.autoRenewTitle")}</p>
+          <p className="text-fg-muted text-xs">{t("ts.keys.autoRenewBody")}</p>
         </div>
         <Switch
           checked={enabled}

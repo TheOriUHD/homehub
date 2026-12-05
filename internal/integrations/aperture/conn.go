@@ -72,6 +72,18 @@ type Camera struct {
 	SortOrder       int    `json:"sortOrder"`
 	RetentionDays   int    `json:"retentionDays"`
 	MotionDetection bool   `json:"motionDetection"`
+	AudioDetection  bool   `json:"audioDetection"`
+	// Online: video is arriving (absent upstream when disabled or unknown).
+	Online       *bool `json:"online"`
+	RecordingNow *bool `json:"recordingNow"`
+	// Recording ceilings; 0 keeps what the camera sends.
+	RecordHeight int    `json:"recordHeight"`
+	RecordFps    int    `json:"recordFps"`
+	Vendor       string `json:"vendor"`
+}
+
+type versionResponse struct {
+	ServerVersion string `json:"serverVersion"`
 }
 
 // StreamToken is /cameras/{id}/stream-token: 5 minutes, one camera.
@@ -84,7 +96,7 @@ type StreamToken struct {
 // ---- connection with server-side caches -------------------------------------
 
 // Cache TTLs sized to the doc's recommendation, comfortably inside the
-// burst-40 / refill-20-per-minute token bucket.
+// token owner's burst-40 / refill-20-per-second bucket.
 const (
 	statusTTL  = 10 * time.Second
 	storageTTL = 60 * time.Second
@@ -107,10 +119,13 @@ type Conn struct {
 	storage cached[*Storage]
 	bitrate cached[[]BitrateBucket]
 	cameras cached[[]Camera]
+	version cached[string]
+
+	media *mediaCaches
 }
 
 func newConn(inst integration.Instance, c *client, deps integration.Deps) *Conn {
-	return &Conn{inst: inst, client: c, deps: deps}
+	return &Conn{inst: inst, client: c, deps: deps, media: newMediaCaches()}
 }
 
 func (c *Conn) Close() {}
@@ -179,6 +194,17 @@ func (c *Conn) Cameras(ctx context.Context) ([]Camera, error) {
 		}
 		sort.SliceStable(out, func(i, j int) bool { return out[i].SortOrder < out[j].SortOrder })
 		return out, nil
+	})
+}
+
+// ServerVersion is Aperture's build, from the public /version (cached).
+func (c *Conn) ServerVersion(ctx context.Context) (string, error) {
+	return fetchCached(ctx, c, &c.version, camerasTTL, func(ctx context.Context) (string, error) {
+		var out versionResponse
+		if err := c.client.get(ctx, "/version", &out); err != nil {
+			return "", err
+		}
+		return out.ServerVersion, nil
 	})
 }
 

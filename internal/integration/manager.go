@@ -254,7 +254,7 @@ func (m *Manager) run(ctx context.Context, r *runner, d Driver, inst Instance) {
 	for ctx.Err() == nil {
 		m.transition(ctx, r, inst, StatusConnecting, "")
 
-		openCtx, cancel := context.WithTimeout(ctx, upstreamCallTime)
+		openCtx, cancel := context.WithTimeout(ctx, UpstreamCallTime)
 		// Resolved per attempt rather than once at startup, so editing the
 		// registry host takes effect on the next reconnect.
 		attempt, attemptDeps, err := m.bindSSHHost(openCtx, inst, deps)
@@ -278,7 +278,7 @@ func (m *Manager) run(ctx context.Context, r *runner, d Driver, inst Instance) {
 		// Open built a connection, but only its own health verdict decides the
 		// status: inbound drivers (companion-style) open successfully while the
 		// upstream still has to call in, and report pending/unreachable here.
-		hctx, hcancel := context.WithTimeout(ctx, upstreamCallTime)
+		hctx, hcancel := context.WithTimeout(ctx, UpstreamCallTime)
 		h := conn.Health(hctx)
 		hcancel()
 		if h.Status == StatusUnreachable {
@@ -327,7 +327,7 @@ func (m *Manager) watch(ctx context.Context, r *runner, inst Instance, conn Conn
 			return
 		case <-r.kick:
 			// An inbound upstream just bound or dropped — re-check now.
-			hctx, cancel := context.WithTimeout(ctx, upstreamCallTime)
+			hctx, cancel := context.WithTimeout(ctx, UpstreamCallTime)
 			h := conn.Health(hctx)
 			cancel()
 			switch h.Status {
@@ -338,7 +338,7 @@ func (m *Manager) watch(ctx context.Context, r *runner, inst Instance, conn Conn
 				m.transition(ctx, r, inst, h.Status, h.Message)
 			}
 		case <-healthTick.C:
-			hctx, cancel := context.WithTimeout(ctx, upstreamCallTime)
+			hctx, cancel := context.WithTimeout(ctx, UpstreamCallTime)
 			h := conn.Health(hctx)
 			cancel()
 			switch h.Status {
@@ -355,7 +355,7 @@ func (m *Manager) watch(ctx context.Context, r *runner, inst Instance, conn Conn
 }
 
 func (m *Manager) collect(ctx context.Context, inst Instance, conn Connection) {
-	cctx, cancel := context.WithTimeout(ctx, upstreamCallTime)
+	cctx, cancel := context.WithTimeout(ctx, UpstreamCallTime)
 	samples, err := conn.Collect(cctx)
 	cancel()
 	if err != nil {

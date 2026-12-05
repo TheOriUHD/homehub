@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/ui/confirm";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
+import { Table, TBody, TD, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { Tooltip } from "@/ui/tooltip";
 import { dnsResource, useDnsInstances } from "./module";
@@ -115,7 +116,7 @@ export function DnsListsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={selected} onValueChange={setInstanceId}>
-          <SelectTrigger className="w-52" aria-label={t("dns.instance")}>
+          <SelectTrigger className="w-52 [&>span]:truncate" aria-label={t("dns.instance")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -145,7 +146,7 @@ export function DnsListsPage() {
             </Select>
             <Input
               placeholder={t("dns.lists.domainPlaceholder")}
-              className="min-w-48 flex-1 font-mono text-[13px]"
+              className="min-w-48 flex-1 font-mono text-xs"
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
               onKeyDown={(e) => {
@@ -176,7 +177,7 @@ export function DnsListsPage() {
         </Card>
       ) : (entries.data!.length === 0 && !canConfigure) ? (
         <Card>
-          <EmptyState icon={ListChecks} title={t("dns.lists.empty.title")} body={t("dns.lists.empty.body")} />
+          <EmptyState icon={ListChecks} title={t("dns.lists.empty.title")} />
         </Card>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -231,38 +232,38 @@ function ListSection({
         title={t(`dns.lists.sections.${type}`)}
         description={t("dns.lists.entryCount", { count: entries.length })}
       />
-      <CardBody className="px-0 py-0">
-        {entries.length === 0 ? (
-          <p className="text-fg-subtle px-5 py-8 text-center text-[13px]">{t("dns.lists.sectionEmpty")}</p>
-        ) : (
-          <ul>
+      {entries.length === 0 ? (
+        <p className="text-fg-muted px-4 py-8 text-center text-sm">{t("dns.lists.sectionEmpty")}</p>
+      ) : (
+        <Table className="table-fixed">
+          <TBody>
             {entries.map((entry) => (
-              <li
-                key={`${entry.type}-${entry.id}-${entry.domain}`}
-                className="border-edge flex items-center gap-3 border-b px-5 py-2.5 last:border-b-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-fg truncate font-mono text-[13px]">{entry.domain}</p>
-                  {entry.comment && <p className="text-fg-subtle truncate text-xs">{entry.comment}</p>}
-                </div>
-                {!entry.enabled && <Badge tone="neutral">{t("common.disabled")}</Badge>}
+              <TR key={`${entry.type}-${entry.id}-${entry.domain}`}>
+                <TD className="pl-4">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-fg truncate font-mono text-xs" title={entry.domain}>
+                        {entry.domain}
+                      </p>
+                      {entry.comment && <p className="text-fg-muted truncate text-xs">{entry.comment}</p>}
+                    </div>
+                    {!entry.enabled && <Badge tone="neutral">{t("common.disabled")}</Badge>}
+                  </div>
+                </TD>
                 {canConfigure && (
-                  <Tooltip label={t("common.delete")}>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("common.delete")}
-                      onClick={() => onRemove(entry)}
-                    >
-                      <Trash2 className="text-danger size-4" />
-                    </Button>
-                  </Tooltip>
+                  <TD className="w-11 pr-3 pl-0 text-right">
+                    <Tooltip label={t("common.delete")}>
+                      <Button variant="ghost" size="sm" aria-label={t("common.delete")} onClick={() => onRemove(entry)}>
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </Tooltip>
+                  </TD>
                 )}
-              </li>
+              </TR>
             ))}
-          </ul>
-        )}
-      </CardBody>
+          </TBody>
+        </Table>
+      )}
     </Card>
   );
 }

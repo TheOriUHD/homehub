@@ -45,6 +45,11 @@ type Server struct {
 	backups []*backupJob
 	tickets map[string]*consoleTicket
 	pstart  int
+
+	quorate   bool
+	offline   map[string]bool // node names /cluster/status reports offline
+	failTasks map[string]string // task type -> exit status of the next such task
+	repl      []*replicationJob
 }
 
 type node struct {
@@ -78,6 +83,7 @@ type guest struct {
 	started  time.Time
 	config   map[string]any
 	snaps    []*snapshot
+	ha       bool // HA restarts it by itself after it stops
 }
 
 type snapshot struct {
@@ -121,6 +127,8 @@ func New(opts Options) *Server {
 		guests:    map[int]*guest{},
 		byUPID:    map[string]*task{},
 		tickets:   map[string]*consoleTicket{},
+		quorate:   true,
+		failTasks: map[string]string{},
 	}
 	s.seedState(opts)
 	return s

@@ -34,12 +34,29 @@ type PatchpilotHost struct {
 	LastRunAt      *time.Time `db:"last_run_at"`
 	CreatedAt      time.Time  `db:"created_at"`
 	UpdatedAt      time.Time  `db:"updated_at"`
+
+	// The Proxmox guest behind this host. Nil for nodes, the Pi and anything
+	// else outside Proxmox. The node is deliberately absent: HA moves guests.
+	PVEIntegrationID *uuid.UUID `db:"pve_integration_id"`
+	PVEKind          *string    `db:"pve_kind"`
+	PVEVMID          *int       `db:"pve_vmid"`
+	SnapshotEnabled  bool       `db:"snapshot_enabled"`
+	HealthURL        string     `db:"health_url"`
+	HealthPort       int        `db:"health_port"`
+	IsSelf           bool       `db:"is_self"`
+}
+
+// PVELinked reports whether the host has a usable link to a Proxmox guest.
+// Deleting the Proxmox integration nulls the integration id alone, so that is
+// part of the check.
+func (h PatchpilotHost) PVELinked() bool {
+	return h.PVEIntegrationID != nil && h.PVEKind != nil && h.PVEVMID != nil
 }
 
 const ppHostCols = `id, integration_id, name, hostname, ssh_port, ssh_user, host_type, host_key,
 	package_manager, os_pretty, arch, is_proxmox, critical, enabled, auto_reboot, notes,
 	updates_pending, reboot_required, last_checked_at, last_run_status, last_run_at, created_at, updated_at,
-	ssh_host_id`
+	ssh_host_id, pve_integration_id, pve_kind, pve_vmid, snapshot_enabled, health_url, health_port, is_self`
 
 func (s *Store) ListPatchpilotHosts(ctx context.Context, integrationID uuid.UUID) ([]PatchpilotHost, error) {
 	return scanMany[PatchpilotHost](s.pool.Query(ctx,
@@ -119,6 +136,25 @@ func (s *Store) UpdatePatchpilotHost(ctx context.Context, id uuid.UUID, name str
 		returning `+ppHostCols, id, name, enabled, autoReboot, critical, notes))
 }
 
+// SetPatchpilotHostChecks writes the post-patch settings of a host.
+func (s *Store) SetPatchpilotHostChecks(ctx context.Context, id uuid.UUID, snapshotEnabled bool, healthURL string, healthPort int, isSelf bool) (*PatchpilotHost, error) {
+	return scanOne[PatchpilotHost](s.pool.Query(ctx, `
+		update patchpilot_hosts
+		set snapshot_enabled = $2, health_url = $3, health_port = $4, is_self = $5, updated_at = now()
+		where id = $1
+		returning `+ppHostCols, id, snapshotEnabled, healthURL, healthPort, isSelf))
+}
+
+// SetPatchpilotHostGuest links a host to a Proxmox guest, or clears the link
+// (all nil).
+func (s *Store) SetPatchpilotHostGuest(ctx context.Context, id uuid.UUID, integrationID *uuid.UUID, kind *string, vmid *int) (*PatchpilotHost, error) {
+	return scanOne[PatchpilotHost](s.pool.Query(ctx, `
+		update patchpilot_hosts
+		set pve_integration_id = $2, pve_kind = $3, pve_vmid = $4, updated_at = now()
+		where id = $1
+		returning `+ppHostCols, id, integrationID, kind, vmid))
+}
+
 // SetPatchpilotHostSnapshot records the latest dry-run/run outcome for the grid.
 func (s *Store) SetPatchpilotHostSnapshot(ctx context.Context, id uuid.UUID, pending int, rebootRequired bool, checkedAt time.Time) error {
 	_, err := s.pool.Exec(ctx, `
@@ -157,16 +193,26 @@ type PatchpilotSchedule struct {
 	CronExpr       string     `db:"cron_expr"`
 	Enabled        bool       `db:"enabled"`
 	SuppressReboot bool       `db:"suppress_reboot"`
+	StopOnFailure  bool       `db:"stop_on_failure"`
 	LastRunAt      *time.Time `db:"last_run_at"`
 	NextRunAt      *time.Time `db:"next_run_at"`
 	LastSkippedAt  *time.Time `db:"last_skipped_at"`
 	LastSkipReason string     `db:"last_skip_reason"`
 	CreatedAt      time.Time  `db:"created_at"`
 	UpdatedAt      time.Time  `db:"updated_at"`
+	// A chained schedule has no cron time: it starts AfterDelayMinutes after
+	// a scheduled run of AfterScheduleID ends in success (see 00051).
+	AfterScheduleID   *uuid.UUID `db:"after_schedule_id"`
+	AfterDelayMinutes int        `db:"after_delay_minutes"`
+	ChainSince        *time.Time `db:"chain_since"`
 }
 
-const ppSchedCols = `id, integration_id, name, cron_expr, enabled, suppress_reboot,
-	last_run_at, next_run_at, last_skipped_at, last_skip_reason, created_at, updated_at`
+// Chained reports whether the schedule follows another instead of a cron time.
+func (sc *PatchpilotSchedule) Chained() bool { return sc.AfterScheduleID != nil }
+
+const ppSchedCols = `id, integration_id, name, cron_expr, enabled, suppress_reboot, stop_on_failure,
+	last_run_at, next_run_at, last_skipped_at, last_skip_reason, created_at, updated_at,
+	after_schedule_id, after_delay_minutes, chain_since`
 
 func (s *Store) ListPatchpilotSchedules(ctx context.Context, integrationID uuid.UUID) ([]PatchpilotSchedule, error) {
 	return scanMany[PatchpilotSchedule](s.pool.Query(ctx,
@@ -182,7 +228,7 @@ func (s *Store) GetPatchpilotSchedule(ctx context.Context, id uuid.UUID) (*Patch
 func (s *Store) DuePatchpilotSchedules(ctx context.Context, now time.Time) ([]PatchpilotSchedule, error) {
 	return scanMany[PatchpilotSchedule](s.pool.Query(ctx,
 		`select `+ppSchedCols+` from patchpilot_schedules
-		 where enabled and next_run_at is not null and next_run_at <= $1`, now))
+		 where enabled and after_schedule_id is null and next_run_at is not null and next_run_at <= $1`, now))
 }
 
 func (s *Store) CreatePatchpilotSchedule(ctx context.Context, sc PatchpilotSchedule, hostIDs []uuid.UUID) (*PatchpilotSchedule, error) {
@@ -192,9 +238,11 @@ func (s *Store) CreatePatchpilotSchedule(ctx context.Context, sc PatchpilotSched
 	}
 	defer tx.Rollback(ctx)
 	row, err := scanOne[PatchpilotSchedule](tx.Query(ctx, `
-		insert into patchpilot_schedules (integration_id, name, cron_expr, enabled, suppress_reboot, next_run_at)
-		values ($1,$2,$3,$4,$5,$6) returning `+ppSchedCols,
-		sc.IntegrationID, sc.Name, sc.CronExpr, sc.Enabled, sc.SuppressReboot, sc.NextRunAt))
+		insert into patchpilot_schedules (integration_id, name, cron_expr, enabled, suppress_reboot, stop_on_failure, next_run_at,
+			after_schedule_id, after_delay_minutes, chain_since)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9, case when $8::uuid is null then null else now() end) returning `+ppSchedCols,
+		sc.IntegrationID, sc.Name, sc.CronExpr, sc.Enabled, sc.SuppressReboot, sc.StopOnFailure, sc.NextRunAt,
+		sc.AfterScheduleID, sc.AfterDelayMinutes))
 	if err != nil {
 		return nil, err
 	}
@@ -219,9 +267,13 @@ func (s *Store) UpdatePatchpilotSchedule(ctx context.Context, id uuid.UUID, sc P
 	defer tx.Rollback(ctx)
 	row, err := scanOne[PatchpilotSchedule](tx.Query(ctx, `
 		update patchpilot_schedules
-		set name=$2, cron_expr=$3, enabled=$4, suppress_reboot=$5, next_run_at=$6, updated_at=now()
+		set name=$2, cron_expr=$3, enabled=$4, suppress_reboot=$5, stop_on_failure=$6, next_run_at=$7,
+			chain_since = case when $8::uuid is null then null
+				when after_schedule_id is distinct from $8::uuid then now() else chain_since end,
+			after_schedule_id=$8, after_delay_minutes=$9, updated_at=now()
 		where id=$1 returning `+ppSchedCols,
-		id, sc.Name, sc.CronExpr, sc.Enabled, sc.SuppressReboot, sc.NextRunAt))
+		id, sc.Name, sc.CronExpr, sc.Enabled, sc.SuppressReboot, sc.StopOnFailure, sc.NextRunAt,
+		sc.AfterScheduleID, sc.AfterDelayMinutes))
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +309,39 @@ func (s *Store) MarkPatchpilotScheduleSkipped(ctx context.Context, id uuid.UUID,
 	_, err := s.pool.Exec(ctx,
 		`update patchpilot_schedules set last_skipped_at=$2, last_skip_reason=$3, updated_at=now() where id=$1`,
 		id, at, reason)
+	return err
+}
+
+// ChainedPatchpilotSchedules returns the enabled schedules that follow another.
+func (s *Store) ChainedPatchpilotSchedules(ctx context.Context) ([]PatchpilotSchedule, error) {
+	return scanMany[PatchpilotSchedule](s.pool.Query(ctx,
+		`select `+ppSchedCols+` from patchpilot_schedules where enabled and after_schedule_id is not null`))
+}
+
+// NextPredecessorRun returns the earliest scheduled run of a schedule that
+// started after since (all of them when since is nil), or nil. Runs a person
+// started by hand do not count: a chain follows the timetable, not a test.
+func (s *Store) NextPredecessorRun(ctx context.Context, scheduleID uuid.UUID, since *time.Time) (*PatchpilotRun, error) {
+	runs, err := scanMany[PatchpilotRun](s.pool.Query(ctx,
+		`select `+ppRunCols+` from patchpilot_runs
+		 where schedule_id=$1 and trigger='scheduled' and ($2::timestamptz is null or started_at > $2)
+		 order by started_at limit 1`, scheduleID, since))
+	if err != nil || len(runs) == 0 {
+		return nil, err
+	}
+	return &runs[0], nil
+}
+
+// MarkPatchpilotChainHandled records that the predecessor run that started at
+// since was acted on: followed (ranAt set) or declined (skipReason set).
+func (s *Store) MarkPatchpilotChainHandled(ctx context.Context, id uuid.UUID, since time.Time, ranAt *time.Time, skipReason string) error {
+	_, err := s.pool.Exec(ctx, `
+		update patchpilot_schedules set chain_since=$2,
+			last_run_at = coalesce($3, last_run_at),
+			last_skipped_at = case when $4 = '' then last_skipped_at else now() end,
+			last_skip_reason = case when $4 = '' then last_skip_reason else $4 end,
+			updated_at=now()
+		where id=$1`, id, since, ranAt, skipReason)
 	return err
 }
 
@@ -334,16 +419,52 @@ func (s *Store) FinishPatchpilotRun(ctx context.Context, id uuid.UUID, status, s
 
 // RecoverPatchpilotRuns flips any run left 'running' (and its host runs) to
 // failed at startup — a crash mid-run must not block future runs forever.
+// The exception is a host whose reboot was already sent (handoffOpen): that
+// restart is most likely the reboot itself taking HomeHub down, so the run
+// stays open for the registry to finish, and only the hosts after it that
+// never started are closed, as skipped.
 func (s *Store) RecoverPatchpilotRuns(ctx context.Context) error {
 	if _, err := s.pool.Exec(ctx, `
+		update patchpilot_host_runs set status='skipped',
+			error_summary='Not started: HomeHub restarted with the reboot of an earlier host in this run', finished_at=now()
+		where status='pending' and run_id in (select run_id from patchpilot_host_runs where `+handoffOpen+`)`); err != nil {
+		return err
+	}
+	// A host that had its snapshot taken may be half patched, so it gets the
+	// same decision as a failed health check. A rollback cut off here is
+	// unknown state: it is reported, and the buttons stay.
+	if _, err := s.pool.Exec(ctx, `
+		update patchpilot_host_runs
+		set health_state='failed', health_detail='Interrupted by a HomeHub restart before the health check'
+		where status='running' and snapshot_state='created' and not (`+handoffOpen+`)`); err != nil {
+		return err
+	}
+	if _, err := s.pool.Exec(ctx, `
+		update patchpilot_host_runs
+		set rollback_state='failed', rollback_detail='Interrupted by a HomeHub restart. Check the guest in Proxmox'
+		where rollback_state='running'`); err != nil {
+		return err
+	}
+	if _, err := s.pool.Exec(ctx, `
 		update patchpilot_host_runs set status='failed', error_summary='Interrupted by a HomeHub restart — the package manager may have kept running on the host', finished_at=now()
-		where status in ('pending','running')`); err != nil {
+		where status in ('pending','running') and not (`+handoffOpen+`)`); err != nil {
 		return err
 	}
 	_, err := s.pool.Exec(ctx, `
 		update patchpilot_runs set status='failed', summary='Interrupted by a HomeHub restart — the package manager may have kept running on the host', finished_at=now()
-		where status='running'`)
+		where status='running' and id not in (select run_id from patchpilot_host_runs where `+handoffOpen+`)`)
 	return err
+}
+
+// PrunePatchpilotRuns removes finished runs older than the retention window;
+// their host runs and captured package-manager logs (the bulk of the bytes)
+// cascade. A run still going is never touched, however old.
+func (s *Store) PrunePatchpilotRuns(ctx context.Context, olderThan time.Duration) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `
+		delete from patchpilot_runs
+		where status <> 'running' and coalesce(finished_at, started_at) < now() - $1::interval`,
+		olderThan.String())
+	return tag.RowsAffected(), err
 }
 
 // ---- host runs --------------------------------------------------------------
@@ -361,10 +482,31 @@ type PatchpilotHostRun struct {
 	Log              string     `db:"log"`
 	StartedAt        *time.Time `db:"started_at"`
 	FinishedAt       *time.Time `db:"finished_at"`
+
+	SnapshotName   string     `db:"snapshot_name"`
+	SnapshotState  string     `db:"snapshot_state"` // "", creating, created, failed
+	SnapshotAt     *time.Time `db:"snapshot_at"`    // Proxmox's own time for it
+	BaselineUnits  []string   `db:"baseline_units"` // failed units before patching
+	HealthState    string     `db:"health_state"`   // "", passed, failed
+	HealthDetail   string     `db:"health_detail"`
+	RollbackState  string     `db:"rollback_state"` // "", running, done, failed
+	RollbackDetail string     `db:"rollback_detail"`
+	ResolvedAt     *time.Time `db:"resolved_at"`
+	ResolvedBy     *uuid.UUID `db:"resolved_by"`
+}
+
+// Decidable reports whether this failure is the owner's to decide: a failed
+// host with a pre_patch snapshot behind it. Only these show the buttons and
+// hold back later runs. A failure with no snapshot offers no choice, so it
+// must not block either: the next run's health check speaks for that host.
+func (hr PatchpilotHostRun) Decidable() bool {
+	return hr.HealthState == "failed" && hr.SnapshotState == "created" && hr.ResolvedAt == nil
 }
 
 const ppHostRunCols = `id, run_id, host_id, host_name, status, exit_code, packages_upgraded,
-	reboot_required, error_summary, log, started_at, finished_at`
+	reboot_required, error_summary, log, started_at, finished_at,
+	snapshot_name, snapshot_state, snapshot_at, baseline_units, health_state, health_detail,
+	rollback_state, rollback_detail, resolved_at, resolved_by`
 
 func (s *Store) CreatePatchpilotHostRun(ctx context.Context, hr PatchpilotHostRun) (*PatchpilotHostRun, error) {
 	return scanOne[PatchpilotHostRun](s.pool.Query(ctx, `
@@ -404,4 +546,96 @@ func (s *Store) FinishPatchpilotHostRun(ctx context.Context, id uuid.UUID, statu
 		set status=$2, exit_code=$3, packages_upgraded=$4, reboot_required=$5, error_summary=$6, finished_at=now()
 		where id=$1`, id, status, exitCode, packages, rebootRequired, errorSummary)
 	return err
+}
+
+// GetPatchpilotHostRun returns one host's slice of a run.
+func (s *Store) GetPatchpilotHostRun(ctx context.Context, runID, hostID uuid.UUID) (*PatchpilotHostRun, error) {
+	return scanOne[PatchpilotHostRun](s.pool.Query(ctx,
+		`select `+ppHostRunCols+` from patchpilot_host_runs where run_id=$1 and host_id=$2`, runID, hostID))
+}
+
+// SetPatchpilotHostRunBaseline records the failed units found before patching.
+// A rollback's health check compares against the same list, long after the
+// run that took it.
+func (s *Store) SetPatchpilotHostRunBaseline(ctx context.Context, id uuid.UUID, units []string) error {
+	if units == nil {
+		units = []string{}
+	}
+	_, err := s.pool.Exec(ctx, `update patchpilot_host_runs set baseline_units=$2 where id=$1`, id, units)
+	return err
+}
+
+func (s *Store) SetPatchpilotHostRunSnapshot(ctx context.Context, id uuid.UUID, name, state string, at *time.Time) error {
+	_, err := s.pool.Exec(ctx, `
+		update patchpilot_host_runs set snapshot_name=$2, snapshot_state=$3, snapshot_at=$4 where id=$1`,
+		id, name, state, at)
+	return err
+}
+
+func (s *Store) SetPatchpilotHostRunHealth(ctx context.Context, id uuid.UUID, state, detail string) error {
+	_, err := s.pool.Exec(ctx, `
+		update patchpilot_host_runs set health_state=$2, health_detail=$3 where id=$1`, id, state, detail)
+	return err
+}
+
+// ClaimPatchpilotRollback marks a decidable host run as rolling back. Only one
+// caller can win it, so two clicks start one rollback.
+func (s *Store) ClaimPatchpilotRollback(ctx context.Context, id uuid.UUID) (*PatchpilotHostRun, error) {
+	return scanOne[PatchpilotHostRun](s.pool.Query(ctx, `
+		update patchpilot_host_runs
+		set rollback_state='running', rollback_detail=''
+		where id=$1 and health_state='failed' and snapshot_state='created'
+			and resolved_at is null and rollback_state <> 'running'
+		returning `+ppHostRunCols, id))
+}
+
+// FinishPatchpilotRollback records a rollback's outcome. resolvedBy set means
+// it healed the host, which ends the decision.
+func (s *Store) FinishPatchpilotRollback(ctx context.Context, id uuid.UUID, state, detail, healthState, healthDetail string, resolvedBy *uuid.UUID) error {
+	_, err := s.pool.Exec(ctx, `
+		update patchpilot_host_runs
+		set rollback_state=$2, rollback_detail=$3, health_state=$4, health_detail=$5,
+			resolved_by=$6, resolved_at=case when $6::uuid is null then null else now() end
+		where id=$1`, id, state, detail, healthState, healthDetail, resolvedBy)
+	return err
+}
+
+// ResolvePatchpilotHostRun keeps the current state of a failed host: the
+// failure is closed and runs may include the host again.
+func (s *Store) ResolvePatchpilotHostRun(ctx context.Context, id, by uuid.UUID) (*PatchpilotHostRun, error) {
+	return scanOne[PatchpilotHostRun](s.pool.Query(ctx, `
+		update patchpilot_host_runs set resolved_at=now(), resolved_by=$2
+		where id=$1 and health_state='failed' and snapshot_state='created'
+			and resolved_at is null and rollback_state <> 'running'
+		returning `+ppHostRunCols, id, by))
+}
+
+// UnresolvedPatchpilotHostRuns returns the decidable failures among these hosts.
+func (s *Store) UnresolvedPatchpilotHostRuns(ctx context.Context, hostIDs []uuid.UUID) ([]PatchpilotHostRun, error) {
+	return scanMany[PatchpilotHostRun](s.pool.Query(ctx, `
+		select `+ppHostRunCols+` from patchpilot_host_runs
+		where host_id = any($1) and health_state='failed' and snapshot_state='created' and resolved_at is null
+		order by host_name`, hostIDs))
+}
+
+// LatestSnapshotHostRun returns the host run whose snapshot is the one standing
+// as pre_patch now: a later run has replaced any older one.
+func (s *Store) LatestSnapshotHostRun(ctx context.Context, hostID uuid.UUID) (*PatchpilotHostRun, error) {
+	return scanOne[PatchpilotHostRun](s.pool.Query(ctx, `
+		select `+ppHostRunCols+` from patchpilot_host_runs
+		where host_id=$1 and snapshot_state in ('creating', 'created')
+		order by started_at desc nulls last limit 1`, hostID))
+}
+
+// LatestUnresolvedPatchpilotRun returns the newest run of a fleet still holding
+// a decision, or ErrNotFound. A clean run of other hosts must not end the
+// signal about a host still waiting.
+func (s *Store) LatestUnresolvedPatchpilotRun(ctx context.Context, integrationID uuid.UUID) (*PatchpilotRun, error) {
+	return scanOne[PatchpilotRun](s.pool.Query(ctx, `
+		select `+ppRunCols+` from patchpilot_runs r
+		where r.integration_id=$1 and r.finished_at is not null and exists (
+			select 1 from patchpilot_host_runs hr
+			where hr.run_id = r.id and hr.health_state='failed'
+				and hr.snapshot_state='created' and hr.resolved_at is null)
+		order by r.started_at desc limit 1`, integrationID))
 }

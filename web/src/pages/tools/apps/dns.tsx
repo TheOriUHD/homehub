@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, Clock, Globe, Info, Search, Server } from "lucide-react";
 import { api, isApiError, unwrap, type ApiSchemas } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -8,6 +9,7 @@ import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { CopyIconButton, ToolCard } from "../kit";
 
@@ -21,20 +23,9 @@ import { CopyIconButton, ToolCard } from "../kit";
 type ResolverOption = ApiSchemas["ResolverOption"];
 type DNSResult = ApiSchemas["DNSResult"];
 type DNSRecord = ApiSchemas["DNSRecord"];
-type Tone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
 const RECORD_TYPES = ["A", "AAAA", "CNAME", "TXT", "MX", "NS", "PTR"] as const;
 type RecordType = (typeof RECORD_TYPES)[number];
-
-const TYPE_META: Record<RecordType, { desc: string; tone: Tone }> = {
-  A: { desc: "IPv4 address", tone: "accent" },
-  AAAA: { desc: "IPv6 address", tone: "accent" },
-  CNAME: { desc: "Canonical name", tone: "info" },
-  TXT: { desc: "Text records", tone: "neutral" },
-  MX: { desc: "Mail exchange", tone: "warning" },
-  NS: { desc: "Name servers", tone: "info" },
-  PTR: { desc: "Reverse (IP → name)", tone: "success" },
-};
 
 const PRESETS: { name: string; type: RecordType }[] = [
   { name: "example.com", type: "A" },
@@ -45,6 +36,7 @@ const PRESETS: { name: string; type: RecordType }[] = [
 ];
 
 export default function Tool() {
+  const { t } = useTranslation();
   const toast = useToast();
 
   const [name, setName] = useState("");
@@ -62,14 +54,14 @@ export default function Tool() {
     queryFn: async () => unwrap(await api.GET("/tools/dns/resolvers")),
   });
   // If the resolvers list can't load, fall back to a static set so the picker
-  // is never empty — the user can always reach the system resolver, the public
+  // is never empty: the user can always reach the system resolver, the public
   // ones, and the custom-server option.
   const FALLBACK_RESOLVERS: ResolverOption[] = [
-    { id: "system", label: "System default" },
+    { id: "system", label: t("tools.utility.dns.resolverSystem") },
     { id: "cloudflare", label: "Cloudflare (1.1.1.1)", server: "1.1.1.1:53" },
     { id: "google", label: "Google (8.8.8.8)", server: "8.8.8.8:53" },
     { id: "quad9", label: "Quad9 (9.9.9.9)", server: "9.9.9.9:53" },
-    { id: "custom", label: "Custom server…" },
+    { id: "custom", label: t("tools.utility.dns.resolverCustom") },
   ];
   const resolvers: ResolverOption[] =
     resolversQuery.data && resolversQuery.data.length ? resolversQuery.data : FALLBACK_RESOLVERS;
@@ -103,12 +95,12 @@ export default function Tool() {
   const run = (rawName: string, rt: RecordType) => {
     const n = rawName.trim();
     if (!n) {
-      setNameError("Enter a name to look up.");
+      setNameError(t("tools.utility.dns.errorName"));
       return;
     }
     const custom = customServer.trim();
     if (resolver === "custom" && !custom) {
-      setCustomError("Enter a server as an IP or ip:port.");
+      setCustomError(t("tools.utility.dns.errorServer"));
       return;
     }
     setNameError(null);
@@ -138,20 +130,15 @@ export default function Tool() {
   return (
     <div className="space-y-4">
       <ToolCard
-        title={
-          <span className="flex items-center gap-2">
-            <Globe className="text-fg-muted size-4" />
-            Query
-          </span>
-        }
+        title={t("tools.utility.dns.query")}
       >
         <form onSubmit={submit} className="space-y-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <div className="min-w-0 flex-1">
               <Field
-                label="Name"
+                label={t("common.name")}
                 error={nameError}
-                hint={isPtr ? "Reverse lookup — enter an IP address." : "Domain or host name to resolve."}
+                hint={isPtr ? t("tools.utility.dns.nameHintPtr") : undefined}
               >
                 {(p) => (
                   <Input
@@ -173,18 +160,18 @@ export default function Tool() {
             </div>
 
             <div className="sm:w-36">
-              <label htmlFor="dns-type" className="text-fg mb-1.5 block text-[13px] font-medium">
-                Type
+              <label htmlFor="dns-type" className="text-fg mb-1 block text-sm font-medium">
+                {t("tools.utility.dns.type")}
               </label>
               <Select value={type} onValueChange={(v) => setType(v as RecordType)}>
                 <SelectTrigger id="dns-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {RECORD_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      <span className="font-mono">{t}</span>
-                      <span className="text-fg-subtle ml-2 text-[11.5px]">{TYPE_META[t].desc}</span>
+                  {RECORD_TYPES.map((rt) => (
+                    <SelectItem key={rt} value={rt}>
+                      <span className="font-mono">{rt}</span>
+                      <span className="text-fg-subtle ml-2 text-xs">{t(`tools.utility.dns.types.${rt}`)}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -192,18 +179,18 @@ export default function Tool() {
             </div>
 
             <div className="sm:w-56">
-              <label htmlFor="dns-resolver" className="text-fg mb-1.5 block text-[13px] font-medium">
-                Resolver
+              <label htmlFor="dns-resolver" className="text-fg mb-1 block text-sm font-medium">
+                {t("tools.utility.dns.resolver")}
               </label>
               <Select value={resolver} onValueChange={setResolver} disabled={resolversQuery.isLoading}>
                 <SelectTrigger id="dns-resolver">
-                  <SelectValue placeholder={resolversQuery.isLoading ? "Loading…" : "Resolver"} />
+                  <SelectValue placeholder={resolversQuery.isLoading ? t("common.loading") : t("tools.utility.dns.resolver")} />
                 </SelectTrigger>
                 <SelectContent>
                   {resolvers.map((r) => (
                     <SelectItem key={r.id} value={r.id}>
                       <span>{r.label}</span>
-                      {r.server && <span className="text-fg-subtle ml-2 font-mono text-[11.5px]">{r.server}</span>}
+                      {r.server && <span className="text-fg-subtle ml-2 font-mono text-xs">{r.server}</span>}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -213,7 +200,7 @@ export default function Tool() {
 
           {resolver === "custom" && (
             <div className="sm:max-w-xs">
-              <Field label="Custom server" error={customError} hint="An IP, or ip:port (e.g. 9.9.9.9 or 1.1.1.1:53).">
+              <Field label={t("tools.utility.dns.customServer")} error={customError} hint={t("tools.utility.dns.customServerHint")}>
                 {(p) => (
                   <Input
                     {...p}
@@ -234,10 +221,10 @@ export default function Tool() {
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button type="submit" variant="primary" size="sm" loading={lookup.isPending}>
-              <Search className="size-3.5" />
-              Look up
+              <Search className="size-4" />
+              {t("tools.utility.dns.lookUp")}
             </Button>
-            <span className="text-fg-subtle text-[12px]">Try</span>
+            <span className="text-fg-muted text-xs">{t("tools.utility.dns.examples")}</span>
             <div className="flex flex-wrap items-center gap-1">
               {PRESETS.map((p) => (
                 <Button
@@ -245,7 +232,7 @@ export default function Tool() {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="font-mono text-[12px]"
+                  className="font-mono text-xs"
                   onClick={() => applyPreset(p)}
                 >
                   {p.name}
@@ -259,10 +246,10 @@ export default function Tool() {
 
       {apiError && (
         <ToolCard>
-          <div className="text-fg flex items-start gap-2 text-[13px]">
+          <div className="text-fg flex items-start gap-2 text-sm">
             <AlertTriangle className="text-danger mt-0.5 size-4 shrink-0" />
             <span>
-              <span className="font-medium">Query failed.</span> <span className="text-fg-muted">{apiError}</span>
+              <span className="font-medium">{t("tools.utility.dns.queryFailed")}</span> <span className="text-fg-muted">{apiError}</span>
             </span>
           </div>
         </ToolCard>
@@ -273,10 +260,7 @@ export default function Tool() {
       ) : (
         !apiError && (
           <ToolCard>
-            <div className="text-fg-muted flex items-center gap-2 text-[13px]">
-              <Globe className="text-fg-subtle size-4 shrink-0" />
-              <span>Enter a name and choose a record type to run a lookup.</span>
-            </div>
+            <p className="text-fg-muted text-sm">{t("tools.utility.dns.empty")}</p>
           </ToolCard>
         )
       )}
@@ -293,6 +277,7 @@ function Answer({
   resolvers: ResolverOption[];
   pending: boolean;
 }) {
+  const { t } = useTranslation();
   const resolverLabel = useMemo(
     () => resolvers.find((r) => r.id === result.resolver)?.label ?? result.resolver,
     [resolvers, result.resolver],
@@ -308,53 +293,61 @@ function Answer({
     <ToolCard
       title={
         <span className="flex items-center gap-2">
-          <Badge tone={typeToneOf(result.type)} className="font-mono">
-            {result.type}
-          </Badge>
-          <span className="text-fg font-mono">{result.name}</span>
-          {pending && <span className="text-fg-subtle text-[12px] font-normal">querying…</span>}
+          <Badge className="font-mono">{result.type}</Badge>
+          <span className="text-fg font-mono text-sm">{result.name}</span>
+          {pending && <span className="text-fg-subtle text-xs font-normal">{t("tools.utility.dns.querying")}</span>}
         </span>
       }
-      right={hasRecords ? <CopyIconButton value={copyAll} label="Copy all records" /> : undefined}
-      className={cn(pending && "opacity-70 transition-opacity")}
+      right={hasRecords ? <CopyIconButton value={copyAll} label={t("tools.utility.dns.copyAll")} /> : undefined}
+      className={cn("overflow-hidden", pending && "opacity-70 transition-opacity")}
     >
       {result.error ? (
-        <div className="border-edge bg-bg-subtle text-fg flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[13px]">
-          <Info className="mt-0.5 size-4 shrink-0 text-amber-400" />
+        <div className="text-fg flex items-start gap-2 text-sm">
+          <Info className="text-warning mt-0.5 size-4 shrink-0" />
           <span>{result.error}</span>
         </div>
       ) : hasRecords ? (
-        <div className="divide-edge border-edge divide-y overflow-hidden rounded-lg border">
-          {result.records.map((r, i) => (
-            <RecordLine key={i} record={r} />
-          ))}
+        <div className="border-edge -mx-4 border-y">
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("tools.utility.dns.type")}</TH>
+                <TH className="w-full">{t("tools.utility.dns.value")}</TH>
+                <TH className="text-right">TTL</TH>
+                <TH />
+              </TR>
+            </THead>
+            <TBody>
+              {result.records.map((r, i) => (
+                <RecordLine key={i} record={r} />
+              ))}
+            </TBody>
+          </Table>
         </div>
       ) : (
-        <div className="border-edge bg-bg-subtle text-fg flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[13px]">
-          <Info className="mt-0.5 size-4 shrink-0 text-amber-400" />
-          <span>No records found.</span>
+        <div className="text-fg flex items-start gap-2 text-sm">
+          <Info className="text-warning mt-0.5 size-4 shrink-0" />
+          <span>{t("tools.utility.dns.noRecords")}</span>
         </div>
       )}
 
-      <div className="text-fg-subtle mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+      <div className="text-fg-subtle mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <span className="inline-flex items-center gap-1.5">
-          <Globe className="size-3.5" />
+          <Globe className="size-4" />
           {resolverLabel}
         </span>
         {result.server && (
           <span className="inline-flex items-center gap-1.5">
-            <Server className="size-3.5" />
+            <Server className="size-4" />
             <span className="font-mono">{result.server}</span>
           </span>
         )}
         <span className="inline-flex items-center gap-1.5">
-          <Clock className="size-3.5" />
+          <Clock className="size-4" />
           {result.queryMs} ms
         </span>
         {hasRecords && (
-          <span>
-            {result.records.length} record{result.records.length === 1 ? "" : "s"}
-          </span>
+          <span>{t("tools.utility.dns.recordCount", { count: result.records.length })}</span>
         )}
       </div>
     </ToolCard>
@@ -362,34 +355,30 @@ function Answer({
 }
 
 function RecordLine({ record }: { record: DNSRecord }) {
+  const { t } = useTranslation();
   return (
-    <div className="hover:bg-bg-subtle flex items-center gap-3 px-3 py-2 transition-colors">
-      <Badge tone={typeToneOf(record.type)} className="w-14 shrink-0 justify-center font-mono">
-        {record.type}
-      </Badge>
-      <div className="min-w-0 flex-1 font-mono text-[13px] break-all">
+    <TR>
+      <TD className="font-mono text-xs">{record.type}</TD>
+      <TD className="font-mono text-xs break-all">
         {record.type === "MX" ? <MxValue value={record.value} /> : <span className="text-fg">{record.value}</span>}
-      </div>
-      {record.ttl && <span className="text-fg-subtle shrink-0 text-[11.5px]">TTL {record.ttl}</span>}
-      <CopyIconButton value={record.value} label="Copy value" />
-    </div>
+      </TD>
+      <TD className="text-fg-muted text-right text-xs">{record.ttl}</TD>
+      <TD className="w-8 px-1">
+        <CopyIconButton value={record.value} label={t("tools.utility.dns.copyValue")} />
+      </TD>
+    </TR>
   );
 }
 
-/** MX values arrive as "priority host" — surface the priority as a subtle chip. */
+/** MX values arrive as "priority host": surface the priority beside the host. */
 function MxValue({ value }: { value: string }) {
+  const { t } = useTranslation();
   const m = value.match(/^\s*(\d+)\s+(.+?)\s*$/);
   if (!m) return <span className="text-fg">{value}</span>;
   return (
     <span className="inline-flex min-w-0 items-baseline gap-2">
-      <span className="border-edge bg-bg-subtle text-fg-muted shrink-0 rounded border px-1.5 text-[11px]">
-        pri {m[1]}
-      </span>
+      <span className="text-fg-muted shrink-0 font-sans">{t("tools.utility.dns.priority", { value: m[1] })}</span>
       <span className="text-fg truncate">{m[2]}</span>
     </span>
   );
-}
-
-function typeToneOf(type: string): Tone {
-  return (TYPE_META as Record<string, { tone: Tone }>)[type]?.tone ?? "neutral";
 }

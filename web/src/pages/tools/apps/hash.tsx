@@ -3,6 +3,7 @@ import SparkMD5 from "spark-md5";
 import jsSha1 from "js-sha1";
 import { sha256 as jsSha256 } from "js-sha256";
 import * as jsSha512 from "js-sha512";
+import { useTranslation } from "react-i18next";
 import {
   CircleCheck,
   FileText,
@@ -21,8 +22,12 @@ import { formatBytes } from "@/lib/file-lang";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
+import { Input, Textarea } from "@/ui/input";
+import { SkeletonRows } from "@/ui/skeleton";
+import { EmptyState } from "@/ui/states";
 import { Switch } from "@/ui/switch";
-import { CopyIconButton, ResultRow, ToolCard } from "../kit";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
+import { CopyIconButton, ResultRow, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * Hash & checksum generator — MD5, SHA-1, SHA-256, SHA-384 and SHA-512 for
@@ -43,11 +48,11 @@ const SUBTLE: SubtleCrypto | null =
   typeof crypto !== "undefined" && typeof crypto.subtle?.digest === "function" ? crypto.subtle : null;
 
 const ALGOS: { algo: Algo; bits: number; subtle: AlgorithmIdentifier | null; note: string }[] = [
-  { algo: "MD5", bits: 128, subtle: null, note: "Legacy — fine for integrity checks, not for security" },
-  { algo: "SHA-1", bits: 160, subtle: "SHA-1", note: "Legacy — broken against collisions, still used for ETags" },
-  { algo: "SHA-256", bits: 256, subtle: "SHA-256", note: "The usual default for download & release checksums" },
-  { algo: "SHA-384", bits: 384, subtle: "SHA-384", note: "SHA-2 family, 384-bit digest" },
-  { algo: "SHA-512", bits: 512, subtle: "SHA-512", note: "SHA-2 family, 512-bit digest" },
+  { algo: "MD5", bits: 128, subtle: null, note: "noteMd5" },
+  { algo: "SHA-1", bits: 160, subtle: "SHA-1", note: "noteSha1" },
+  { algo: "SHA-256", bits: 256, subtle: "SHA-256", note: "noteSha256" },
+  { algo: "SHA-384", bits: 384, subtle: "SHA-384", note: "noteSha2" },
+  { algo: "SHA-512", bits: 512, subtle: "SHA-512", note: "noteSha2" },
 ];
 
 /** hex length → the algorithm that produces it, for auto-detecting a pasted checksum. */
@@ -58,10 +63,7 @@ const SAMPLE = "The quick brown fox jumps over the lazy dog";
 const MAX_FILE = 512 * 1024 * 1024; // read-into-memory ceiling; above this we bow out politely
 const CHUNK = 4 * 1024 * 1024;
 
-const TEXTAREA =
-  "border-edge bg-bg-subtle w-full rounded-lg border p-2.5 font-mono text-[13px] text-fg " +
-  "min-h-[150px] resize-y leading-relaxed transition-colors " +
-  "focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/40";
+const TEXTAREA = "min-h-[150px] resize-y font-mono leading-relaxed";
 
 /** ArrayBuffer → lowercase hex. */
 function toHex(buf: ArrayBuffer): string {
@@ -183,6 +185,7 @@ type Compare =
   | { state: "nohashes" };
 
 export default function Tool() {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("text");
 
   // Text source (live, debounced).
@@ -233,7 +236,7 @@ export default function Tool() {
     setFileHashes(null);
     setProgress(0);
     if (f.size > MAX_FILE) {
-      setFileError(`That file is ${formatBytes(f.size)}. Files over ${formatBytes(MAX_FILE)} can't be hashed in the browser.`);
+      setFileError(t("tools.utility.hash.tooLarge", { size: formatBytes(f.size), limit: formatBytes(MAX_FILE) }));
       return;
     }
     setBusy(true);
@@ -246,11 +249,11 @@ export default function Tool() {
       if (jobRef.current !== job) return;
       setFileHashes(h);
     } catch (e) {
-      if (jobRef.current === job) setFileError(e instanceof Error ? e.message : "This file could not be read.");
+      if (jobRef.current === job) setFileError(e instanceof Error ? e.message : t("tools.utility.hash.readError"));
     } finally {
       if (jobRef.current === job) setBusy(false);
     }
-  }, []);
+  }, [t]);
 
   const clearFile = () => {
     jobRef.current++; // abandon any in-flight job
@@ -264,7 +267,6 @@ export default function Tool() {
 
   const activeHashes = tab === "text" ? textHashes : fileHashes;
   const hasInput = tab === "text" ? text.length > 0 : !!file;
-  const sourceLabel = tab === "text" ? "text" : "file";
   const show = (h: string) => (uppercase ? h.toUpperCase() : h);
 
   // ---- Verify: compare the pasted value against the active digests ----------
@@ -297,42 +299,33 @@ export default function Tool() {
     <div className="space-y-4">
       {/* Source selector */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="bg-bg-subtle border-edge inline-flex items-center gap-0.5 rounded-lg border p-0.5">
-          {(["text", "file"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={tab === t}
-              onClick={() => setTab(t)}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors",
-                tab === t ? "bg-surface text-fg shadow-1" : "text-fg-muted hover:text-fg",
-              )}
-            >
-              {t === "text" ? <Type className="size-3.5" /> : <FileText className="size-3.5" />}
-              {t === "text" ? "Text" : "File"}
+        <div className={SEGMENTS}>
+          {(["text", "file"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={tab === v} onClick={() => setTab(v)} className={segment(tab === v)}>
+              {v === "text" ? <Type className="size-4" /> : <FileText className="size-4" />}
+              {t(`tools.utility.hash.tab.${v}`)}
             </button>
           ))}
         </div>
-        <span className="text-fg-subtle text-[12.5px]">
-          {tab === "text" ? "Hashes update as you type." : "Everything runs locally — files never leave your device."}
+        <span className="text-fg-muted text-xs">
+          {t(tab === "text" ? "tools.utility.hash.textHint" : "tools.utility.hash.fileHint")}
         </span>
       </div>
 
       {/* Input */}
       {tab === "text" ? (
         <ToolCard
-          title="Text input"
+          title={t("tools.utility.hash.textInput")}
           right={
-            <span className="text-fg-subtle text-[11.5px] tabular-nums">
-              {text.length.toLocaleString()} chars · {byteLen.toLocaleString()} bytes
+            <span className="text-fg-subtle text-xs tabular-nums">
+              {t("tools.utility.hash.charsBytes", { chars: text.length.toLocaleString(), bytes: byteLen.toLocaleString() })}
             </span>
           }
         >
-          <textarea
+          <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Type or paste text to hash…"
+            placeholder={t("tools.utility.hash.textPlaceholder")}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
@@ -341,17 +334,17 @@ export default function Tool() {
           />
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Button size="sm" variant="ghost" onClick={() => setText(SAMPLE)}>
-              <FlaskConical className="size-3.5" />
-              Load sample
+              <FlaskConical className="size-4" />
+              {t("tools.utility.hash.loadSample")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setText("")} disabled={!text}>
-              <Trash2 className="size-3.5" />
-              Clear
+              <Trash2 className="size-4" />
+              {t("tools.utility.hash.clearText")}
             </Button>
           </div>
         </ToolCard>
       ) : (
-        <ToolCard title="File input">
+        <ToolCard title={t("tools.utility.hash.fileInput")}>
           <input
             ref={inputRef}
             type="file"
@@ -377,52 +370,51 @@ export default function Tool() {
                 if (f) void processFile(f);
               }}
               className={cn(
-                "flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center transition-colors",
-                dragOver ? "border-accent bg-accent-soft/30" : "border-edge bg-bg-subtle/40 hover:border-edge-strong",
+                "flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed px-4 py-8 text-center transition-colors",
+                dragOver ? "border-accent bg-accent-soft" : "border-edge bg-bg-subtle hover:border-edge-strong",
               )}
             >
-              <span className="bg-accent-soft text-accent-soft-fg flex size-11 items-center justify-center rounded-xl">
-                <Upload className="size-5" />
-              </span>
-              <span className="text-fg text-[13.5px] font-medium">Drop a file here, or click to browse</span>
-              <span className="text-fg-subtle text-[12px]">Any file type · up to {formatBytes(MAX_FILE)}</span>
+              <Upload className="text-fg-muted size-4" />
+              <span className="text-fg text-sm font-medium">{t("tools.utility.hash.dropFile")}</span>
+              <span className="text-fg-subtle text-xs">{t("tools.utility.hash.fileLimit", { limit: formatBytes(MAX_FILE) })}</span>
             </button>
           ) : (
             <div className="space-y-3">
-              <div className="border-edge bg-bg-subtle/40 flex items-start gap-3 rounded-lg border p-3">
-                <span className="bg-accent-soft text-accent-soft-fg mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg">
-                  <FileText className="size-4" />
-                </span>
+              <div className="border-edge bg-bg-subtle flex items-start gap-3 rounded-md border px-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <ResultRow label="Name" value={file.name} />
-                  <ResultRow label="Size" value={`${formatBytes(file.size)} · ${file.size.toLocaleString()} bytes`} mono={false} />
-                  <ResultRow label="Type" value={file.type || "unknown"} mono={false} />
+                  <ResultRow label={t("common.name")} value={file.name} />
+                  <ResultRow
+                    label={t("tools.utility.hash.size")}
+                    value={t("tools.utility.hash.sizeValue", { size: formatBytes(file.size), bytes: file.size.toLocaleString() })}
+                    mono={false}
+                  />
+                  <ResultRow label={t("tools.utility.hash.type")} value={file.type || t("tools.utility.hash.unknownType")} mono={false} />
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button size="sm" variant="ghost" onClick={() => inputRef.current?.click()}>
-                    Replace
+                    {t("tools.utility.hash.replaceFile")}
                   </Button>
-                  <button
-                    type="button"
+                  <Button
+                    size="icon"
+                    variant="ghost"
                     onClick={clearFile}
-                    aria-label="Remove file"
-                    title="Remove file"
-                    className="text-fg-subtle hover:text-danger hover:bg-bg-subtle rounded-md p-1.5 transition-colors"
+                    aria-label={t("tools.utility.hash.removeFile")}
+                    title={t("tools.utility.hash.removeFile")}
                   >
-                    <X className="size-4" />
-                  </button>
+                    <X />
+                  </Button>
                 </div>
               </div>
 
               {busy && (
                 <div className="space-y-2">
-                  <div className="text-fg-muted flex items-center gap-2 text-[12.5px]">
-                    <Loader2 className="size-3.5 animate-spin" />
-                    Hashing… {Math.round(progress * 100)}%
+                  <div className="text-fg-muted flex items-center gap-2 text-xs">
+                    <Loader2 className="size-4 animate-spin" />
+                    {t("tools.utility.hash.hashing", { percent: Math.round(progress * 100) })}
                   </div>
-                  <div className="bg-bg-subtle h-2 w-full overflow-hidden rounded-full">
+                  <div className="bg-bg-subtle h-1.5 w-full overflow-hidden rounded-sm">
                     <div
-                      className="bg-accent h-full rounded-full transition-[width] duration-150"
+                      className="bg-accent h-full rounded-sm transition-[width] duration-150"
                       style={{ width: `${Math.max(3, Math.round(progress * 100))}%` }}
                     />
                   </div>
@@ -430,9 +422,9 @@ export default function Tool() {
               )}
 
               {fileError && (
-                <div className="border-danger/40 bg-danger-soft/40 flex items-start gap-2 rounded-lg border p-2.5">
+                <div className="bg-danger-soft flex items-start gap-2 rounded-md p-2.5">
                   <TriangleAlert className="text-danger mt-0.5 size-4 shrink-0" />
-                  <span className="text-danger text-[13px]">{fileError}</span>
+                  <span className="text-danger text-sm">{fileError}</span>
                 </div>
               )}
             </div>
@@ -442,109 +434,100 @@ export default function Tool() {
 
       {/* Results */}
       <ToolCard
-        title="Checksums"
+        title={t("tools.utility.hash.checksums")}
         right={
           activeHashes ? (
             <div className="flex items-center gap-3">
-              <label className="text-fg-muted flex cursor-pointer items-center gap-1.5 text-[12px] select-none">
+              <label className="text-fg-muted flex cursor-pointer items-center gap-1.5 text-xs select-none">
                 <Switch checked={uppercase} onCheckedChange={setUppercase} />
-                Uppercase
+                {t("tools.utility.hash.uppercase")}
               </label>
               <div className="flex items-center gap-1">
-                <span className="text-fg-subtle text-[11.5px]">Copy all</span>
-                <CopyIconButton value={copyAll} label="Copy all checksums" />
+                <span className="text-fg-muted text-xs">{t("tools.utility.hash.copyAll")}</span>
+                <CopyIconButton value={copyAll} label={t("tools.utility.hash.copyAllLabel")} />
               </div>
             </div>
           ) : undefined
         }
       >
         {!hasInput ? (
-          <p className="text-fg-subtle py-6 text-center text-[13px]">
-            {tab === "text" ? "Enter some text above to see its checksums." : "Choose a file above to compute its checksums."}
-          </p>
+          <EmptyState title={t(tab === "text" ? "tools.utility.hash.emptyText" : "tools.utility.hash.emptyFile")} />
         ) : tab === "file" && busy ? (
-          <div className="space-y-2">
-            {ALGOS.map((a) => (
-              <div key={a.algo} className="border-edge bg-bg-subtle/30 h-[62px] animate-pulse rounded-lg border" />
-            ))}
-          </div>
+          <SkeletonRows rows={ALGOS.length} />
         ) : !activeHashes ? (
-          <p className="text-fg-subtle py-6 text-center text-[13px]">
-            {fileError ? "Fix the error above to compute checksums." : "Computing…"}
-          </p>
+          <EmptyState title={t(fileError ? "tools.utility.hash.fileFailed" : "tools.utility.hash.computing")} />
         ) : (
-          <div className="space-y-2">
+          <Table>
+            <THead>
+              <TR>
+                <TH className="pl-0">{t("tools.utility.hash.algorithm")}</TH>
+                <TH>{t("tools.utility.hash.checksum")}</TH>
+                <TH />
+              </TR>
+            </THead>
+            <TBody>
             {ALGOS.map(({ algo, bits, subtle, note }) => {
               const value = activeHashes[algo];
               const unavailable = !!subtle && !SUBTLE; // a SHA row on an insecure origin
               const matched = matchedAlgo === algo;
               return (
-                <div
-                  key={algo}
-                  className={cn(
-                    "rounded-lg border p-3 transition-colors",
-                    matched ? "border-emerald-500/60 bg-emerald-500/[0.06]" : "border-edge bg-bg-subtle/40",
-                  )}
-                >
-                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                    <span className="text-fg text-[12.5px] font-semibold tracking-tight">{algo}</span>
-                    <Badge tone="neutral" className="tabular-nums">
-                      {bits}-bit
-                    </Badge>
-                    {matched && (
-                      <Badge tone="success">
-                        <CircleCheck className="size-3" />
-                        Match
-                      </Badge>
-                    )}
-                    <span className="text-fg-subtle hidden truncate text-[11.5px] sm:inline">{note}</span>
-                    <span className="flex-1" />
-                    {value && <CopyIconButton value={show(value)} label={`Copy ${algo}`} />}
-                  </div>
-                  {value ? (
-                    <div className="text-fg font-mono text-[12.5px] leading-relaxed break-all select-all">{show(value)}</div>
-                  ) : unavailable ? (
-                    <div className="text-fg-subtle flex items-center gap-1.5 text-[12px]">
-                      <ShieldAlert className="size-3.5 text-amber-500" />
-                      Requires a secure context (HTTPS or localhost)
+                <TR key={algo} className={cn(matched && "bg-success-soft")}>
+                  <TD className="w-36 py-1.5 pl-0 align-top whitespace-nowrap">
+                    <div className="text-fg flex items-center gap-2 font-medium">
+                      {algo}
+                      {matched && (
+                        <Badge tone="success">
+                          <CircleCheck className="size-3" />
+                          {t("tools.utility.hash.match")}
+                        </Badge>
+                      )}
                     </div>
-                  ) : (
-                    <div className="text-fg-subtle text-[12px]">—</div>
-                  )}
-                </div>
+                    <div className="text-fg-muted text-xs">{t("tools.utility.hash.bits", { bits })}</div>
+                  </TD>
+                  <TD className="py-1.5">
+                    {value ? (
+                      <div className="text-fg font-mono text-xs break-all select-all">{show(value)}</div>
+                    ) : unavailable ? (
+                      <div className="text-fg-muted flex items-center gap-1.5 text-xs">
+                        <ShieldAlert className="text-warning size-4" />
+                        {t("tools.utility.hash.secureContext")}
+                      </div>
+                    ) : (
+                      <div className="text-fg-subtle text-xs">—</div>
+                    )}
+                    <div className="text-fg-subtle hidden text-xs sm:block">{t(`tools.utility.hash.${note}`)}</div>
+                  </TD>
+                  <TD className="w-8 py-1.5 pr-0 text-right align-top">
+                    {value && <CopyIconButton value={show(value)} label={t("tools.utility.hash.copyAlgo", { algo })} />}
+                  </TD>
+                </TR>
               );
             })}
-          </div>
+            </TBody>
+          </Table>
         )}
       </ToolCard>
 
       {/* Verify */}
-      <ToolCard title="Verify a checksum">
-        <p className="text-fg-subtle mb-2 text-[12.5px]">
-          Paste an expected checksum (any algorithm) to compare against the {sourceLabel} above — case-insensitive, and a
-          full <span className="font-mono">hash&nbsp;&nbsp;filename</span> line works too.
-        </p>
+      <ToolCard title={t("tools.utility.hash.verify")}>
+        <p className="text-fg-muted mb-2 text-xs">{t("tools.utility.hash.verifyHint")}</p>
         <div className="relative">
-          <input
+          <Input
             value={expected}
             onChange={(e) => setExpected(e.target.value)}
-            placeholder="e.g. 9e107d9d372bb6826bd81d3542a419d6"
+            placeholder="9e107d9d372bb6826bd81d3542a419d6"
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
-            className={cn(
-              "border-edge bg-bg-subtle text-fg h-9 w-full rounded-lg border pr-9 pl-3 font-mono text-[13px] transition-colors",
-              "focus:border-accent focus:ring-ring/40 focus:ring-2 focus:outline-none",
-              compare?.state === "match" && "border-emerald-500/60",
-              compare?.state === "mismatch" && "border-danger/60",
-            )}
+            aria-invalid={compare?.state === "mismatch" ? true : undefined}
+            className={cn("pr-8 font-mono", compare?.state === "match" && "border-success")}
           />
           {expected && (
             <button
               type="button"
               onClick={() => setExpected("")}
-              aria-label="Clear"
-              className="text-fg-subtle hover:text-fg absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center"
+              aria-label={t("tools.utility.hash.clearChecksum")}
+              className="text-fg-subtle hover:text-fg absolute inset-y-0 right-0 flex w-8 cursor-pointer items-center justify-center"
             >
               <X className="size-4" />
             </button>
@@ -554,57 +537,50 @@ export default function Tool() {
         {compare && (
           <div className="mt-3">
             {compare.state === "match" ? (
-              <div className="flex items-start gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/[0.08] p-3">
-                <ShieldCheck className="mt-0.5 size-5 shrink-0 text-emerald-500" />
+              <div className="bg-success-soft flex items-start gap-2 rounded-md p-2.5">
+                <ShieldCheck className="text-success mt-0.5 size-4 shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    Verified — matches {compare.algo}
-                  </p>
-                  <p className="text-fg-muted text-[12.5px]">
-                    The {compare.algo} checksum of your {sourceLabel} equals the value you pasted.
-                  </p>
+                  <p className="text-fg text-sm font-semibold">{t("tools.utility.hash.verified", { algo: compare.algo })}</p>
+                  <p className="text-fg-muted text-xs">{t("tools.utility.hash.verifiedBody", { algo: compare.algo })}</p>
                 </div>
               </div>
             ) : compare.state === "mismatch" ? (
-              <div className="border-danger/40 bg-danger-soft/40 flex items-start gap-2.5 rounded-lg border p-3">
-                <ShieldX className="text-danger mt-0.5 size-5 shrink-0" />
+              <div className="bg-danger-soft flex items-start gap-2 rounded-md p-2.5">
+                <ShieldX className="text-danger mt-0.5 size-4 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-danger text-[13px] font-semibold">No match</p>
-                  <p className="text-fg-muted text-[12.5px]">
+                  <p className="text-fg text-sm font-semibold">{t("tools.utility.hash.noMatch")}</p>
+                  <p className="text-fg-muted text-xs">
                     {compare.guessed
-                      ? `This looks like a ${compare.guessed} checksum, but the ${sourceLabel}'s ${compare.guessed} is:`
-                      : `That value (${compare.token.length} hex chars) doesn't match any computed checksum, and its length isn't a standard digest size.`}
+                      ? t("tools.utility.hash.noMatchGuessed", { algo: compare.guessed })
+                      : t("tools.utility.hash.noMatchLength", { length: compare.token.length })}
                   </p>
                   {compare.guessed && activeHashes?.[compare.guessed] && (
                     <div className="mt-2 flex items-center gap-2">
-                      <code className="text-fg bg-bg-subtle min-w-0 flex-1 rounded-md px-2 py-1.5 font-mono text-[12px] break-all">
+                      <code className="text-fg bg-surface min-w-0 flex-1 rounded-md px-2 py-1 font-mono text-xs break-all">
                         {show(activeHashes[compare.guessed])}
                       </code>
-                      <CopyIconButton value={show(activeHashes[compare.guessed])} label={`Copy ${compare.guessed}`} />
+                      <CopyIconButton value={show(activeHashes[compare.guessed])} label={t("tools.utility.hash.copyAlgo", { algo: compare.guessed })} />
                     </div>
                   )}
                 </div>
               </div>
             ) : compare.state === "unavailable" ? (
-              <div className="border-edge bg-bg-subtle/50 flex items-start gap-2.5 rounded-lg border p-3">
-                <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-500" />
+              <div className="bg-warning-soft flex items-start gap-2 rounded-md p-2.5">
+                <ShieldAlert className="text-warning mt-0.5 size-4 shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-fg text-[13px] font-semibold">Can't verify {compare.guessed} here</p>
-                  <p className="text-fg-muted text-[12.5px]">
-                    That looks like a {compare.guessed} value, but SHA hashing needs a secure context (HTTPS or localhost).
-                    MD5 checks still work.
-                  </p>
+                  <p className="text-fg text-sm font-semibold">{t("tools.utility.hash.cannotVerify", { algo: compare.guessed })}</p>
+                  <p className="text-fg-muted text-xs">{t("tools.utility.hash.cannotVerifyBody")}</p>
                 </div>
               </div>
             ) : compare.state === "nohashes" ? (
-              <div className="border-edge bg-bg-subtle/50 text-fg-muted flex items-center gap-2 rounded-lg border p-3 text-[12.5px]">
-                <TriangleAlert className="size-4 shrink-0 text-amber-500" />
-                Add {tab === "text" ? "text" : "a file"} above first, then this will verify against it.
+              <div className="bg-warning-soft text-fg-muted flex items-center gap-2 rounded-md p-2.5 text-xs">
+                <TriangleAlert className="text-warning size-4 shrink-0" />
+                {t(tab === "text" ? "tools.utility.hash.needText" : "tools.utility.hash.needFile")}
               </div>
             ) : (
-              <div className="border-edge bg-bg-subtle/50 text-fg-muted flex items-center gap-2 rounded-lg border p-3 text-[12.5px]">
-                <TriangleAlert className="size-4 shrink-0 text-amber-500" />
-                That doesn't look like a hexadecimal checksum.
+              <div className="bg-warning-soft text-fg-muted flex items-center gap-2 rounded-md p-2.5 text-xs">
+                <TriangleAlert className="text-warning size-4 shrink-0" />
+                {t("tools.utility.hash.notHex")}
               </div>
             )}
           </div>

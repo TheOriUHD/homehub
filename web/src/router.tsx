@@ -7,9 +7,15 @@ import {
 } from "@tanstack/react-router";
 import { SetupPage } from "./pages/setup";
 import { LoginPage } from "./pages/login";
+import { LandingPage } from "./pages/landing";
 import { InvitePage } from "./pages/invite";
 import { ChangePasswordPage } from "./pages/change-password";
 import { AppShell } from "./components/shell";
+import { CONSOLE } from "./lib/look";
+import { ConsoleShell } from "./console/shell";
+import { consoleRoutes } from "./console/routes";
+import { ConsoleDashboardPage } from "./console/systems";
+import { AdminsPage, AlarmManagerPage, ConsoleSettingsPage, IntegrationsPage } from "./console/admin";
 import { OverviewPage } from "./pages/overview";
 import { HealthPage } from "./pages/health";
 import { AssistantPage } from "./pages/assistant";
@@ -25,7 +31,9 @@ import { AppSettingsPage } from "./pages/app-settings";
 import { ToolsPage } from "./pages/tools";
 import { ToolsEditorPage } from "./pages/tools/editor";
 import { ToolsFilesPage } from "./pages/tools/files";
+import { ToolsSftpPage } from "./pages/tools/sftp";
 import { ToolsConvertPage } from "./pages/tools/convert";
+import { ToolsDownloadPage } from "./pages/tools/download";
 import { ToolsMdViewPage } from "./pages/tools/md-view";
 import { SignalsPage } from "./pages/signals";
 import { CalendarPage } from "./pages/calendar";
@@ -83,6 +91,16 @@ import { TsKeysPage } from "./pages/ts/keys";
 import { TsDnsPage } from "./pages/ts/dns";
 import { AmpOverviewPage } from "./pages/amp/overview";
 import { AmpInstancePage } from "./pages/amp/instance";
+import { CloudflaredLandingPage, CloudflaredModulePage } from "./pages/monitors/cloudflared";
+import { ForgejoModulePage } from "./pages/monitors/forgejo";
+import { GrafanaModulePage } from "./pages/monitors/grafana";
+import { NtfyModulePage } from "./pages/monitors/ntfy";
+import { PbsModulePage } from "./pages/monitors/pbs";
+import { PocketidModulePage } from "./pages/monitors/pocketid";
+import { PostgresqlModulePage } from "./pages/monitors/postgresql";
+import { PrometheusModulePage } from "./pages/monitors/prometheus";
+import { UnraidModulePage } from "./pages/monitors/unraid";
+import { UptimekumaModulePage } from "./pages/monitors/uptimekuma";
 import { TruenasModulePage } from "./pages/truenas/module";
 import { TruenasOverviewPage } from "./pages/truenas/overview";
 import { TruenasDatasetsPage } from "./pages/truenas/datasets";
@@ -113,6 +131,13 @@ const loginRoute = createRoute({
   component: LoginPage,
 });
 
+// Public, with no app chrome: everyone's front door.
+const landingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  component: LandingPage,
+});
+
 const inviteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/invite/$token",
@@ -138,13 +163,13 @@ const mdStandaloneRoute = createRoute({
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "shell",
-  component: AppShell,
+  component: CONSOLE ? ConsoleShell : AppShell,
 });
 
 const overviewRoute = createRoute({
   getParentRoute: () => shellRoute,
-  path: "/",
-  component: OverviewPage,
+  path: "/overview",
+  component: CONSOLE ? ConsoleDashboardPage : OverviewPage,
 });
 
 const healthRoute = createRoute({
@@ -170,10 +195,20 @@ const toolsFilesRoute = createRoute({
   path: "/tools/files",
   component: ToolsFilesPage,
 });
+const toolsSftpRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/tools/sftp",
+  component: ToolsSftpPage,
+});
 const toolsConvertRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/tools/convert",
   component: ToolsConvertPage,
+});
+const toolsDownloadRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/tools/download",
+  component: ToolsDownloadPage,
 });
 const toolsMdViewRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -213,7 +248,7 @@ const historyRoute = createRoute({
 const alertsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/alerts",
-  component: AlertsPage,
+  component: CONSOLE ? AlarmManagerPage : AlertsPage,
 });
 
 const backupsRoute = createRoute({
@@ -231,7 +266,7 @@ const accountRoute = createRoute({
 const usersRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/admin/users",
-  component: UsersPage,
+  component: CONSOLE ? AdminsPage : UsersPage,
 });
 
 const userDetailRoute = createRoute({
@@ -255,7 +290,7 @@ const auditRoute = createRoute({
 const appSettingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/admin/settings",
-  component: AppSettingsPage,
+  component: CONSOLE ? ConsoleSettingsPage : AppSettingsPage,
 });
 
 const sshHostsRoute = createRoute({
@@ -267,7 +302,7 @@ const sshHostsRoute = createRoute({
 const systemsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/systems",
-  component: SystemsPage,
+  component: CONSOLE ? IntegrationsPage : SystemsPage,
 });
 
 // The old admin page moved to /systems — keep saved links working.
@@ -700,6 +735,128 @@ const dbPerformanceRoute = createRoute({
   component: DbPerformancePage,
 });
 
+// The read-only monitoring types: one page per instance and a landing for more
+// than one. The static landing outranks $instanceId.
+const pbsLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pbs",
+  component: () => <SystemTypeLanding type="pbs" />,
+});
+
+const pbsModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pbs/$instanceId",
+  component: PbsModulePage,
+});
+
+const postgresqlLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/postgresql",
+  component: () => <SystemTypeLanding type="postgresql" />,
+});
+
+const postgresqlModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/postgresql/$instanceId",
+  component: PostgresqlModulePage,
+});
+
+const unraidLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/unraid",
+  component: () => <SystemTypeLanding type="unraid" />,
+});
+
+const unraidModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/unraid/$instanceId",
+  component: UnraidModulePage,
+});
+
+const forgejoLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/forgejo",
+  component: () => <SystemTypeLanding type="forgejo" />,
+});
+
+const forgejoModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/forgejo/$instanceId",
+  component: ForgejoModulePage,
+});
+
+const prometheusLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/prometheus",
+  component: () => <SystemTypeLanding type="prometheus" />,
+});
+
+const prometheusModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/prometheus/$instanceId",
+  component: PrometheusModulePage,
+});
+
+const grafanaLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/grafana",
+  component: () => <SystemTypeLanding type="grafana" />,
+});
+
+const grafanaModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/grafana/$instanceId",
+  component: GrafanaModulePage,
+});
+
+const uptimekumaLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/uptimekuma",
+  component: () => <SystemTypeLanding type="uptimekuma" />,
+});
+
+const uptimekumaModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/uptimekuma/$instanceId",
+  component: UptimekumaModulePage,
+});
+
+const ntfyLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/ntfy",
+  component: () => <SystemTypeLanding type="ntfy" />,
+});
+
+const ntfyModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/ntfy/$instanceId",
+  component: NtfyModulePage,
+});
+
+const pocketidLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pocketid",
+  component: () => <SystemTypeLanding type="pocketid" />,
+});
+
+const pocketidModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/pocketid/$instanceId",
+  component: PocketidModulePage,
+});
+
+const cloudflaredLandingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/cloudflared",
+  component: CloudflaredLandingPage,
+});
+
+const cloudflaredModuleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/cloudflared/$instanceId",
+  component: CloudflaredModulePage,
+});
+
 // The unified TrueNAS module: one storage instance with tabbed views. The
 // static /truenas landing outranks $instanceId.
 const truenasModuleRoute = createRoute({
@@ -747,17 +904,21 @@ const truenasPerformanceRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
+  landingRoute,
   inviteRoute,
   changePasswordRoute,
   mdStandaloneRoute,
   shellRoute.addChildren([
+    ...(CONSOLE ? consoleRoutes(shellRoute) : []),
     overviewRoute,
     assistantRoute,
     healthRoute,
     toolsRoute,
     toolsEditorRoute,
     toolsFilesRoute,
+    toolsSftpRoute,
     toolsConvertRoute,
+    toolsDownloadRoute,
     toolsMdViewRoute,
     toolAppRoute,
     signalsRoute,
@@ -841,6 +1002,26 @@ const routeTree = rootRoute.addChildren([
     caddyModuleRoute.addChildren([caddySitesRoute, caddyDnsRoute, caddyServedRoute]),
     nvrModuleRoute,
     moonrakerModuleRoute,
+    pbsLandingRoute,
+    pbsModuleRoute,
+    postgresqlLandingRoute,
+    postgresqlModuleRoute,
+    unraidLandingRoute,
+    unraidModuleRoute,
+    forgejoLandingRoute,
+    forgejoModuleRoute,
+    prometheusLandingRoute,
+    prometheusModuleRoute,
+    grafanaLandingRoute,
+    grafanaModuleRoute,
+    uptimekumaLandingRoute,
+    uptimekumaModuleRoute,
+    ntfyLandingRoute,
+    ntfyModuleRoute,
+    pocketidLandingRoute,
+    pocketidModuleRoute,
+    cloudflaredLandingRoute,
+    cloudflaredModuleRoute,
   ]),
 ]);
 

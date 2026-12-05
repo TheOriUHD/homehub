@@ -1,13 +1,14 @@
 import { Fragment, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Download, FileClock } from "lucide-react";
+import { Download } from "lucide-react";
 import { api, unwrap, type AuditEntry } from "@/lib/api";
 import { cn, formatDateTime } from "@/lib/utils";
 import { Card } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { Input } from "@/ui/input";
+import { PageHeader } from "@/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
@@ -53,28 +54,28 @@ export function AuditPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("audit.title")}</h1>
-          <p className="text-fg-muted mt-1 text-sm">{t("audit.subtitle")}</p>
-        </div>
-        <Button variant="secondary" onClick={() => window.open(exportUrl(), "_blank")}>
-          <Download className="size-4" />
-          {t("audit.export")}
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={t("audit.title")}
+        context={t("audit.subtitle")}
+        actions={
+          <Button variant="secondary" onClick={() => window.open(exportUrl(), "_blank")}>
+            <Download className="size-4" />
+            {t("audit.export")}
+          </Button>
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
         <Input
           placeholder={t("audit.filter.action")}
-          className="max-w-52"
+          className="w-52"
           value={action}
           onChange={(e) => setAction(e.target.value)}
         />
         <Input
           placeholder={t("audit.filter.resource")}
-          className="max-w-52 font-mono text-[13px]"
+          className="w-52 font-mono text-xs"
           value={resource}
           onChange={(e) => setResource(e.target.value)}
         />
@@ -105,23 +106,23 @@ export function AuditPage() {
 
       <Card>
         {query.isLoading ? (
-          <SkeletonRows rows={6} className="p-5" />
+          <SkeletonRows rows={6} className="p-4" />
         ) : query.isError ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : entries.length === 0 ? (
-          <EmptyState icon={FileClock} title={t("audit.empty.title")} body={t("audit.empty.body")} />
+          <EmptyState title={t("audit.empty.title")} />
         ) : (
           <>
             <Table>
               <THead>
-                <tr>
+                <TR>
                   <TH>{t("audit.columns.time")}</TH>
                   <TH>{t("audit.columns.actor")}</TH>
                   <TH>{t("audit.columns.action")}</TH>
                   <TH className="hidden md:table-cell">{t("audit.columns.resource")}</TH>
                   <TH>{t("audit.columns.outcome")}</TH>
                   <TH className="hidden lg:table-cell">{t("audit.columns.ip")}</TH>
-                </tr>
+                </TR>
               </THead>
               <TBody>
                 {entries.map((entry) => (
@@ -168,29 +169,25 @@ function AuditRow({
       >
         <TD className="text-fg-muted whitespace-nowrap">{formatDateTime(entry.ts)}</TD>
         <TD>
-          <span className="text-fg font-medium">{entry.actorName || "—"}</span>
-          {entry.actorKind !== "user" && (
-            <Badge tone="neutral" className="ml-1.5">
-              {entry.actorKind}
-            </Badge>
-          )}
+          <span className="text-fg font-medium">{entry.actorName || "-"}</span>
+          {entry.actorKind !== "user" && <span className="text-fg-muted ml-2 text-xs">{entry.actorKind}</span>}
         </TD>
         <TD>
           <code className="text-fg font-mono text-xs">{entry.action}</code>
         </TD>
-        <TD className="hidden max-w-52 md:table-cell">
-          <code className="text-fg-muted block truncate font-mono text-xs">{entry.resource || "—"}</code>
+        <TD className="hidden max-w-72 md:table-cell">
+          <code className="text-fg-muted block truncate font-mono text-xs">{entry.resource || "-"}</code>
         </TD>
         <TD>
-          <Badge tone={outcomeTone[entry.outcome]}>{t(`audit.outcome.${entry.outcome}`)}</Badge>
+          <StatusText tone={outcomeTone[entry.outcome]}>{t(`audit.outcome.${entry.outcome}`)}</StatusText>
         </TD>
-        <TD className="text-fg-subtle hidden font-mono text-xs lg:table-cell">{entry.ip || "—"}</TD>
+        <TD className="text-fg-muted hidden font-mono text-xs lg:table-cell">{entry.ip || "-"}</TD>
       </TR>
       {expanded && hasDetail && (
         <tr className="border-edge bg-bg-subtle/60 border-b">
-          <td colSpan={6} className="px-4 py-3">
-            <p className="text-fg-subtle mb-1.5 text-xs font-semibold uppercase">{t("audit.detail")}</p>
-            <pre className="text-fg-muted overflow-x-auto font-mono text-xs leading-relaxed">
+          <td colSpan={6} className="px-3 py-2">
+            <p className="text-fg-muted mb-1 text-xs font-medium">{t("audit.detail")}</p>
+            <pre className="text-fg-muted overflow-x-auto font-mono text-xs">
               {JSON.stringify(entry.detail, null, 2)}
             </pre>
           </td>

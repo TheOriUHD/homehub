@@ -155,7 +155,7 @@ func TestAValidChangeIsWrittenAndBackedUp(t *testing.T) {
 		t.Error("the new configuration was not written")
 	}
 
-	backups, _ := filepath.Glob(caddyfile + ".homehub-*.bak")
+	backups, _ := filepath.Glob(caddyfile + ".devtracker-*.bak")
 	if len(backups) != 1 {
 		t.Fatalf("expected one backup, got %d", len(backups))
 	}
@@ -180,7 +180,7 @@ func TestAnInvalidChangeNeverTouchesTheFile(t *testing.T) {
 	if read(t, caddyfile) != sampleCaddyfile {
 		t.Error("an invalid configuration reached the Caddyfile")
 	}
-	if backups, _ := filepath.Glob(caddyfile + ".homehub-*.bak"); len(backups) != 0 {
+	if backups, _ := filepath.Glob(caddyfile + ".devtracker-*.bak"); len(backups) != 0 {
 		t.Error("a rejected change still made a backup")
 	}
 	if !strings.Contains(rec.Body.String(), "nothing was changed") {
@@ -198,7 +198,7 @@ func TestNothingIsLeftBesideTheCaddyfile(t *testing.T) {
 	// `import *.caddy` glob, which is a fine way to load a config nobody
 	// approved. There is no temporary file at all now, and this keeps it that
 	// way.
-	leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(caddyfile), ".homehub-*"))
+	leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(caddyfile), ".devtracker-*"))
 	if len(leftovers) != 0 {
 		t.Errorf("left %d files behind: %v", len(leftovers), leftovers)
 	}
@@ -216,7 +216,7 @@ func TestARefusedConfigMakesNoBackupEither(t *testing.T) {
 	})
 	put(t, s, string(body), s.token)
 
-	if backups, _ := filepath.Glob(caddyfile + ".homehub-*.bak"); len(backups) != 0 {
+	if backups, _ := filepath.Glob(caddyfile + ".devtracker-*.bak"); len(backups) != 0 {
 		t.Errorf("a refused change still made %d backup(s)", len(backups))
 	}
 }
@@ -300,14 +300,14 @@ func TestBackupsArePruned(t *testing.T) {
 	dir := filepath.Dir(caddyfile)
 
 	for i := 0; i < keepBackups+5; i++ {
-		name := filepath.Join(dir, "Caddyfile.homehub-2026010"+string(rune('0'+i%10))+"-00000"+string(rune('0'+i%10))+".bak")
+		name := filepath.Join(dir, "Caddyfile.devtracker-2026010"+string(rune('0'+i%10))+"-00000"+string(rune('0'+i%10))+".bak")
 		if err := os.WriteFile(name, []byte("old"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	pruneBackups(caddyfile)
 
-	left, _ := filepath.Glob(caddyfile + ".homehub-*.bak")
+	left, _ := filepath.Glob(caddyfile + ".devtracker-*.bak")
 	if len(left) > keepBackups {
 		t.Errorf("kept %d backups, want at most %d", len(left), keepBackups)
 	}
@@ -367,17 +367,17 @@ func TestRepeatedWarningsDoNotBuryTheError(t *testing.T) {
 }
 
 func TestCaddyOutputIsMadeReadable(t *testing.T) {
-	raw := `{"level":"error","ts":1,"msg":"unrecognized directive: reverse_prox","file":"/tmp/.homehub-candidate-1"}
+	raw := `{"level":"error","ts":1,"msg":"unrecognized directive: reverse_prox","file":"/tmp/.devtracker-candidate-1"}
 {"level":"info","ts":1,"msg":"noise nobody needs"}`
 
-	out := tidyCaddyOutput(raw, "/tmp/.homehub-candidate-1")
+	out := tidyCaddyOutput(raw, "/tmp/.devtracker-candidate-1")
 	if !strings.Contains(out, "unrecognized directive") {
 		t.Errorf("lost the actual reason: %s", out)
 	}
 	if strings.Contains(out, "noise nobody needs") {
 		t.Errorf("kept info-level noise: %s", out)
 	}
-	if strings.Contains(out, "HomeHub-candidate") {
+	if strings.Contains(out, "devtracker-candidate") {
 		t.Errorf("leaked the temporary filename, which means nothing to the reader: %s", out)
 	}
 }

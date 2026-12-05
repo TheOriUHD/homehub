@@ -13,7 +13,6 @@ import (
 
 	"github.com/TheOriUHD/homehub/internal/assistant"
 	"github.com/TheOriUHD/homehub/internal/httpctx"
-	"github.com/TheOriUHD/homehub/internal/rbac"
 )
 
 // assistantRuntime resolves the provider for one turn. `pick` is an optional
@@ -68,7 +67,7 @@ func (s *Server) assistantRuntime(
 				return s.SelfCall(cctx, id, method, path, body)
 			},
 			SSHRun: func(cctx context.Context, hostID, command string) (string, int, error) {
-				return s.runSSHOnHost(cctx, hostID, command)
+				return s.runSSHOnHost(cctx, id, hostID, command, false)
 			},
 		},
 	}
@@ -414,15 +413,12 @@ func (s *Server) applyAssistantAction(ctx context.Context, id *httpctx.Identity,
 			return summary, "", errors.New("bad host id")
 		}
 		// Re-check permission at apply time: the proposal may be minutes old.
-		if !s.can(ctx, id, ResSSHHosts, rbac.LevelControl) &&
-			!s.can(ctx, id, sshHostResource(hostID), rbac.LevelControl) {
-			s.deniedAudit(ctx, id, "ssh_host.agent_run", sshHostResource(hostID))
+		if !s.canShellOnSSHHost(ctx, id, hostID) {
+			s.deniedAudit(ctx, id, "ssh.command", sshHostResource(hostID))
 			return summary, "", errors.New("not permitted")
 		}
-		out, exit, rerr := s.runSSHOnHost(ctx, p.HostID, p.Command)
-		s.audit.Log(ctx, actorFor(id), "ssh_host.agent_run", sshHostResource(hostID),
-			map[bool]string{true: "success", false: "error"}[rerr == nil && exit == 0],
-			map[string]any{"command": p.Command, "exit": exit})
+		// runSSHOnHost writes the audit entry, marked as approved.
+		out, exit, rerr := s.runSSHOnHost(ctx, id, p.HostID, p.Command, true)
 		if rerr != nil {
 			return summary, "", rerr
 		}
@@ -432,6 +428,20 @@ func (s *Server) applyAssistantAction(ctx context.Context, id *httpctx.Identity,
 			return summary, output, fmt.Errorf("exit status %d", exit)
 		}
 		return summary, output, nil
+
+	case assistant.KindHAService, assistant.KindDockerAction, assistant.KindPVEAction,
+		assistant.KindAMPAction, assistant.KindMCPower, assistant.KindMCCommand:
+		// Rebuilt from the params by the same function the immediate path
+		// uses, then replayed through the handler for its RBAC and audit.
+		req, err := assistant.ControlRequestFor(a.Kind, a.Params)
+		if err != nil {
+			return a.Summary, "", err
+		}
+		code, body := s.SelfCall(ctx, id, req.Method, req.Path, req.Body)
+		if err := selfCallResult(code, body); err != nil {
+			return req.Label, "", err
+		}
+		return req.Label, "", nil
 
 	case "signals.dismiss":
 		var p struct {

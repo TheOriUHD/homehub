@@ -26,6 +26,8 @@ type SSHTarget struct {
 	Username string
 	AuthType string // "password" | "key"
 	Secret   string // the password, or the PEM private key
+	// Passphrase unlocks an encrypted private key. Only DialSSHThrough reads it.
+	Passphrase string
 }
 
 // OpenSSH returns an OpenFunc that bridges the WebSocket to an interactive
@@ -186,6 +188,48 @@ func dialSSH(ctx context.Context, target SSHTarget) (*ssh.Client, error) {
 	}
 	pin.Commit(ctx)
 	return client, nil
+}
+
+// DialSSHThrough connects like dialSSH over a caller's dialer, for targets a
+// person typed in, and returns the fingerprint of the key the host presented.
+func DialSSHThrough(ctx context.Context, target SSHTarget, dialer *net.Dialer) (*ssh.Client, string, error) {
+	var auth ssh.AuthMethod
+	switch target.AuthType {
+	case "key":
+		var signer ssh.Signer
+		var err error
+		if target.Passphrase != "" {
+			signer, err = ssh.ParsePrivateKeyWithPassphrase([]byte(target.Secret), []byte(target.Passphrase))
+		} else {
+			signer, err = ssh.ParsePrivateKey([]byte(target.Secret))
+		}
+		if err != nil {
+			return nil, "", fmt.Errorf("private key not usable: %w", err)
+		}
+		auth = ssh.PublicKeys(signer)
+	default:
+		auth = ssh.Password(target.Secret)
+	}
+	addr := net.JoinHostPort(target.Host, fmt.Sprint(target.Port))
+	tcp, err := dialer.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, "", fmt.Errorf("SSH connection to %s failed: %w", addr, err)
+	}
+	// The handshake has no context of its own.
+	_ = tcp.SetDeadline(time.Now().Add(15 * time.Second))
+	pin := sshpin.For(ctx, target.Host, target.Port)
+	conn, chans, reqs, err := ssh.NewClientConn(tcp, addr, &ssh.ClientConfig{
+		User:            target.Username,
+		Auth:            []ssh.AuthMethod{auth},
+		HostKeyCallback: pin.Verify,
+	})
+	if err != nil {
+		tcp.Close()
+		return nil, "", fmt.Errorf("SSH connection to %s failed: %w", addr, err)
+	}
+	_ = tcp.SetDeadline(time.Time{})
+	pin.Commit(ctx)
+	return ssh.NewClient(conn, chans, reqs), pin.Observed(), nil
 }
 
 // TestSSH proves the credentials work, returning the remote's identity.

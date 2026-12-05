@@ -7,24 +7,29 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(uiLocale(), {
     dateStyle: "medium",
     timeStyle: "short",
   });
 }
 
+/** The language the UI is in, which i18n keeps on <html>; dates follow it, not the browser. */
+function uiLocale(): string | undefined {
+  return document.documentElement.lang || undefined;
+}
+
 export function formatRelative(iso: string | null | undefined): string {
   if (!iso) return "—";
   const delta = Date.now() - new Date(iso).getTime();
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(uiLocale(), { numeric: "auto" });
   const minutes = Math.round(delta / 60_000);
-  if (Math.abs(minutes) < 1) return rtf.format(0, "minute").replace("in 0 minutes", "just now");
+  if (Math.abs(minutes) < 1) return rtf.format(0, "minute");
   if (Math.abs(minutes) < 60) return rtf.format(-minutes, "minute");
   const hours = Math.round(minutes / 60);
   if (Math.abs(hours) < 24) return rtf.format(-hours, "hour");
   const days = Math.round(hours / 24);
   if (Math.abs(days) < 30) return rtf.format(-days, "day");
-  return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+  return new Date(iso).toLocaleDateString(uiLocale(), { dateStyle: "medium" });
 }
 
 export function formatBytes(bytes: number): string {

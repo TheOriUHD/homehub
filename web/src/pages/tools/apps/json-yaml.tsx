@@ -12,11 +12,14 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
+import { Textarea } from "@/ui/input";
 import { useToast } from "@/ui/toast";
-import { CopyIconButton, ToolCard } from "../kit";
+import { CopyIconButton, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * JSON ↔ YAML — format, validate and convert both ways with precise errors.
@@ -93,19 +96,19 @@ function parseInput(text: string, source: Source): { value: unknown; detected: F
 }
 
 /** Turn a JSON.parse SyntaxError or a YAMLParseError into a friendly message + line:col. */
-function normalizeError(err: unknown, text: string): ParseErr {
+function normalizeError(err: unknown, text: string, t: TFunction): ParseErr {
   const e = err as { name?: string; message?: string; linePos?: Array<{ line: number; col: number }> };
 
   // YAML: it hands us line/col directly and a code-framed message.
   if (e && (e.name === "YAMLParseError" || Array.isArray(e.linePos))) {
     const pos = Array.isArray(e.linePos) ? e.linePos[0] : undefined;
-    let msg = String(e.message ?? "Invalid YAML").split("\n")[0];
+    let msg = String(e.message ?? t("tools.utility.json-yaml.invalidYaml")).split("\n")[0];
     msg = msg.replace(/\s*at line \d+,?\s*column \d+:?\s*$/i, "").trim();
-    return { message: msg || "Invalid YAML", line: pos?.line, col: pos?.col };
+    return { message: msg || t("tools.utility.json-yaml.invalidYaml"), line: pos?.line, col: pos?.col };
   }
 
   // JSON: derive position from the message ("… at position N" or "line N column M").
-  const raw = String(e?.message ?? "Invalid JSON");
+  const raw = String(e?.message ?? t("tools.utility.json-yaml.invalidJson"));
   let line: number | undefined;
   let col: number | undefined;
   const lc = raw.match(/line (\d+) column (\d+)/i);
@@ -126,11 +129,11 @@ function normalizeError(err: unknown, text: string): ParseErr {
     .replace(/\s*in JSON$/i, "")
     .replace(/^JSON\.parse:\s*/i, "")
     .trim();
-  return { message: msg || "Invalid JSON", line, col };
+  return { message: msg || t("tools.utility.json-yaml.invalidJson"), line, col };
 }
 
 /** The single source of truth: parse + stringify per the chosen mode. Never throws. */
-function computeResult(text: string, source: Source, indent: number, mode: Mode): Result {
+function computeResult(text: string, source: Source, indent: number, mode: Mode, t: TFunction): Result {
   const empty: Result = { detected: null, output: "", outputFormat: null, error: null, note: null, valid: false };
   if (!text.trim()) return empty;
 
@@ -141,7 +144,7 @@ function computeResult(text: string, source: Source, indent: number, mode: Mode)
     return {
       ...empty,
       detected: source === "auto" ? guessFormat(text) : source,
-      error: normalizeError(err, text),
+      error: normalizeError(err, text, t),
     };
   }
 
@@ -152,7 +155,7 @@ function computeResult(text: string, source: Source, indent: number, mode: Mode)
       output: "",
       outputFormat: null,
       error: null,
-      note: "The document is empty (comments or blank lines only).",
+      note: t("tools.utility.json-yaml.noteEmpty"),
       valid: true,
     };
   }
@@ -185,7 +188,7 @@ function computeResult(text: string, source: Source, indent: number, mode: Mode)
       outputFormat = "yaml";
     }
     const note = lostNonFinite
-      ? "Infinity/NaN can't be represented in JSON and were converted to null"
+      ? t("tools.utility.json-yaml.noteNonFinite")
       : null;
     return { detected, output: output ?? "", outputFormat, error: null, note, valid: true };
   } catch {
@@ -197,7 +200,7 @@ function computeResult(text: string, source: Source, indent: number, mode: Mode)
       output: "",
       outputFormat: null,
       error: null,
-      note: "Valid, but can't convert to JSON: the input has circular references (self-referential YAML anchors).",
+      note: t("tools.utility.json-yaml.noteCircular"),
       valid: true,
     };
   }
@@ -226,8 +229,8 @@ function Segmented<T extends string>({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-fg-subtle text-[12px] font-medium">{label}</span>
-      <div className="bg-bg-subtle border-edge inline-flex items-center gap-0.5 rounded-lg border p-0.5">
+      <span className="text-fg-muted text-xs">{label}</span>
+      <div className={SEGMENTS}>
         {options.map((o) => (
           <button
             key={o.value}
@@ -235,10 +238,7 @@ function Segmented<T extends string>({
             title={o.title}
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
-            className={cn(
-              "cursor-pointer rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors",
-              value === o.value ? "bg-surface text-fg shadow-1" : "text-fg-muted hover:text-fg",
-            )}
+            className={segment(value === o.value)}
           >
             {o.label}
           </button>
@@ -248,19 +248,17 @@ function Segmented<T extends string>({
   );
 }
 
-const TEXTAREA =
-  "border-edge bg-bg-subtle w-full rounded-lg border p-2.5 font-mono text-[13px] text-fg " +
-  "min-h-[360px] resize-y leading-relaxed transition-colors " +
-  "focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/40";
+const TEXTAREA = "min-h-[360px] resize-y font-mono leading-relaxed";
 
-const ACTIONS: { mode: Mode; label: string; icon: typeof Wand2; title: string }[] = [
-  { mode: "format", label: "Format", icon: Wand2, title: "Pretty-print, keeping the source format" },
-  { mode: "json", label: "To JSON", icon: Braces, title: "Convert to pretty JSON" },
-  { mode: "yaml", label: "To YAML", icon: FileCode2, title: "Convert to YAML" },
-  { mode: "minify", label: "Minify", icon: Minimize2, title: "Minify to single-line JSON" },
+const ACTIONS: { mode: Mode; key: string; icon: typeof Wand2 }[] = [
+  { mode: "format", key: "format", icon: Wand2 },
+  { mode: "json", key: "toJson", icon: Braces },
+  { mode: "yaml", key: "toYaml", icon: FileCode2 },
+  { mode: "minify", key: "minify", icon: Minimize2 },
 ];
 
 export default function Tool() {
+  const { t } = useTranslation();
   const toast = useToast();
   const [input, setInput] = useState("");
   const [source, setSource] = useState<Source>("auto");
@@ -269,8 +267,8 @@ export default function Tool() {
 
   const debInput = useDebounced(input, 160);
   const result = useMemo(
-    () => computeResult(debInput, source, indent, mode),
-    [debInput, source, indent, mode],
+    () => computeResult(debInput, source, indent, mode, t),
+    [debInput, source, indent, mode, t],
   );
 
   const hasText = debInput.trim().length > 0;
@@ -299,7 +297,7 @@ export default function Tool() {
     setInput(result.output);
     if (result.outputFormat) setSource(result.outputFormat);
     setMode("format");
-    toast("success", "Moved output into the input pane");
+    toast("success", t("tools.utility.json-yaml.movedToInput"));
   };
 
   return (
@@ -308,17 +306,17 @@ export default function Tool() {
       <ToolCard>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Segmented<Source>
-            label="Source"
+            label={t("tools.utility.json-yaml.source")}
             value={source}
             onChange={setSource}
             options={[
-              { value: "auto", label: "Auto", title: "Detect JSON or YAML automatically" },
+              { value: "auto", label: t("tools.utility.json-yaml.auto"), title: t("tools.utility.json-yaml.autoHint") },
               { value: "json", label: "JSON" },
               { value: "yaml", label: "YAML" },
             ]}
           />
           <Segmented<string>
-            label="Indent"
+            label={t("tools.utility.json-yaml.indent")}
             value={String(indent)}
             onChange={(v) => setIndent(Number(v))}
             options={[
@@ -329,84 +327,87 @@ export default function Tool() {
 
           <span className="flex-1" />
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className={cn(SEGMENTS, "flex-wrap")}>
             {ACTIONS.map((a) => (
-              <Button
+              <button
                 key={a.mode}
-                size="sm"
-                variant={mode === a.mode ? "primary" : "secondary"}
-                title={a.title}
+                type="button"
+                aria-pressed={mode === a.mode}
+                title={t(`tools.utility.json-yaml.${a.key}Hint`)}
                 onClick={() => setMode(a.mode)}
+                className={segment(mode === a.mode)}
               >
-                <a.icon className="size-3.5" />
-                {a.label}
-              </Button>
+                <a.icon className="size-4" />
+                {t(`tools.utility.json-yaml.${a.key}`)}
+              </button>
             ))}
           </div>
         </div>
       </ToolCard>
 
       {/* Panes */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Input */}
         <ToolCard
-          title="Input"
+          title={t("tools.utility.json-yaml.input")}
           right={
             <div className="flex items-center gap-2">
               {hasText &&
                 (result.error ? (
                   <Badge tone="danger">
                     <CircleAlert className="size-3" />
-                    Invalid{detectedLabel ? ` ${detectedLabel}` : ""}
+                    {t("tools.utility.json-yaml.invalid", { format: detectedLabel ?? "" }).trim()}
                   </Badge>
                 ) : (
                   <Badge tone="success">
                     <CircleCheck className="size-3" />
-                    Valid{result.detected ? ` ${result.detected.toUpperCase()}` : ""}
+                    {t("tools.utility.json-yaml.valid", { format: result.detected?.toUpperCase() ?? "" }).trim()}
                   </Badge>
                 ))}
-              <span className="text-fg-subtle text-[11.5px] tabular-nums">
-                {input.length.toLocaleString()} chars
+              <span className="text-fg-subtle text-xs tabular-nums">
+                {t("tools.utility.json-yaml.chars", { value: input.length.toLocaleString() })}
               </span>
             </div>
           }
         >
-          <textarea
+          <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Paste JSON or YAML here…"
+            placeholder={t("tools.utility.json-yaml.inputPlaceholder")}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
             data-gramm="false"
-            className={cn(TEXTAREA, result.error && "border-danger/60 focus:border-danger")}
+            aria-invalid={result.error ? true : undefined}
+            className={TEXTAREA}
           />
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Button size="sm" variant="ghost" onClick={() => setInput(SAMPLE)}>
-              <FlaskConical className="size-3.5" />
-              Load sample
+              <FlaskConical className="size-4" />
+              {t("tools.utility.json-yaml.loadSample")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setInput("")} disabled={!input}>
-              <Trash2 className="size-3.5" />
-              Clear
+              <Trash2 className="size-4" />
+              {t("tools.utility.json-yaml.clearInput")}
             </Button>
           </div>
 
           {result.error && (
-            <div className="border-danger/40 bg-danger-soft/40 mt-3 rounded-lg border p-2.5">
+            <div className="border-danger/40 bg-danger-soft mt-3 rounded-md border p-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <CircleAlert className="text-danger size-4 shrink-0" />
-                <span className="text-danger text-[13px] font-medium">{result.error.message}</span>
+                <span className="text-danger text-sm font-medium">{result.error.message}</span>
                 {result.error.line != null && (
                   <Badge tone="danger" className="tabular-nums">
-                    Ln {result.error.line}
-                    {result.error.col != null ? ` · Col ${result.error.col}` : ""}
+                    {result.error.col != null
+                      ? t("tools.utility.json-yaml.lineCol", { line: result.error.line, col: result.error.col })
+                      : t("tools.utility.json-yaml.line", { line: result.error.line })}
                   </Badge>
                 )}
               </div>
               {frameLine != null && caret && (
-                <div className="bg-bg-subtle mt-2 overflow-x-auto rounded-md p-2 font-mono text-[12px] leading-[1.5]">
+                <div className="bg-surface mt-2 overflow-x-auto rounded-md p-2 font-mono text-xs">
                   <div className="text-fg whitespace-pre">{frameLine || " "}</div>
                   <div className="text-danger whitespace-pre">{caret}</div>
                 </div>
@@ -417,49 +418,51 @@ export default function Tool() {
 
         {/* Output */}
         <ToolCard
-          title="Output"
+          title={t("tools.utility.json-yaml.output")}
           right={
             <div className="flex items-center gap-1.5">
               {result.outputFormat && (
-                <Badge tone="accent">{result.outputFormat.toUpperCase()}</Badge>
+                <Badge>{result.outputFormat.toUpperCase()}</Badge>
               )}
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={useOutputAsInput}
                 disabled={!result.output}
-                title="Send the output back into the input pane"
+                title={t("tools.utility.json-yaml.useAsInputHint")}
               >
-                <ArrowLeftRight className="size-3.5" />
-                Use as input
+                <ArrowLeftRight className="size-4" />
+                {t("tools.utility.json-yaml.useAsInput")}
               </Button>
-              <Button size="sm" variant="ghost" onClick={download} disabled={!result.output} title="Download output">
-                <Download className="size-3.5" />
+              <Button size="sm" variant="ghost" onClick={download} disabled={!result.output} title={t("tools.utility.json-yaml.downloadOutput")} aria-label={t("tools.utility.json-yaml.downloadOutput")}>
+                <Download className="size-4" />
               </Button>
-              <CopyIconButton value={result.output} label="Copy output" />
+              <CopyIconButton value={result.output} label={t("tools.utility.json-yaml.copyOutput")} />
             </div>
           }
         >
-          <textarea
+          <Textarea
             readOnly
             value={result.output}
             placeholder={
-              hasText ? "Fix the errors on the left to see output…" : "Converted output appears here…"
+              t(hasText ? "tools.utility.json-yaml.outputPlaceholderError" : "tools.utility.json-yaml.outputPlaceholder")
             }
             spellCheck={false}
             className={cn(TEXTAREA, "cursor-text")}
           />
 
-          <div className="text-fg-subtle mt-2 flex min-h-[1.5rem] flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+          <div className="text-fg-subtle mt-2 flex min-h-[1.5rem] flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             {result.note ? (
               <span className="text-fg-muted">{result.note}</span>
             ) : result.output ? (
               <>
-                <span className="tabular-nums">{outLines.toLocaleString()} lines</span>
-                <span className="tabular-nums">{result.output.length.toLocaleString()} characters</span>
+                <span className="tabular-nums">{t("tools.utility.json-yaml.lines", { value: outLines.toLocaleString() })}</span>
+                <span className="tabular-nums">{t("tools.utility.json-yaml.chars", { value: result.output.length.toLocaleString() })}</span>
                 {mode === "minify" && input && (
                   <span className="tabular-nums">
-                    {Math.max(0, 100 - Math.round((result.output.length / Math.max(1, input.length)) * 100))}% smaller
+                    {t("tools.utility.json-yaml.smaller", {
+                      value: Math.max(0, 100 - Math.round((result.output.length / Math.max(1, input.length)) * 100)),
+                    })}
                   </span>
                 )}
               </>

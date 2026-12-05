@@ -1,17 +1,18 @@
 import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, CheckCircle2, ServerCog, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, X } from "lucide-react";
 import { api, isApiError, unwrap } from "@/lib/api";
 import { useLiveInvalidate } from "@/lib/live";
 import { useSignals } from "@/pages/signals";
 import { Button } from "@/ui/button";
 import { useToast } from "@/ui/toast";
 import { statusTone } from "@/lib/systems";
-import { cn } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { cn, formatDateTime } from "@/lib/utils";
+import { StatusText } from "@/ui/badge";
 import { Card } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { useFleetInstances, usePatchpilotHosts, ppTopic } from "./shared";
 
@@ -59,41 +60,34 @@ export function PatchpilotModulePage() {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <ServerCog className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg flex items-center gap-2.5 text-xl font-semibold tracking-tight">
+    <div>
+      <PageHeader
+        title={
+          <>
             {instance.name}
-            <Badge tone={statusTone[instance.status]}>
-              <StatusDot tone={statusTone[instance.status]} pulse={instance.status !== "connected"} />
+            <StatusText tone={statusTone[instance.status]} className="text-sm font-normal">
               {t(`integrations.status.${instance.status}`)}
-            </Badge>
-          </h1>
-          <p className="text-fg-muted text-sm">{t("patchpilot.subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge tone="neutral">{t("patchpilot.chips.hosts", { count: hostList.length })}</Badge>
-          {pendingTotal > 0 && (
-            <Badge tone="warning">{t("patchpilot.chips.updates", { count: pendingTotal })}</Badge>
-          )}
-          {rebootCount > 0 && (
-            <Badge tone="warning">{t("patchpilot.chips.reboot", { count: rebootCount })}</Badge>
-          )}
-        </div>
-      </div>
+            </StatusText>
+          </>
+        }
+        context={[
+          t("patchpilot.chips.hosts", { count: hostList.length }),
+          pendingTotal > 0 ? t("patchpilot.chips.updates", { count: pendingTotal }) : null,
+          rebootCount > 0 ? t("patchpilot.chips.reboot", { count: rebootCount }) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      />
 
       {instance.status !== "connected" && instance.statusMessage && (
-        <div className="bg-danger-soft text-danger-soft-fg rounded-lg px-4 py-3 text-[13px]" role="alert">
+        <div className="bg-danger-soft text-danger-soft-fg mb-4 rounded-lg px-4 py-3 text-sm" role="alert">
           {instance.statusMessage}
         </div>
       )}
 
       <LastRunNotice instanceId={instanceId} />
 
-      <nav className="border-edge no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b">
+      <nav className="border-edge no-scrollbar mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b">
         {tabs.map((tab) => {
           const active = tab.exact ? pathname === tab.to : pathname.startsWith(tab.to);
           return (
@@ -101,7 +95,7 @@ export function PatchpilotModulePage() {
               key={tab.to}
               to={tab.to}
               className={cn(
-                "-mb-px shrink-0 border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
+                "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 active ? "border-accent text-fg" : "text-fg-muted hover:text-fg border-transparent",
               )}
             >
@@ -148,14 +142,16 @@ function LastRunNotice({ instanceId }: { instanceId: string }) {
   const failed = ((signal.detail as { failedHosts?: unknown } | null)?.failedHosts ?? []) as {
     host: string;
     error: string;
+    hostId?: string;
+    rollbackTo?: string;
   }[];
 
   return (
     <div
       className={
         recovered
-          ? "bg-success-soft text-success-soft-fg rounded-lg px-4 py-3"
-          : "bg-danger-soft text-danger-soft-fg rounded-lg px-4 py-3"
+          ? "bg-success-soft text-success-soft-fg mb-4 rounded-lg px-4 py-3"
+          : "bg-danger-soft text-danger-soft-fg mb-4 rounded-lg px-4 py-3"
       }
       role={recovered ? "status" : "alert"}
     >
@@ -166,14 +162,28 @@ function LastRunNotice({ instanceId }: { instanceId: string }) {
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         )}
         <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-[13.5px] font-semibold">{signal.title}</p>
-          <p className="text-[13px] opacity-90">{signal.body}</p>
+          <p className="text-sm font-medium">{signal.title}</p>
+          <p className="text-sm">{signal.body}</p>
           {!recovered && failed.length > 0 && (
-            <ul className="mt-1.5 space-y-1 text-[12.5px]">
+            <ul className="mt-2 space-y-1 text-xs">
               {failed.map((f) => (
                 <li key={f.host} className="flex flex-wrap gap-x-1.5">
-                  <span className="font-medium">{f.host}</span>
-                  <span className="opacity-90">— {f.error}</span>
+                  <span className="font-medium">{f.host}:</span>
+                  <span>{f.error}</span>
+                  {f.rollbackTo && (
+                    <span>
+                      {t("patchpilot.lastRun.rollbackTo", { time: formatDateTime(f.rollbackTo) })}
+                    </span>
+                  )}
+                  {f.hostId && (
+                    <Link
+                      to="/patchpilot/$instanceId/host/$hostId"
+                      params={{ instanceId, hostId: f.hostId }}
+                      className="font-medium underline"
+                    >
+                      {t("patchpilot.lastRun.openHost")}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -186,7 +196,7 @@ function LastRunNotice({ instanceId }: { instanceId: string }) {
           onClick={() => dismiss.mutate([signal.id])}
           aria-label={t("patchpilot.lastRun.dismiss")}
         >
-          <X className="size-3.5" />
+          <X className="size-4" />
           {t("patchpilot.lastRun.dismiss")}
         </Button>
       </div>

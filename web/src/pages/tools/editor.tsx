@@ -25,7 +25,9 @@ import {
 import { api, isApiError, unwrap } from "@/lib/api";
 import { fileLanguage, formatBytes, timeAgo } from "@/lib/file-lang";
 import { cn } from "@/lib/utils";
+import { SEGMENTS, segment } from "./kit";
 import { WorkbenchLayout } from "./workbench";
+import { StatusDot } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { Dialog, DialogContent } from "@/ui/dialog";
@@ -42,6 +44,7 @@ import {
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState } from "@/ui/states";
 import { useToast } from "@/ui/toast";
 import type { CodeEditorHandle } from "@/components/code-editor";
@@ -305,15 +308,8 @@ export function ToolsEditorPage() {
 
   return (
     <WorkbenchLayout>
-      <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-9 items-center justify-center rounded-xl">
-          <FileCode2 className="size-4.5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg text-lg font-semibold tracking-tight">{t("tools.editor.title")}</h1>
-        </div>
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <PageHeader className="mb-0" title={t("tools.editor.title")} />
 
       <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* menu + tab strip */}
@@ -322,49 +318,49 @@ export function ToolsEditorPage() {
             <DropdownTrigger asChild>
               <button
                 type="button"
-                className="text-fg hover:bg-surface-hover data-[state=open]:bg-surface-hover rounded-md px-2.5 py-1 text-[13px] font-medium"
+                className="text-fg hover:bg-surface-hover data-[state=open]:bg-surface-hover rounded-md px-2.5 py-1 text-sm font-medium"
               >
                 {t("tools.editor.menu.file")}
               </button>
             </DropdownTrigger>
             <DropdownContent align="start">
               <DropdownItem onSelect={newDraft}>
-                <FilePlus2 className="size-3.5" />
+                <FilePlus2 className="size-4" />
                 {t("tools.editor.menu.new")}
               </DropdownItem>
               <DropdownItem onSelect={() => setPickerOpen(true)}>
-                <FolderOpen className="size-3.5" />
+                <FolderOpen className="size-4" />
                 {t("tools.editor.menu.open")}
               </DropdownItem>
               <DropdownSub>
                 <DropdownSubTrigger disabled={recents.length === 0}>
-                  <BookOpenText className="size-3.5" />
+                  <BookOpenText className="size-4" />
                   {t("tools.editor.menu.openRecent")}
-                  <ChevronRight className="text-fg-subtle ml-auto size-3.5" />
+                  <ChevronRight className="text-fg-subtle ml-auto size-4" />
                 </DropdownSubTrigger>
                 <DropdownSubContent>
                   {recents.map((r) => (
                     <DropdownItem key={r.id} onSelect={() => void openFile(r.id)}>
-                      <span className="truncate font-mono text-[12.5px]">{r.name}</span>
+                      <span className="truncate font-mono text-sm">{r.name}</span>
                     </DropdownItem>
                   ))}
                 </DropdownSubContent>
               </DropdownSub>
               <DropdownSeparator />
               <DropdownItem disabled={!active || !activeDirty || saving} onSelect={() => activeId && saveBuffer(activeId)}>
-                <Save className="size-3.5" />
+                <Save className="size-4" />
                 {t("tools.editor.menu.save")}
               </DropdownItem>
               <DropdownItem
                 disabled={!active || saving}
                 onSelect={() => activeId && setSaveAs({ id: activeId, closeAfter: false })}
               >
-                <Save className="size-3.5" />
+                <Save className="size-4" />
                 {t("tools.editor.menu.saveAs")}
               </DropdownItem>
               <DropdownSeparator />
               <DropdownItem disabled={!active} onSelect={download}>
-                <Download className="size-3.5" />
+                <Download className="size-4" />
                 {t("tools.editor.download")}
               </DropdownItem>
             </DropdownContent>
@@ -381,23 +377,23 @@ export function ToolsEditorPage() {
                 <div
                   key={id}
                   className={cn(
-                    "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px]",
+                    "flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md pr-1 pl-2 text-xs",
                     id === activeId ? "bg-bg-subtle text-fg" : "text-fg-muted hover:text-fg",
                   )}
                   onClick={() => setActiveId(id)}
                 >
                   <span className="max-w-44 truncate font-mono">{b.name}</span>
-                  {bDirty ? <span className="bg-accent size-1.5 rounded-full" /> : <span className="size-1.5" />}
+                  {bDirty ? <StatusDot tone="accent" size="sm" /> : <span className="size-1.5" />}
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       closeTab(id);
                     }}
-                    className="text-fg-subtle hover:text-fg -mr-1 rounded p-0.5"
+                    className="text-fg-subtle hover:text-fg rounded-sm p-0.5"
                     aria-label={t("common.close")}
                   >
-                    <X className="size-3" />
+                    <X className="size-4" />
                   </button>
                 </div>
               );
@@ -410,17 +406,15 @@ export function ToolsEditorPage() {
             <PageLoader className="py-10" />
           ) : (
             <EmptyState
-              icon={FileCode2}
               title={t("tools.editor.pick.title")}
-              body={t("tools.editor.pick.body")}
               action={
                 <div className="flex gap-2">
                   <Button size="sm" variant="primary" onClick={newDraft}>
-                    <FilePlus2 className="size-3.5" />
+                    <FilePlus2 className="size-4" />
                     {t("tools.editor.menu.new")}
                   </Button>
                   <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)}>
-                    <FolderOpen className="size-3.5" />
+                    <FolderOpen className="size-4" />
                     {t("tools.editor.menu.open")}
                   </Button>
                 </div>
@@ -430,44 +424,32 @@ export function ToolsEditorPage() {
         ) : (
           <>
             {/* toolbar */}
-            <div className="border-edge flex items-center gap-1.5 border-b px-2.5 py-1.5">
+            <div className="border-edge no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b px-2 py-1">
               <Input
                 value={active.name}
                 onChange={(e) => patchActive({ name: e.target.value })}
-                className="h-7.5 max-w-56 font-mono text-[12.5px]"
+                className="h-7.5 w-40 shrink-0 font-mono text-xs sm:w-56"
                 aria-label={t("tools.editor.fileName")}
               />
-              <span className="bg-bg-subtle text-fg-muted rounded-md px-1.5 py-0.5 text-[11px]">
-                {fileLanguage(active.name)}
-              </span>
+              <span className="text-fg-muted shrink-0 text-xs">{fileLanguage(active.name)}</span>
               {activeIsMd && (
                 <>
                   <span className="bg-edge mx-1 h-4 w-px" />
-                  <div className="border-edge flex overflow-hidden rounded-lg border">
+                  <div className={SEGMENTS}>
                     <button
                       type="button"
                       onClick={() => activeId && setRichMode((m) => ({ ...m, [activeId]: false }))}
-                      className={cn(
-                        "flex items-center gap-1 px-2 py-1 text-[11.5px] transition-colors",
-                        !activeRich
-                          ? "bg-accent-soft text-accent-soft-fg font-medium"
-                          : "text-fg-muted hover:text-fg hover:bg-bg-subtle",
-                      )}
+                      className={segment(!activeRich)}
                     >
-                      <Code2 className="size-3" />
+                      <Code2 className="size-4" />
                       {t("tools.editor.modeText")}
                     </button>
                     <button
                       type="button"
                       onClick={() => activeId && setRichMode((m) => ({ ...m, [activeId]: true }))}
-                      className={cn(
-                        "flex items-center gap-1 px-2 py-1 text-[11.5px] transition-colors",
-                        activeRich
-                          ? "bg-accent-soft text-accent-soft-fg font-medium"
-                          : "text-fg-muted hover:text-fg hover:bg-bg-subtle",
-                      )}
+                      className={segment(activeRich)}
                     >
-                      <BookOpenText className="size-3" />
+                      <BookOpenText className="size-4" />
                       {t("tools.editor.modeRich")}
                     </button>
                   </div>
@@ -479,7 +461,7 @@ export function ToolsEditorPage() {
                       title={t("tools.editor.fullPage")}
                       className="text-fg-subtle hover:bg-bg-subtle hover:text-fg rounded-md p-1.5 transition-colors"
                     >
-                      <ExternalLink className="size-3.5" />
+                      <ExternalLink className="size-4" />
                     </a>
                   )}
                 </>
@@ -488,13 +470,13 @@ export function ToolsEditorPage() {
                 <>
                   <span className="bg-edge mx-1 h-4 w-px" />
                   <ToolButton label={t("tools.editor.undo")} onClick={() => editorRef.current?.undo()}>
-                    <Undo2 className="size-3.5" />
+                    <Undo2 className="size-4" />
                   </ToolButton>
                   <ToolButton label={t("tools.editor.redo")} onClick={() => editorRef.current?.redo()}>
-                    <Redo2 className="size-3.5" />
+                    <Redo2 className="size-4" />
                   </ToolButton>
                   <ToolButton label={t("tools.editor.find")} onClick={() => editorRef.current?.find()}>
-                    <Search className="size-3.5" />
+                    <Search className="size-4" />
                   </ToolButton>
                   <ToolButton
                     label={t("tools.editor.wrapToggle")}
@@ -505,7 +487,7 @@ export function ToolsEditorPage() {
                       editorRef.current?.setWrap(next);
                     }}
                   >
-                    <WrapText className="size-3.5" />
+                    <WrapText className="size-4" />
                   </ToolButton>
                   <ToolButton
                     label={t("tools.editor.fontSmaller")}
@@ -515,7 +497,7 @@ export function ToolsEditorPage() {
                       editorRef.current?.setFontSize(next);
                     }}
                   >
-                    <ZoomOut className="size-3.5" />
+                    <ZoomOut className="size-4" />
                   </ToolButton>
                   <ToolButton
                     label={t("tools.editor.fontBigger")}
@@ -525,7 +507,7 @@ export function ToolsEditorPage() {
                       editorRef.current?.setFontSize(next);
                     }}
                   >
-                    <ZoomIn className="size-3.5" />
+                    <ZoomIn className="size-4" />
                   </ToolButton>
                 </>
               )}
@@ -533,10 +515,11 @@ export function ToolsEditorPage() {
               <Button
                 size="sm"
                 variant="primary"
+                className="ml-1"
                 disabled={!activeDirty || saving}
                 onClick={() => activeId && saveBuffer(activeId)}
               >
-                {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+                {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
                 {t("common.save")}
               </Button>
             </div>
@@ -577,7 +560,7 @@ export function ToolsEditorPage() {
             </div>
 
             {/* status bar */}
-            <div className="border-edge text-fg-subtle flex items-center gap-3 border-t px-3 py-1.5 text-[11.5px] tabular-nums">
+            <div className="border-edge text-fg-subtle flex items-center gap-3 border-t px-3 py-1.5 text-xs tabular-nums">
               {!activeRich && (
                 <span>{t("tools.editor.cursor", { line: cursor.line, col: cursor.col })}</span>
               )}
@@ -591,7 +574,7 @@ export function ToolsEditorPage() {
               ) : active.savedAt ? (
                 <span>{t("tools.editor.savedAt", { time: timeAgo(active.savedAt) })}</span>
               ) : null}
-              <span>{t("tools.editor.saveHint")}</span>
+              <span className="hidden md:inline">{t("tools.editor.saveHint")}</span>
             </div>
           </>
         )}
@@ -681,8 +664,8 @@ function ToolButton({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "rounded-md p-1.5 transition-colors",
-        active ? "bg-accent-soft text-accent-soft-fg" : "text-fg-subtle hover:bg-bg-subtle hover:text-fg",
+        "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors",
+        active ? "bg-accent-soft text-accent-soft-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
       )}
     >
       {children}
@@ -714,32 +697,32 @@ function FilePickerDialog({ onPick, onClose }: { onPick: (id: string) => void; o
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={t("tools.editor.picker.title")} className="max-w-lg">
-        <div className="text-fg-muted mb-2 flex flex-wrap items-center gap-1 text-[12.5px]">
+        <div className="text-fg-muted mb-2 flex flex-wrap items-center gap-1 text-xs">
           <button
             type="button"
             onClick={() => setPath("")}
-            className={cn("hover:text-fg rounded px-1 py-0.5", !path && "text-fg font-medium")}
+            className={cn("hover:text-fg rounded-sm px-1 py-0.5", !path && "text-fg font-medium")}
           >
             {t("tools.files.root")}
           </button>
           {crumbs.map((seg, i) => (
             <span key={i} className="flex items-center gap-1">
-              <ChevronRight className="text-fg-subtle size-3" />
+              <ChevronRight className="text-fg-subtle size-4" />
               <button
                 type="button"
                 onClick={() => setPath(crumbs.slice(0, i + 1).join("/"))}
-                className={cn("hover:text-fg rounded px-1 py-0.5", i === crumbs.length - 1 && "text-fg font-medium")}
+                className={cn("hover:text-fg rounded-sm px-1 py-0.5", i === crumbs.length - 1 && "text-fg font-medium")}
               >
                 {seg}
               </button>
             </span>
           ))}
         </div>
-        <div className="border-edge max-h-80 overflow-y-auto rounded-lg border">
+        <div className="border-edge max-h-80 overflow-y-auto rounded-md border">
           {files.isLoading || folders.isLoading ? (
             <PageLoader className="py-8" />
           ) : subfolders.length === 0 && rows.length === 0 ? (
-            <p className="text-fg-subtle px-4 py-8 text-center text-[13px]">{t("tools.editor.picker.empty")}</p>
+            <p className="text-fg-subtle px-4 py-8 text-center text-sm">{t("tools.editor.picker.empty")}</p>
           ) : (
             <div className="divide-edge divide-y">
               {subfolders.map((f) => (
@@ -747,10 +730,10 @@ function FilePickerDialog({ onPick, onClose }: { onPick: (id: string) => void; o
                   key={f.id}
                   type="button"
                   onClick={() => setPath(f.path)}
-                  className="hover:bg-bg-subtle flex w-full items-center gap-2.5 px-3.5 py-2 text-left"
+                  className="hover:bg-surface-hover flex h-9 w-full items-center gap-2 px-3 text-left"
                 >
-                  <Folder className="text-accent size-4 shrink-0" />
-                  <span className="text-fg truncate text-[13px] font-medium">{f.path.split("/").pop()}</span>
+                  <Folder className="text-fg-muted size-4 shrink-0" />
+                  <span className="text-fg truncate text-sm font-medium">{f.path.split("/").pop()}</span>
                 </button>
               ))}
               {rows.map((f) => (
@@ -760,13 +743,13 @@ function FilePickerDialog({ onPick, onClose }: { onPick: (id: string) => void; o
                   disabled={f.isBinary}
                   onClick={() => onPick(f.id)}
                   className={cn(
-                    "flex w-full items-center gap-2.5 px-3.5 py-2 text-left",
-                    f.isBinary ? "cursor-not-allowed opacity-45" : "hover:bg-bg-subtle",
+                    "flex h-9 w-full items-center gap-2 px-3 text-left",
+                    f.isBinary ? "cursor-not-allowed opacity-50" : "hover:bg-surface-hover",
                   )}
                 >
                   <FileCode2 className="text-fg-subtle size-4 shrink-0" />
-                  <span className="text-fg min-w-0 flex-1 truncate font-mono text-[12.5px]">{f.name}</span>
-                  <span className="text-fg-subtle shrink-0 text-[11px]">
+                  <span className="text-fg min-w-0 flex-1 truncate font-mono text-xs">{f.name}</span>
+                  <span className="text-fg-subtle shrink-0 text-xs">
                     {formatBytes(f.size)} · {timeAgo(f.updatedAt)}
                   </span>
                 </button>

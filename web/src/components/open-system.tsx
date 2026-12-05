@@ -4,11 +4,13 @@ import type { Integration } from "@/lib/api";
 import { useIntegrations } from "@/lib/systems";
 
 /**
- * systemWebUrl derives the upstream's own web UI address from an instance's
- * config, mirroring each driver's host normalization (default scheme/port).
- * Returns null for types without a web interface.
+ * systemWebUrl is where a person opens a system: its Service URL exactly as
+ * typed when it has one, else the upstream's own web UI address derived from
+ * the instance's config, mirroring each driver's host normalization (default
+ * scheme/port). Returns null for types without a web interface.
  */
-export function systemWebUrl(instance: Pick<Integration, "type" | "config">): string | null {
+export function systemWebUrl(instance: Pick<Integration, "type" | "config" | "webUrl">): string | null {
+  if (instance.webUrl) return instance.webUrl;
   const cfg = instance.config as Record<string, unknown>;
   const str = (key: string) => (typeof cfg[key] === "string" ? (cfg[key] as string).trim() : "");
   const withScheme = (raw: string, scheme: "http" | "https") =>
@@ -50,6 +52,25 @@ export function systemWebUrl(instance: Pick<Integration, "type" | "config">): st
     }
     case "tailscale":
       return "https://login.tailscale.com/admin";
+    // These connect to the address a person would open anyway. cloudflared's
+    // is a metrics port and postgresql has none, so they stay out.
+    case "pbs":
+    case "forgejo":
+    case "grafana":
+    case "pocketid":
+    case "ntfy": {
+      const address = str("address");
+      return address ? withScheme(address, "https") : null;
+    }
+    case "unraid":
+    case "prometheus":
+    case "uptimekuma": {
+      const address = str("address");
+      return address ? withScheme(address, "http") : null;
+    }
+    // The switch's own UI, at its management address (the driver's default).
+    case "switchui":
+      return withScheme(str("baseUrl") || "http://192.168.1.2", "http");
     case "moonraker":
     case "aperture":
     case "caddy": {
@@ -73,6 +94,15 @@ const productName: Record<string, string> = {
   tailscale: "Tailscale",
   moonraker: "Moonraker",
   aperture: "Aperture",
+  pbs: "Proxmox Backup Server",
+  unraid: "Unraid",
+  forgejo: "Forgejo",
+  prometheus: "Prometheus",
+  grafana: "Grafana",
+  uptimekuma: "Uptime Kuma",
+  ntfy: "ntfy",
+  pocketid: "Pocket ID",
+  switchui: "Switch",
 };
 
 /**
@@ -92,9 +122,9 @@ export function OpenSystemLink({ instanceId }: { instanceId: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="border-edge bg-surface hover:bg-surface-hover text-fg flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] font-medium shadow-1 transition-colors"
+      className="border-edge bg-surface hover:bg-surface-hover hover:border-edge-strong text-fg inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors"
     >
-      <ExternalLink className="size-3.5" aria-hidden />
+      <ExternalLink className="size-4" aria-hidden />
       {t("systems.open", { product: productName[instance.type] ?? instance.type })}
     </a>
   );

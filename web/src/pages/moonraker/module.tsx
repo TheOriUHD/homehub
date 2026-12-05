@@ -44,13 +44,15 @@ import { useAuth } from "@/lib/auth";
 import { useIntegrations, statusTone } from "@/lib/systems";
 import { live } from "@/lib/ws";
 import { cn } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Badge, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Input } from "@/ui/input";
+import { PageHeader } from "@/ui/page-header";
 import { Slider } from "@/ui/slider";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { Tooltip } from "@/ui/tooltip";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
@@ -71,11 +73,9 @@ import {
 type Pt = { ts: number; value: number };
 type HistoryRef = React.MutableRefObject<Map<string, Pt[]>>;
 
-// Distinct colours for the temperature table dots + graph lines.
-const TEMP_COLORS = [
-  "#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#3b82f6",
-  "#8b5cf6", "#ec4899", "#f97316", "#14b8a6", "#a3e635", "#60a5fa",
-];
+// The app's categorical series, in their fixed order, for the temperature
+// table icons and graph lines.
+const TEMP_COLORS = [1, 2, 3, 4, 5, 6].map((n) => `var(--hh-series-${n})`);
 
 type TempRow = {
   key: string;
@@ -91,7 +91,7 @@ type TempRow = {
 };
 
 /**
- * MoonrakerModulePage is a Fluidd-style printer dashboard: a Status/Tool/Camera
+ * MoonrakerModulePage is the printer dashboard: a Status/Tool/Camera
  * /Macros/Fans column on the left and a Thermals (table + live graph) + Console
  * column on the right. It renders whatever the snapshot reports — the object set
  * is discovered per printer — so any Klipper machine gets a correct board.
@@ -170,7 +170,7 @@ export function MoonrakerModulePage() {
 
       {klippyBad && <KlippyBanner snap={snap} instanceId={instanceId} canControl={hasControl} />}
 
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         {/* Left column: status, camera, tool, macros, fans & outputs. */}
         <div className="space-y-4">
           <StatusCard snap={snap} instanceId={instanceId} canControl={hasControl} />
@@ -188,9 +188,9 @@ export function MoonrakerModulePage() {
           <ConsoleCard instanceId={instanceId} canControl={hasControl} />
           {snap.extra.length > 0 && (
             <FCard icon={Move3d} title={t("moonraker.otherObjects")} defaultOpen={false}>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1">
                 {snap.extra.map((o) => (
-                  <span key={o} className="border-edge text-fg-subtle rounded bg-bg-subtle px-1.5 py-0.5 font-mono text-[11px]">
+                  <span key={o} className="text-fg-muted bg-bg-subtle rounded-sm px-1.5 py-0.5 font-mono text-xs">
                     {o}
                   </span>
                 ))}
@@ -205,7 +205,7 @@ export function MoonrakerModulePage() {
 
 // ---- card chrome ------------------------------------------------------------
 
-/** FCard is the Fluidd-style card: a header bar (icon · title · actions ·
+/** FCard is the printer board's panel: a header bar (icon, title, actions,
  * collapse) over a body that folds away. */
 function FCard({
   icon: Icon,
@@ -222,19 +222,21 @@ function FCard({
   bodyClass?: string;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Card className="overflow-hidden">
-      <div className="border-edge bg-bg-subtle/40 flex items-center gap-2 border-b px-3 py-2">
+      <div className={cn("border-edge flex min-h-10 items-center gap-2 px-3 py-1", open && "border-b")}>
         {Icon && <Icon className="text-fg-subtle size-4 shrink-0" />}
-        <span className="text-fg truncate text-[13px] font-semibold">{title}</span>
-        <div className="ml-auto flex items-center gap-1.5">
+        <span className="text-fg truncate text-base font-semibold">{title}</span>
+        <div className="ml-auto flex items-center gap-2">
           {actions}
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            aria-label="Collapse"
-            className="text-fg-subtle hover:text-fg flex size-6 items-center justify-center rounded transition-colors"
+            aria-label={open ? t("moonraker.panel.collapse") : t("moonraker.panel.expand")}
+            aria-expanded={open}
+            className="interactive-muted flex size-7 cursor-pointer items-center justify-center"
           >
             <ChevronDown className={cn("size-4 transition-transform", !open && "-rotate-90")} />
           </button>
@@ -269,49 +271,49 @@ function Header({
   const tone = statusTone[status as keyof typeof statusTone] ?? "neutral";
   const klippy = snap?.klippy.state;
 
+  const version = snap?.printer.klipperVersion
+    ? t("moonraker.subtitleVersion", { version: shortVersion(snap.printer.klipperVersion) })
+    : t("moonraker.subtitle");
+
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-        <Printer className="size-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h1 className="text-fg flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight">
-          {name}
-          <Badge tone={tone}>
-            <StatusDot tone={tone} pulse={status !== "connected"} />
-            {t(`integrations.status.${status}`)}
-          </Badge>
-          {klippy && <Badge tone={klippyTone(klippy)}>{t(`moonraker.klippy.${klippy}`, klippy)}</Badge>}
-          {snap && (
-            <span className="text-fg-subtle inline-flex items-center gap-1 text-[11.5px] font-normal">
-              <StatusDot tone={snap.live ? "success" : "neutral"} pulse={snap.live} />
-              {snap.live ? t("moonraker.live") : t("moonraker.polling")}
-            </span>
-          )}
-        </h1>
-        <p className="text-fg-muted text-sm">
-          {snap?.printer.klipperVersion
-            ? t("moonraker.subtitleVersion", { version: shortVersion(snap.printer.klipperVersion) })
-            : t("moonraker.subtitle")}
-        </p>
-      </div>
-      {baseUrl && (
-        <a
-          href={baseUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="border-edge bg-surface hover:bg-surface-hover text-fg flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] font-medium shadow-1 transition-colors"
-        >
-          <ExternalLink className="size-3.5" />
-          {t("moonraker.open")}
-        </a>
-      )}
-      {canControl && status === "connected" && (
-        <Button variant="danger" onClick={() => setConfirmEstop(true)} loading={estop.isPending}>
-          <OctagonX className="size-4" />
-          {t("moonraker.estop")}
-        </Button>
-      )}
+    <>
+      <PageHeader
+        title={
+          <>
+            {name}
+            <StatusText tone={tone} className="text-sm font-normal">
+              {t(`integrations.status.${status}`)}
+            </StatusText>
+            {klippy && (
+              <StatusText tone={klippyTone(klippy)} className="text-sm font-normal">
+                {t(`moonraker.klippy.${klippy}`, klippy)}
+              </StatusText>
+            )}
+          </>
+        }
+        context={snap ? `${version} · ${snap.live ? t("moonraker.live") : t("moonraker.polling")}` : version}
+        actions={
+          <>
+            {baseUrl && (
+              <a
+                href={baseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="border-edge bg-surface hover:bg-surface-hover hover:border-edge-strong text-fg inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors"
+              >
+                <ExternalLink className="size-4" />
+                {t("moonraker.open")}
+              </a>
+            )}
+            {canControl && status === "connected" && (
+              <Button variant="danger" onClick={() => setConfirmEstop(true)} loading={estop.isPending}>
+                <OctagonX />
+                {t("moonraker.estop")}
+              </Button>
+            )}
+          </>
+        }
+      />
       <ConfirmDialog
         open={confirmEstop}
         onOpenChange={setConfirmEstop}
@@ -326,7 +328,7 @@ function Header({
           })
         }
       />
-    </div>
+    </>
   );
 }
 
@@ -337,11 +339,11 @@ function KlippyBanner({ snap, instanceId, canControl }: { snap: MoonrakerSnapsho
   return (
     <Card className="border-danger/40">
       <CardBody className="flex flex-wrap items-start gap-3">
-        <AlertTriangle className="text-danger mt-0.5 size-5 shrink-0" />
+        <AlertTriangle className="text-danger mt-0.5 size-4 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-fg text-sm font-semibold">{t(`moonraker.klippy.${snap.klippy.state}`, snap.klippy.state)}</p>
           {snap.klippy.message && (
-            <pre className="text-fg-muted mt-1 max-h-40 overflow-auto text-[12.5px] whitespace-pre-wrap">{snap.klippy.message}</pre>
+            <pre className="text-fg-muted mt-1 max-h-40 overflow-auto font-mono text-xs whitespace-pre-wrap">{snap.klippy.message}</pre>
           )}
         </div>
         {canControl && (
@@ -355,7 +357,7 @@ function KlippyBanner({ snap, instanceId, canControl }: { snap: MoonrakerSnapsho
               })
             }
           >
-            <RefreshCw className="size-4" />
+            <RefreshCw />
             {t("moonraker.firmwareRestart")}
           </Button>
         )}
@@ -389,18 +391,20 @@ function StatusCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot;
       title={t("moonraker.sections.status")}
       actions={<Badge tone={printStateTone(state)}>{t(`moonraker.printState.${state}`, state)}</Badge>}
     >
-      <div className="flex items-center gap-4">
-        {active || state === "complete" ? <ProgressRing pct={pct} state={state} /> : null}
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {(active || state === "complete") && (
+          <span className="text-fg text-xl font-semibold tabular-nums">{pct}%</span>
+        )}
+        <div className="min-w-0 flex-[1_1_12rem]">
           {print && print.filename ? (
-            <p className="text-fg truncate text-[14px] font-medium" title={print.filename}>
+            <p className="text-fg truncate font-mono text-xs font-medium" title={print.filename}>
               {print.filename}
             </p>
           ) : (
-            <p className="text-fg-muted text-[14px]">{t("moonraker.print.idle")}</p>
+            <p className="text-fg-muted text-sm">{t("moonraker.print.idle")}</p>
           )}
           {print && (active || state === "complete") && (
-            <div className="text-fg-muted mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px] tabular-nums">
+            <div className="text-fg-muted mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums">
               {print.totalLayer > 0 && <span>{t("moonraker.print.layer", { current: print.currentLayer, total: print.totalLayer })}</span>}
               <span>{t("moonraker.print.elapsed")} {fmtDuration(print.printDuration)}</span>
               {eta !== null && <span>{t("moonraker.print.remaining")} {fmtDuration(eta)}</span>}
@@ -412,25 +416,25 @@ function StatusCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot;
           <div className="flex shrink-0 items-center gap-2">
             {printing ? (
               <Button variant="secondary" onClick={() => act("pause")} loading={printMut.isPending}>
-                <Pause className="size-4" />
+                <Pause />
                 {t("moonraker.print.pause")}
               </Button>
             ) : (
               <Button variant="primary" onClick={() => act("resume")} loading={printMut.isPending}>
-                <Play className="size-4" />
+                <Play />
                 {t("moonraker.print.resume")}
               </Button>
             )}
             <Button variant="danger-ghost" onClick={() => setConfirmCancel(true)}>
-              <Square className="size-4" />
+              <Square />
               {t("moonraker.print.cancel")}
             </Button>
           </div>
         )}
       </div>
       {active && (
-        <div className="bg-bg-subtle mt-3 h-1.5 w-full overflow-hidden rounded-full">
-          <div className="bg-accent h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
+        <div className="bg-bg-subtle mt-3 h-1.5 w-full overflow-hidden rounded-sm">
+          <div className="bg-accent h-full rounded-sm transition-all" style={{ width: `${pct}%` }} />
         </div>
       )}
       <ConfirmDialog
@@ -443,22 +447,6 @@ function StatusCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot;
         onConfirm={() => act("cancel")}
       />
     </FCard>
-  );
-}
-
-function ProgressRing({ pct, state }: { pct: number; state: string }) {
-  const r = 24;
-  const c = 2 * Math.PI * r;
-  const off = c * (1 - pct / 100);
-  const stroke = state === "complete" ? "var(--color-success)" : state === "paused" ? "var(--color-warning)" : "var(--color-accent)";
-  return (
-    <div className="relative size-14 shrink-0">
-      <svg viewBox="0 0 60 60" className="size-14 -rotate-90">
-        <circle cx="30" cy="30" r={r} fill="none" stroke="var(--color-edge)" strokeWidth="6" />
-        <circle cx="30" cy="30" r={r} fill="none" stroke={stroke} strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={off} className="transition-all" />
-      </svg>
-      <span className="text-fg absolute inset-0 flex items-center justify-center text-[12px] font-semibold tabular-nums">{pct}%</span>
-    </div>
   );
 }
 
@@ -481,67 +469,71 @@ function ThermalsCard({ rows, history, instanceId, canControl }: { rows: TempRow
   };
 
   return (
-    <FCard icon={Thermometer} title={t("moonraker.sections.thermals")}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[12.5px]">
-          <thead>
-            <tr className="text-fg-subtle text-[10.5px] font-semibold uppercase tracking-wide">
-              <th className="py-1 pr-2 text-left font-semibold">{t("moonraker.thermals.name")}</th>
-              <th className="px-2 py-1 text-right font-semibold">{t("moonraker.thermals.power")}</th>
-              <th className="px-2 py-1 text-right font-semibold">{t("moonraker.thermals.change")}</th>
-              <th className="px-2 py-1 text-right font-semibold">{t("moonraker.thermals.actual")}</th>
-              <th className="py-1 pl-2 text-right font-semibold">{t("moonraker.thermals.target")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const pts = history.current.get(row.key) ?? [];
-              const change = rateOf(pts);
-              const power =
-                row.kind === "tempfan"
-                  ? `${Math.round((row.speed ?? 0) * 100)}%`
-                  : row.kind === "sensor"
-                    ? ""
-                    : (row.target ?? 0) > 0
-                      ? `${Math.round((row.power ?? 0) * 100)}%`
-                      : t("moonraker.temp.off");
-              return (
-                <tr key={row.key} className="border-edge/60 border-t">
-                  <td className="py-1.5 pr-2">
-                    <span className="flex items-center gap-2">
-                      {row.kind === "sensor" || row.kind === "tempfan" ? (
-                        <Thermometer className="size-3.5 shrink-0" style={{ color: row.color }} />
-                      ) : (
-                        <Flame className="size-3.5 shrink-0" style={{ color: row.color }} />
-                      )}
-                      <span className="text-fg truncate" title={row.name}>{row.name}</span>
-                    </span>
-                  </td>
-                  <td className="text-fg-muted px-2 text-right tabular-nums">{power}</td>
-                  <td className={cn("px-2 text-right tabular-nums", change > 0.05 ? "text-warning" : change < -0.05 ? "text-info" : "text-fg-subtle")}>
-                    {change >= 0 ? "+" : ""}
-                    {change.toFixed(1)}
-                  </td>
-                  <td className="text-fg px-2 text-right font-semibold tabular-nums">{row.temp.toFixed(1)}°</td>
-                  <td className="py-1.5 pl-2 text-right">
-                    {row.editable ? (
-                      <TargetInput value={row.target ?? 0} canControl={canControl} onSet={(v) => setTarget(row, v)} />
+    <FCard icon={Thermometer} title={t("moonraker.sections.thermals")} bodyClass="p-0">
+      <Table>
+        <THead>
+          <TR>
+            <TH>{t("moonraker.thermals.name")}</TH>
+            <TH className="text-right">{t("moonraker.thermals.power")}</TH>
+            <TH className="text-right">{t("moonraker.thermals.change")}</TH>
+            <TH className="text-right">{t("moonraker.thermals.actual")}</TH>
+            <TH className="text-right">{t("moonraker.thermals.target")}</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {rows.map((row) => {
+            const pts = history.current.get(row.key) ?? [];
+            const change = rateOf(pts);
+            const power =
+              row.kind === "tempfan"
+                ? `${Math.round((row.speed ?? 0) * 100)}%`
+                : row.kind === "sensor"
+                  ? ""
+                  : (row.target ?? 0) > 0
+                    ? `${Math.round((row.power ?? 0) * 100)}%`
+                    : t("moonraker.temp.off");
+            return (
+              <TR key={row.key}>
+                <TD>
+                  <span className="flex items-center gap-2">
+                    {row.kind === "sensor" || row.kind === "tempfan" ? (
+                      <Thermometer className="size-4 shrink-0" style={{ color: row.color }} />
                     ) : (
-                      <span className="text-fg-subtle">–</span>
+                      <Flame className="size-4 shrink-0" style={{ color: row.color }} />
                     )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                    <span className="text-fg whitespace-nowrap" title={row.name}>{row.name}</span>
+                  </span>
+                </TD>
+                <TD className="text-fg-muted text-right">{power}</TD>
+                <TD className="text-fg-muted text-right">
+                  {change >= 0 ? "+" : ""}
+                  {change.toFixed(1)}
+                </TD>
+                <TD className="text-fg text-right font-semibold">{row.temp.toFixed(1)}°</TD>
+                <TD className="text-right">
+                  {row.editable ? (
+                    <TargetInput
+                      value={row.target ?? 0}
+                      name={row.name}
+                      canControl={canControl}
+                      onSet={(v) => setTarget(row, v)}
+                    />
+                  ) : (
+                    <span className="text-fg-subtle">–</span>
+                  )}
+                </TD>
+              </TR>
+            );
+          })}
+        </TBody>
+      </Table>
       <TemperatureGraph rows={rows} history={history} />
     </FCard>
   );
 }
 
-function TargetInput({ value, canControl, onSet }: { value: number; canControl?: boolean; onSet: (v: number) => void }) {
+function TargetInput({ value, name, canControl, onSet }: { value: number; name: string; canControl?: boolean; onSet: (v: number) => void }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState<string | null>(null);
   if (!canControl) {
     return <span className="text-fg-muted tabular-nums">{value > 0 ? `${Math.round(value)}°` : "–"}</span>;
@@ -554,16 +546,17 @@ function TargetInput({ value, canControl, onSet }: { value: number; canControl?:
     if (!Number.isNaN(n)) onSet(Math.max(0, Math.round(n)));
   };
   return (
-    <input
+    <Input
       type="number"
       value={shown}
       placeholder="0"
+      aria-label={t("moonraker.temp.setTarget", { name })}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}
-      className="border-edge focus:border-accent w-14 rounded border bg-transparent px-1.5 py-0.5 text-right text-[12.5px] tabular-nums outline-none"
+      className="h-7 w-16 px-1.5 text-right tabular-nums"
     />
   );
 }
@@ -577,7 +570,7 @@ function TemperatureGraph({ rows, history }: { rows: TempRow[]; history: History
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver((entries) => setW(Math.max(320, Math.round(entries[0].contentRect.width))));
+    const ro = new ResizeObserver((entries) => setW(Math.max(240, Math.round(entries[0].contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -597,10 +590,10 @@ function TemperatureGraph({ rows, history }: { rows: TempRow[]; history: History
   const enough = series.some((s) => s.points.length > 1);
 
   const H = 200;
-  const ML = 34;
-  const MR = 10;
-  const MT = 10;
-  const MB = 22;
+  const ML = 36;
+  const MR = 12;
+  const MT = 12;
+  const MB = 24;
   const plotW = Math.max(1, w - ML - MR);
   const plotH = H - MT - MB;
   const tEnd = tMax || Date.now();
@@ -617,10 +610,10 @@ function TemperatureGraph({ rows, history }: { rows: TempRow[]; history: History
   });
 
   return (
-    <div ref={ref} className="mt-3">
-      <div className="text-fg-subtle mb-0.5 text-[10.5px]">{t("moonraker.thermals.tempAxis")}</div>
+    <div ref={ref} className="border-edge border-t p-3">
+      <div className="text-fg-muted mb-1 text-xs">{t("moonraker.thermals.tempAxis")}</div>
       {!enough ? (
-        <div className="text-fg-subtle flex items-center justify-center text-[12px]" style={{ height: H }}>
+        <div className="text-fg-muted flex items-center justify-center text-xs" style={{ height: H }}>
           {t("moonraker.thermals.collecting")}
         </div>
       ) : (
@@ -628,13 +621,13 @@ function TemperatureGraph({ rows, history }: { rows: TempRow[]; history: History
           {yTicks.map((v) => (
             <g key={v}>
               <line x1={ML} x2={w - MR} y1={y(v)} y2={y(v)} stroke="var(--color-edge)" strokeWidth={1} opacity={0.5} />
-              <text x={ML - 6} y={y(v) + 3} textAnchor="end" fontSize={10} fill="var(--color-fg-subtle)">
+              <text x={ML - 6} y={y(v) + 3} textAnchor="end" fontSize={12} fill="var(--color-fg-subtle)">
                 {v}
               </text>
             </g>
           ))}
           {xTicks.map((tk, i) => (
-            <text key={i} x={tk.x} y={H - 6} textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"} fontSize={10} fill="var(--color-fg-subtle)">
+            <text key={i} x={tk.x} y={H - 6} textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"} fontSize={12} fill="var(--color-fg-subtle)">
               {tk.label}
             </text>
           ))}
@@ -686,15 +679,9 @@ function ToolCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot; i
   const homed = (a: string) => th.homedAxes.toLowerCase().includes(a);
 
   const JogBtn = ({ axis, sign, icon: Icon, label }: { axis: "X" | "Y" | "Z"; sign: 1 | -1; icon: typeof ArrowUp; label: string }) => (
-    <button
-      type="button"
-      disabled={!canJog}
-      aria-label={label}
-      onClick={() => jog(axis, sign)}
-      className="border-edge hover:border-accent hover:bg-accent-soft/40 text-fg flex size-9 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      <Icon className="size-4" />
-    </button>
+    <Button size="icon" disabled={!canJog} aria-label={label} onClick={() => jog(axis, sign)}>
+      <Icon />
+    </Button>
   );
 
   return (
@@ -703,14 +690,9 @@ function ToolCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot; i
       title={t("moonraker.sections.tool")}
       actions={
         canControl ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => run("M84")}
-            className="border-edge hover:border-accent text-fg-muted rounded border px-2 py-0.5 text-[11px] font-medium uppercase transition-colors disabled:opacity-40"
-          >
+          <Button size="sm" disabled={busy} onClick={() => run("M84")}>
             {t("moonraker.motion.motorsOff")}
-          </button>
+          </Button>
         ) : undefined
       }
     >
@@ -723,22 +705,16 @@ function ToolCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot; i
               <JogBtn axis="Y" sign={1} icon={ArrowUp} label={t("moonraker.jog.yPlus")} />
               <span />
               <JogBtn axis="X" sign={-1} icon={ArrowLeft} label={t("moonraker.jog.xMinus")} />
-              <button
-                type="button"
-                disabled={!canJog}
-                aria-label={t("moonraker.motion.homeAll")}
-                onClick={() => run("G28")}
-                className="border-edge hover:border-accent hover:bg-accent-soft/40 text-fg-muted flex size-9 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Home className="size-4" />
-              </button>
+              <Button size="icon" disabled={!canJog} aria-label={t("moonraker.motion.homeAll")} onClick={() => run("G28")}>
+                <Home />
+              </Button>
               <JogBtn axis="X" sign={1} icon={ArrowRight} label={t("moonraker.jog.xPlus")} />
               <span />
               <JogBtn axis="Y" sign={-1} icon={ArrowDown} label={t("moonraker.jog.yMinus")} />
               <span />
             </div>
             <div className="flex flex-col items-center gap-1">
-              <span className="text-fg-subtle text-[11px] font-semibold">Z</span>
+              <span className="text-fg-muted flex size-8 items-center justify-center text-xs font-medium">Z</span>
               <JogBtn axis="Z" sign={1} icon={ArrowUp} label={t("moonraker.jog.zPlus")} />
               <JogBtn axis="Z" sign={-1} icon={ArrowDown} label={t("moonraker.jog.zMinus")} />
             </div>
@@ -750,14 +726,16 @@ function ToolCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot; i
                 type="button"
                 onClick={() => setStep(s)}
                 className={cn(
-                  "rounded border px-2 py-0.5 text-[11.5px] font-medium tabular-nums transition-colors",
-                  step === s ? "border-accent bg-accent-soft text-accent-soft-fg" : "border-edge text-fg-muted hover:border-accent",
+                  "h-7 cursor-pointer rounded-md border px-2 text-xs font-medium tabular-nums transition-colors",
+                  step === s
+                    ? "border-accent bg-accent-soft text-accent-soft-fg"
+                    : "border-edge text-fg-muted hover:bg-surface-hover hover:text-fg",
                 )}
               >
                 {s}
               </button>
             ))}
-            <span className="text-fg-subtle text-[10.5px]">mm</span>
+            <span className="text-fg-muted text-xs">mm</span>
           </div>
         </div>
 
@@ -765,34 +743,34 @@ function ToolCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot; i
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2">
             {(["x", "y", "z"] as const).map((axis, i) => (
-              <div key={axis} className="border-edge rounded-lg border p-1.5 text-center">
-                <div className="text-fg-subtle text-[10.5px] font-semibold uppercase">{axis}</div>
-                <div className="text-fg text-[15px] font-semibold tabular-nums">{th.position[i] != null ? th.position[i].toFixed(1) : "—"}</div>
-                <div className={cn("text-[9.5px]", homed(axis) ? "text-success" : "text-fg-subtle")}>{homed(axis) ? t("moonraker.motion.homed") : "—"}</div>
+              <div key={axis} className="border-edge rounded-md border p-2 text-center">
+                <div className="text-fg-muted text-xs">{axis.toUpperCase()}</div>
+                <div className="text-fg text-sm font-semibold tabular-nums">{th.position[i] != null ? th.position[i].toFixed(1) : "—"}</div>
+                <div className="text-fg-muted text-xs">{homed(axis) ? t("moonraker.motion.homed") : t("moonraker.motion.notHomed")}</div>
               </div>
             ))}
           </div>
           <div className="flex items-end gap-2">
             <label className="flex-1">
-              <span className="text-fg-subtle mb-0.5 block text-[10.5px]">{t("moonraker.extruder.length")}</span>
-              <Input type="number" value={extrudeLen} onChange={(e) => setExtrudeLen(Number(e.target.value) || 0)} className="h-8" />
+              <span className="text-fg-muted mb-1 block text-xs">{t("moonraker.extruder.length")}</span>
+              <Input type="number" value={extrudeLen} onChange={(e) => setExtrudeLen(Number(e.target.value) || 0)} />
             </label>
             <label className="flex-1">
-              <span className="text-fg-subtle mb-0.5 block text-[10.5px]">{t("moonraker.extruder.speed")}</span>
-              <Input type="number" value={extrudeSpeed} onChange={(e) => setExtrudeSpeed(Number(e.target.value) || 0)} className="h-8" />
+              <span className="text-fg-muted mb-1 block text-xs">{t("moonraker.extruder.speed")}</span>
+              <Input type="number" value={extrudeSpeed} onChange={(e) => setExtrudeSpeed(Number(e.target.value) || 0)} />
             </label>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" className="h-8" disabled={!canExtrude} onClick={() => extrude(-1)}>
-              <ArrowUpFromLine className="size-3.5" />
+            <Button disabled={!canExtrude} onClick={() => extrude(-1)}>
+              <ArrowUpFromLine />
               {t("moonraker.extruder.retract")}
             </Button>
-            <Button variant="secondary" className="h-8" disabled={!canExtrude} onClick={() => extrude(1)}>
-              <ArrowDownToLine className="size-3.5" />
+            <Button disabled={!canExtrude} onClick={() => extrude(1)}>
+              <ArrowDownToLine />
               {t("moonraker.extruder.extrude")}
             </Button>
           </div>
-          {canControl && tooCold && !busy && <p className="text-warning text-center text-[10.5px]">{t("moonraker.extruder.cold")}</p>}
+          {canControl && tooCold && !busy && <p className="text-fg-muted text-center text-xs">{t("moonraker.extruder.cold")}</p>}
         </div>
       </div>
 
@@ -801,7 +779,7 @@ function ToolCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot; i
         <FactorSlider label={t("moonraker.motion.speed")} value={Math.round((th.speedFactor ?? 1) * 100)} onCommit={(v) => run(`M220 S${v}`)} disabled={!canControl} />
         <FactorSlider label={t("moonraker.motion.flow")} value={Math.round((th.extrudeFactor ?? 1) * 100)} onCommit={(v) => run(`M221 S${v}`)} disabled={!canControl} />
       </div>
-      {printing && <p className="text-fg-subtle mt-2 text-center text-[11px]">{t("moonraker.jog.lockedPrinting")}</p>}
+      {printing && <p className="text-fg-muted mt-2 text-center text-xs">{t("moonraker.jog.lockedPrinting")}</p>}
     </FCard>
   );
 }
@@ -812,8 +790,8 @@ function FactorSlider({ label, value, onCommit, disabled }: { label: string; val
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-fg-muted text-[12px]">{label}</span>
-        <span className="text-fg text-[12.5px] font-semibold tabular-nums">{shown}%</span>
+        <span className="text-fg-muted text-xs">{label}</span>
+        <span className="text-fg text-xs font-semibold tabular-nums">{shown}%</span>
       </div>
       <Slider
         value={shown}
@@ -839,7 +817,7 @@ function FansOutputsCard({ snap, instanceId, canControl }: { snap: MoonrakerSnap
   if (snap.fans.length === 0 && snap.leds.length === 0 && snap.outputPins.length === 0) return null;
   return (
     <FCard icon={FanIcon} title={t("moonraker.sections.fansOutputs")}>
-      <div className="divide-edge/60 divide-y">
+      <div className="divide-edge divide-y">
         {snap.fans.map((f) => (
           <FanRow key={f.object} fan={f} instanceId={instanceId} canControl={canControl} />
         ))}
@@ -856,8 +834,8 @@ function FansOutputsCard({ snap, instanceId, canControl }: { snap: MoonrakerSnap
 
 function Row({ label, icon, children }: { label: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
-      <span className="text-fg flex min-w-0 items-center gap-1.5 text-[12.5px]">
+    <div className="flex min-h-9 items-center gap-3 py-0.5 first:pt-0 last:pb-0">
+      <span className="text-fg flex min-w-0 items-center gap-2 text-sm">
         {icon}
         <span className="truncate" title={label}>{label}</span>
       </span>
@@ -881,17 +859,17 @@ function FanRow({ fan, instanceId, canControl }: { fan: MoonrakerFan; instanceId
   return (
     <Row
       label={fan.name}
-      icon={<FanIcon className={cn("size-3.5 shrink-0", fan.speed > 0 ? "text-info animate-spin [animation-duration:1.6s]" : "text-fg-subtle")} />}
+      icon={<FanIcon className={cn("size-4 shrink-0", fan.speed > 0 ? "text-fg" : "text-fg-subtle")} />}
     >
       {fan.controllable && canControl ? (
         <>
           <div className="w-32 sm:w-40">
             <Slider value={pct} min={0} max={100} step={1} aria-label={fan.name} onValueChange={(v) => setDraft(v / 100)} onValueCommit={commit} />
           </div>
-          <span className="text-fg w-9 text-right text-[12px] font-semibold tabular-nums">{pct}%</span>
+          <span className="text-fg w-9 text-right text-xs font-semibold tabular-nums">{pct}%</span>
         </>
       ) : (
-        <span className="text-fg-muted text-[12px] tabular-nums">
+        <span className="text-fg-muted text-xs tabular-nums">
           {pct > 0 ? `${pct}%` : t("moonraker.pin.off")}
           {fan.rpm != null ? ` · ${Math.round(fan.rpm)} rpm` : ""}
         </span>
@@ -918,7 +896,7 @@ function LedRow({ led, instanceId, canControl }: { led: MoonrakerLed; instanceId
       onError: (e) => toast("error", t("moonraker.toast.failed"), String(e)),
     });
   return (
-    <Row label={led.name} icon={<Lightbulb className={cn("size-3.5 shrink-0", on ? "text-accent" : "text-fg-subtle")} />}>
+    <Row label={led.name} icon={<Lightbulb className={cn("size-4 shrink-0", on ? "text-fg" : "text-fg-subtle")} />}>
       {canControl ? (
         <>
           <input
@@ -928,12 +906,12 @@ function LedRow({ led, instanceId, canControl }: { led: MoonrakerLed; instanceId
             aria-label={t("moonraker.led.pick", { name: led.name })}
             className="border-edge size-7 cursor-pointer rounded-md border bg-transparent p-0.5"
           />
-          <Button variant="ghost" className="h-7 px-2" onClick={off} title={t("moonraker.temp.off")}>
-            <Power className="size-3.5" />
+          <Button variant="ghost" size="sm" aria-label={t("moonraker.led.off", { name: led.name })} onClick={off}>
+            <Power />
           </Button>
         </>
       ) : (
-        <span className="border-edge size-5 rounded-full border" style={{ background: on ? hex : "var(--color-bg-subtle)" }} />
+        <span className="border-edge size-5 rounded-sm border" style={{ background: on ? hex : "var(--color-bg-subtle)" }} />
       )}
     </Row>
   );
@@ -947,10 +925,10 @@ function OutputPinRow({ pin, instanceId, canControl }: { pin: MoonrakerOutputPin
   const toggle = () =>
     gcode.mutate(`SET_PIN PIN=${configName(pin.object)} VALUE=${on ? 0 : 1}`, { onError: (e) => toast("error", t("moonraker.toast.failed"), String(e)) });
   return (
-    <Row label={pin.name} icon={<Power className={cn("size-3.5 shrink-0", on ? "text-accent" : "text-fg-subtle")} />}>
-      <span className="text-fg-muted text-[12px] tabular-nums">{pin.pwm ? `${Math.round(pin.value * 100)}%` : on ? t("moonraker.pin.on") : t("moonraker.pin.off")}</span>
+    <Row label={pin.name} icon={<Power className={cn("size-4 shrink-0", on ? "text-fg" : "text-fg-subtle")} />}>
+      <span className="text-fg-muted text-xs tabular-nums">{pin.pwm ? `${Math.round(pin.value * 100)}%` : on ? t("moonraker.pin.on") : t("moonraker.pin.off")}</span>
       {canControl && (
-        <Button variant="secondary" className="h-7" onClick={toggle}>
+        <Button size="sm" onClick={toggle}>
           {on ? t("moonraker.pin.turnOff") : t("moonraker.pin.turnOn")}
         </Button>
       )}
@@ -982,20 +960,20 @@ function MacroCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot; 
       title={
         <span className="flex items-center gap-1.5">
           {t("moonraker.sections.macros")}
-          <span className="text-fg-subtle text-[12px] font-normal">{snap.macros.length}</span>
+          <span className="text-fg-muted text-xs font-normal">{snap.macros.length}</span>
         </span>
       }
       actions={
         snap.macros.length > 8 ? (
           <div className="relative">
-            <Search className="text-fg-subtle absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("moonraker.macros.search")} className="h-7 w-36 pl-7 text-[12px]" />
+            <Search className="text-fg-subtle absolute top-1/2 left-2 size-4 -translate-y-1/2" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("moonraker.macros.search")} className="h-7.5 w-36 pl-7" />
           </div>
         ) : undefined
       }
     >
       {filtered.length === 0 ? (
-        <p className="text-fg-subtle text-[13px]">{t("moonraker.macros.noMatch")}</p>
+        <p className="text-fg-muted text-sm">{t("moonraker.macros.noMatch")}</p>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {filtered.map((m) => {
@@ -1004,10 +982,10 @@ function MacroCard({ snap, instanceId, canControl }: { snap: MoonrakerSnapshot; 
                 key={m.object}
                 disabled={!canControl || gcode.isPending}
                 onClick={() => run(m.name)}
-                className="border-edge hover:border-accent hover:bg-accent-soft/30 flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                className="border-edge bg-surface hover:bg-surface-hover hover:border-edge-strong flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Play className="text-fg-subtle size-3.5 shrink-0" />
-                <span className="text-fg truncate font-mono text-[12px]" title={m.name}>{m.name}</span>
+                <Play className="text-fg-subtle size-4 shrink-0" />
+                <span className="text-fg truncate font-mono text-xs" title={m.name}>{m.name}</span>
               </button>
             );
             return m.description ? (
@@ -1054,12 +1032,12 @@ function ConsoleCard({ instanceId, canControl }: { instanceId: string; canContro
 
   return (
     <FCard icon={Terminal} title={t("moonraker.sections.console")}>
-      <pre ref={preRef} className="bg-surface text-fg-muted h-64 overflow-auto rounded-lg p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap">
+      <pre ref={preRef} className="bg-bg-subtle text-fg-muted h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap">
         {lines.length ? lines.join("\n") : t("moonraker.console.empty")}
       </pre>
       {canControl && (
         <div className="mt-2 flex items-center gap-2">
-          <Input value={cmd} onChange={(e) => setCmd(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder={t("moonraker.console.placeholder")} className="font-mono text-[13px]" />
+          <Input value={cmd} onChange={(e) => setCmd(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder={t("moonraker.console.placeholder")} className="font-mono text-sm" />
           <Button variant="primary" className="shrink-0" onClick={send} disabled={!cmd.trim()}>
             {t("moonraker.console.send")}
           </Button>
@@ -1075,8 +1053,8 @@ function CameraSection({ cameras, instanceId, canControl }: { cameras: Moonraker
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState<MoonrakerCamera | null>(null);
   return (
-    <FCard icon={Video} title={t("moonraker.sections.cameras")} bodyClass="p-2.5">
-      <div className="flex flex-wrap gap-2.5">
+    <FCard icon={Video} title={t("moonraker.sections.cameras")} bodyClass="p-3">
+      <div className="flex flex-wrap gap-3">
         {cameras.map((cam) => (
           <CameraTile key={cam.name} cam={cam} instanceId={instanceId} canControl={canControl} onExpand={() => setExpanded(cam)} />
         ))}
@@ -1168,15 +1146,15 @@ function CameraTile({ cam, instanceId, canControl, onExpand, expanded }: { cam: 
     >
       {src == null ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
-          <VideoOff className="size-6 text-white/60" />
-          <span className="text-[12.5px] text-white/70">{t("moonraker.camera.unsupported")}</span>
-          <span className="text-[11px] text-white/45">{cam.service}</span>
+          <VideoOff className="size-4 text-white/70" />
+          <span className="text-xs text-white/80">{t("moonraker.camera.unsupported")}</span>
+          <span className="font-mono text-xs text-white/60">{cam.service}</span>
         </div>
       ) : streamable && errored ? (
         <button type="button" onClick={() => { setErrored(false); setNonce((n) => n + 1); }} className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
-          <VideoOff className="size-6 text-white/60" />
-          <span className="text-[12.5px] text-white/70">{t("moonraker.camera.offline")}</span>
-          <span className="text-[11px] text-white/45">{t("moonraker.camera.retry")}</span>
+          <VideoOff className="size-4 text-white/70" />
+          <span className="text-xs text-white/80">{t("moonraker.camera.offline")}</span>
+          <span className="text-xs text-white/60">{t("moonraker.camera.retry")}</span>
         </button>
       ) : (
         <img
@@ -1193,18 +1171,18 @@ function CameraTile({ cam, instanceId, canControl, onExpand, expanded }: { cam: 
       <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
         {canControl && (
           <>
-            <CamBtn active={flipH} label={t("moonraker.camera.flipH")} onClick={toggleH}><FlipHorizontal2 className="size-3.5" /></CamBtn>
-            <CamBtn active={flipV} label={t("moonraker.camera.flipV")} onClick={toggleV}><FlipVertical2 className="size-3.5" /></CamBtn>
-            <CamBtn active={rotation !== 0} label={t("moonraker.camera.rotate")} onClick={rotate}><RotateCw className="size-3.5" /></CamBtn>
+            <CamBtn active={flipH} label={t("moonraker.camera.flipH")} onClick={toggleH}><FlipHorizontal2 className="size-4" /></CamBtn>
+            <CamBtn active={flipV} label={t("moonraker.camera.flipV")} onClick={toggleV}><FlipVertical2 className="size-4" /></CamBtn>
+            <CamBtn active={rotation !== 0} label={t("moonraker.camera.rotate")} onClick={rotate}><RotateCw className="size-4" /></CamBtn>
           </>
         )}
-        {onExpand && <CamBtn label={t("moonraker.camera.expand")} onClick={onExpand}><Maximize2 className="size-3.5" /></CamBtn>}
+        {onExpand && <CamBtn label={t("moonraker.camera.expand")} onClick={onExpand}><Maximize2 className="size-4" /></CamBtn>}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-3 pt-6 pb-2">
-        <span className="truncate text-[12.5px] font-medium text-white">{cam.name}</span>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2 bg-black/60 px-3 py-1">
+        <span className="truncate text-xs font-medium text-white">{cam.name}</span>
         {(flipH || flipV || rotation !== 0) && (
-          <span className="text-[10.5px] text-white/55">{[flipH && "H", flipV && "V", rotation !== 0 && `${rotation}°`].filter(Boolean).join(" · ")}</span>
+          <span className="text-xs text-white/70">{[flipH && "H", flipV && "V", rotation !== 0 && `${rotation}°`].filter(Boolean).join(" · ")}</span>
         )}
       </div>
     </div>
@@ -1219,7 +1197,7 @@ function CamBtn({ active, label, onClick, children }: { active?: boolean; label:
       aria-label={label}
       aria-pressed={active}
       onClick={onClick}
-      className={cn("flex size-7 items-center justify-center rounded-md border backdrop-blur transition-colors", active ? "border-accent bg-accent/80 text-white" : "border-white/20 bg-black/50 text-white/85 hover:bg-black/70")}
+      className={cn("flex size-7 cursor-pointer items-center justify-center rounded-md border transition-colors", active ? "border-accent bg-accent text-accent-fg" : "border-white/20 bg-black/60 text-white/85 hover:bg-black/80")}
     >
       {children}
     </button>

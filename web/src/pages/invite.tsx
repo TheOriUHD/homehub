@@ -36,7 +36,7 @@ export function InvitePage() {
       ),
     onSuccess: async () => {
       await refresh();
-      void navigate({ to: "/" });
+      void navigate({ to: "/overview" });
     },
   });
 
@@ -62,8 +62,8 @@ export function InvitePage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-fg text-lg font-semibold">{t("invite.title")}</h1>
-      <p className="text-fg-muted mt-1.5 mb-5 text-[13px]">
+      <h1 className="text-fg text-xl font-semibold">{t("invite.title")}</h1>
+      <p className="text-fg-muted mt-1 mb-4 text-sm">
         <Trans
           i18nKey="invite.intro"
           values={{ username: invite.data?.username }}

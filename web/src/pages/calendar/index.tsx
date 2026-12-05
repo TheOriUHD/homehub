@@ -1,10 +1,15 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Settings2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Settings2 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { RES } from "@/lib/perms";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
+import { StatusDot } from "@/ui/badge";
+import { SEGMENTS, segment } from "../tools/kit";
 import { EventEditor } from "./event-editor";
 import { ManageCalendarsDialog } from "./manage";
 import {
@@ -35,6 +40,19 @@ export function CalendarPage() {
   const [hiddenCals, setHiddenCals] = useState<Set<string>>(new Set());
 
   const calendars = useCalendars();
+  const { can } = useAuth();
+  // A calendar the caller may not change reads as read-only to the editor,
+  // the same as a subscribed feed: the fields lock and Delete disappears.
+  const editable = useMemo(
+    () =>
+      (calendars.data ?? []).map((c) =>
+        can(`${RES.calendar}/${c.id}`, "control") ? c : { ...c, readOnly: true },
+      ),
+    [calendars.data, can],
+  );
+  const canCreate = editable.some((c) => !c.readOnly);
+  const canManage = (calendars.data ?? []).some((c) => can(`${RES.calendar}/${c.id}`, "configure")) ||
+    can(RES.calendar, "configure");
   // Someone else's edit, the assistant's, or a CalDAV sync: the grid follows
   // without a reload.
   useCalendarLive();
@@ -70,83 +88,84 @@ export function CalendarPage() {
   const monthTitle = anchor.toLocaleDateString(i18n.language, { month: "long", year: "numeric" });
 
   return (
-    <div className="flex h-[calc(100dvh-6.5rem)] min-h-0 flex-col space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-9 items-center justify-center rounded-xl">
-          <CalendarDays className="size-4.5" />
-        </span>
-        {/* Navigation before the title: the title's width changes with the
-            month name, and anything after it would shift under a finger
-            that is clicking through the year. */}
-        <div className="flex items-center gap-0.5">
-          <Button size="sm" variant="ghost" onClick={() => step(-1)} aria-label={t("calendar.prev")}>
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setAnchor(startOfDay(new Date()))}>
-            {t("calendar.today")}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => step(1)} aria-label={t("calendar.next")}>
-            <ChevronRight className="size-4" />
-          </Button>
-        </div>
-        <h1 className="text-fg ml-1 text-lg font-semibold tracking-tight capitalize">{monthTitle}</h1>
+    <div className="flex h-[calc(100dvh-5rem)] min-h-0 flex-col">
+      {/* Navigation before the title: the title's width changes with the
+          month name, and anything after it would shift under a finger that
+          is clicking through the year. */}
+      <PageHeader
+        className="mb-3 shrink-0"
+        leading={
+          <div className="flex items-center gap-0.5">
+            <Button size="sm" variant="ghost" onClick={() => step(-1)} aria-label={t("calendar.prev")}>
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setAnchor(startOfDay(new Date()))}>
+              {t("calendar.today")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => step(1)} aria-label={t("calendar.next")}>
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+        }
+        title={<span className="capitalize">{monthTitle}</span>}
+        actions={
+          <>
+            {/* calendar visibility chips */}
+            <div className="flex flex-wrap items-center gap-1">
+              {(calendars.data ?? []).map((c) => {
+                const off = hiddenCals.has(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={!off}
+                    onClick={() =>
+                      setHiddenCals((s) => {
+                        const next = new Set(s);
+                        if (next.has(c.id)) next.delete(c.id);
+                        else next.add(c.id);
+                        return next;
+                      })
+                    }
+                    className={cn(
+                      "border-edge text-fg-muted hover:text-fg flex h-6 cursor-pointer items-center gap-1.5 rounded-sm border px-1.5 text-xs transition-opacity",
+                      off && "opacity-50",
+                    )}
+                  >
+                    <span className="size-2 rounded-sm" style={{ background: c.color }} />
+                    <span className="max-w-32 truncate">{c.name}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-        <span className="flex-1" />
-
-        {/* calendar visibility chips */}
-        <div className="flex flex-wrap items-center gap-1">
-          {(calendars.data ?? []).map((c) => {
-            const off = hiddenCals.has(c.id);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() =>
-                  setHiddenCals((s) => {
-                    const next = new Set(s);
-                    if (next.has(c.id)) next.delete(c.id);
-                    else next.add(c.id);
-                    return next;
-                  })
-                }
-                className={cn(
-                  "flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] transition-opacity",
-                  "border-edge text-fg-muted hover:text-fg",
-                  off && "opacity-40",
-                )}
+            <div className={SEGMENTS}>
+              {(["month", "week"] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setView(v)} className={segment(view === v)}>
+                  {t(`calendar.view.${v}`)}
+                </button>
+              ))}
+            </div>
+            {canManage && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setManaging(true)}
+                title={t("calendar.manage.title")}
+                aria-label={t("calendar.manage.title")}
               >
-                <span className="size-2 rounded-full" style={{ background: c.color }} />
-                {c.name}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="border-edge flex overflow-hidden rounded-lg border">
-          {(["month", "week"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setView(v)}
-              className={cn(
-                "px-2.5 py-1 text-[12.5px] transition-colors",
-                view === v
-                  ? "bg-accent-soft text-accent-soft-fg font-medium"
-                  : "text-fg-muted hover:text-fg hover:bg-bg-subtle",
-              )}
-            >
-              {t(`calendar.view.${v}`)}
-            </button>
-          ))}
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => setManaging(true)} title={t("calendar.manage.title")}>
-          <Settings2 className="size-4" />
-        </Button>
-        <Button size="sm" variant="primary" onClick={() => setCreating({ start: nextHour() })}>
-          <Plus className="size-3.5" />
-          {t("calendar.newEvent")}
-        </Button>
-      </div>
+                <Settings2 className="size-4" />
+              </Button>
+            )}
+            {canCreate && (
+              <Button size="sm" variant="primary" onClick={() => setCreating({ start: nextHour() })}>
+                <Plus className="size-4" />
+                {t("calendar.newEvent")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {calendars.isLoading || instances.isLoading ? (
         <PageLoader className="py-20" />
@@ -155,7 +174,7 @@ export function CalendarPage() {
           anchor={anchor}
           instances={visible}
           calColor={calColor}
-          onPickDay={(d) => setCreating({ start: at(d, 9), allDay: false })}
+          onPickDay={(d) => canCreate && setCreating({ start: at(d, 9), allDay: false })}
           onPickEvent={setEditing}
         />
       ) : (
@@ -163,14 +182,14 @@ export function CalendarPage() {
           anchor={anchor}
           instances={visible}
           calColor={calColor}
-          onPickSlot={(d, hour) => setCreating({ start: at(d, hour) })}
+          onPickSlot={(d, hour) => canCreate && setCreating({ start: at(d, hour) })}
           onPickEvent={setEditing}
         />
       )}
 
       {(creating || editing) && (
         <EventEditor
-          calendars={calendars.data ?? []}
+          calendars={editable}
           instance={editing}
           defaults={creating ?? undefined}
           onClose={() => {
@@ -185,6 +204,9 @@ export function CalendarPage() {
     </div>
   );
 }
+
+// An event always has a calendar; this covers one that is still loading.
+const FALLBACK_COLOR = "var(--hh-accent)";
 
 const nextHour = () => {
   const d = new Date();
@@ -239,7 +261,7 @@ function MonthView({
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
       <div className="border-edge grid grid-cols-7 border-b">
         {weekdayLabels.map((l) => (
-          <div key={l} className="text-fg-subtle px-2 py-1.5 text-center text-[11.5px] font-medium uppercase">
+          <div key={l} className="text-fg-muted h-8 px-2 py-2 text-center text-xs font-medium">
             {l}
           </div>
         ))}
@@ -260,18 +282,26 @@ function MonthView({
                 "border-edge flex min-h-0 cursor-pointer flex-col gap-0.5 overflow-hidden border-r border-b p-1 transition-colors",
                 (i + 1) % 7 === 0 && "border-r-0",
                 i >= 35 && "border-b-0",
-                !inMonth && "bg-bg-subtle/40",
-                "hover:bg-accent-soft/10",
+                !inMonth && "bg-bg-subtle",
+                "hover:bg-surface-hover",
               )}
             >
-              <span
-                className={cn(
-                  "mb-0.5 flex size-6 items-center justify-center self-start rounded-full text-[12px]",
-                  isToday ? "bg-accent text-accent-fg font-semibold" : inMonth ? "text-fg" : "text-fg-subtle",
+              <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1">
+                <span
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-sm text-xs tabular-nums",
+                    isToday ? "bg-accent text-accent-fg font-semibold" : inMonth ? "text-fg" : "text-fg-subtle",
+                  )}
+                >
+                  {day.getDate()}
+                </span>
+                {/* In the date row, so a full cell cannot clip it. */}
+                {events.length > shown.length && (
+                  <span className="text-fg-muted truncate text-xs">
+                    {t("calendar.more", { count: events.length - shown.length })}
+                  </span>
                 )}
-              >
-                {day.getDate()}
-              </span>
+              </div>
               {shown.map((ev, j) => (
                 <button
                   key={ev.eventId + ev.occurrenceStart + j}
@@ -280,28 +310,19 @@ function MonthView({
                     e.stopPropagation();
                     onPickEvent(ev);
                   }}
-                  className="hover:brightness-110 flex w-full items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[11px] leading-tight"
+                  className="flex w-full shrink-0 cursor-pointer items-center gap-1 truncate rounded-sm px-1 py-0.5 text-left text-xs leading-tight"
                   style={{
-                    background: `color-mix(in oklab, ${calColor.get(ev.calendarId) ?? "#4f46e5"} 18%, transparent)`,
+                    background: `color-mix(in oklab, ${calColor.get(ev.calendarId) ?? FALLBACK_COLOR} 18%, transparent)`,
                   }}
                 >
-                  <span
-                    className="size-1.5 shrink-0 rounded-full"
-                    style={{ background: calColor.get(ev.calendarId) ?? "#4f46e5" }}
-                  />
-                  {!ev.allDay && (
-                    <span className="text-fg-subtle shrink-0 tabular-nums">
+                                    {!ev.allDay && (
+                    <span className="text-fg-muted hidden shrink-0 tabular-nums sm:inline">
                       {new Date(ev.start).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}
                     </span>
                   )}
                   <span className="text-fg truncate">{ev.title || "—"}</span>
                 </button>
               ))}
-              {events.length > shown.length && (
-                <span className="text-fg-subtle px-1 text-[10.5px]">
-                  {t("calendar.more", { count: events.length - shown.length })}
-                </span>
-              )}
             </div>
           );
         })}
@@ -350,13 +371,13 @@ function WeekView({
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
       {/* header + all-day row */}
-      <div className="border-edge grid shrink-0 border-b" style={{ gridTemplateColumns: "52px repeat(7, 1fr)" }}>
+      <div className="border-edge grid shrink-0 border-b" style={{ gridTemplateColumns: "52px repeat(7, minmax(0, 1fr))" }}>
         <div />
         {days.map((d, i) => (
           <div key={i} className="border-edge border-l px-2 py-1.5 text-center">
             <span
               className={cn(
-                "text-[12px] font-medium",
+                "text-xs font-medium",
                 sameDay(d, today) ? "text-accent" : "text-fg-muted",
               )}
             >
@@ -368,9 +389,9 @@ function WeekView({
                   key={ev.eventId + j}
                   type="button"
                   onClick={() => onPickEvent(ev)}
-                  className="block w-full truncate rounded px-1 py-0.5 text-left text-[10.5px]"
+                  className="block w-full cursor-pointer truncate rounded-sm px-1 py-0.5 text-left text-xs"
                   style={{
-                    background: `color-mix(in oklab, ${calColor.get(ev.calendarId) ?? "#4f46e5"} 22%, transparent)`,
+                    background: `color-mix(in oklab, ${calColor.get(ev.calendarId) ?? FALLBACK_COLOR} 22%, transparent)`,
                   }}
                 >
                   {ev.title}
@@ -382,13 +403,13 @@ function WeekView({
       </div>
       {/* time grid */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="relative grid" style={{ gridTemplateColumns: "52px repeat(7, 1fr)", height: 24 * HOUR_PX }}>
+        <div className="relative grid" style={{ gridTemplateColumns: "52px repeat(7, minmax(0, 1fr))", height: 24 * HOUR_PX }}>
           {/* hour gutter */}
           <div className="relative">
             {Array.from({ length: 24 }, (_, h) => (
               <span
                 key={h}
-                className="text-fg-subtle absolute right-2 -translate-y-1/2 text-[10.5px] tabular-nums"
+                className="text-fg-subtle absolute right-2 -translate-y-1/2 text-xs tabular-nums"
                 style={{ top: h * HOUR_PX }}
               >
                 {h > 0 ? `${String(h).padStart(2, "0")}:00` : ""}
@@ -401,7 +422,7 @@ function WeekView({
                 <div
                   key={h}
                   onClick={() => onPickSlot(d, h)}
-                  className="border-edge/60 hover:bg-accent-soft/10 absolute right-0 left-0 cursor-pointer border-t"
+                  className="border-edge/60 hover:bg-surface-hover absolute right-0 left-0 cursor-pointer border-t"
                   style={{ top: h * HOUR_PX, height: HOUR_PX }}
                 />
               ))}
@@ -410,7 +431,7 @@ function WeekView({
                 const end = new Date(ev.end);
                 const top = ((start.getHours() - DAY_START) + start.getMinutes() / 60) * HOUR_PX;
                 const height = Math.max(20, ((end.getTime() - start.getTime()) / DAY_MS) * 24 * HOUR_PX);
-                const color = calColor.get(ev.calendarId) ?? "#4f46e5";
+                const color = calColor.get(ev.calendarId) ?? FALLBACK_COLOR;
                 return (
                   <button
                     key={ev.eventId + ev.occurrenceStart + j}
@@ -419,7 +440,7 @@ function WeekView({
                       e.stopPropagation();
                       onPickEvent(ev);
                     }}
-                    className="absolute right-1 left-1 z-10 overflow-hidden rounded-md border-l-2 px-1.5 py-0.5 text-left text-[11px] leading-tight"
+                    className="absolute right-1 left-1 z-10 cursor-pointer overflow-hidden rounded-sm border-l-2 px-1.5 py-0.5 text-left text-xs leading-tight"
                     style={{
                       top,
                       height,
@@ -428,7 +449,7 @@ function WeekView({
                     }}
                   >
                     <span className="text-fg block truncate font-medium">{ev.title}</span>
-                    <span className="text-fg-subtle tabular-nums">
+                    <span className="text-fg-muted tabular-nums">
                       {start.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}
                       –{end.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}
                     </span>
@@ -448,8 +469,8 @@ function NowLine() {
   const now = new Date();
   const top = (now.getHours() + now.getMinutes() / 60) * HOUR_PX;
   return (
-    <div className="bg-danger pointer-events-none absolute right-0 left-0 z-20 h-0.5" style={{ top }}>
-      <span className="bg-danger absolute -top-1 -left-1 size-2 rounded-full" />
+    <div className="bg-accent pointer-events-none absolute right-0 left-0 z-20 h-px" style={{ top }}>
+      <StatusDot tone="accent" className="absolute -top-[3.5px] -left-1" />
     </div>
   );
 }

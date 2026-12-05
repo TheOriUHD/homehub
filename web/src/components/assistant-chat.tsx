@@ -21,7 +21,6 @@ import {
   Send,
   Server,
   ShieldCheck,
-  Sparkles,
   Square,
   Terminal,
   TriangleAlert,
@@ -32,7 +31,7 @@ import {
 } from "lucide-react";
 import { api, isApiError, unwrap, type HaEntity } from "@/lib/api";
 import { cn, randomId } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Badge, StatusDot, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Textarea } from "@/ui/input";
@@ -413,10 +412,9 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
       >
         {history.isLoading && <PageLoader className="py-10" />}
         {!history.isLoading && path.length === 0 && !live && (
-          <div className="text-fg-muted flex h-full flex-col items-center justify-center gap-1 py-10 text-center text-sm">
-            <Sparkles className="text-fg-subtle mb-1 size-5" />
+          <div className="text-fg-muted flex h-full flex-col items-center justify-center py-8 text-center text-sm">
             {t("assistant.emptyHint")}
-            <span className="text-fg-subtle text-[12.5px]">{t("assistant.emptyExamples")}</span>
+            <span className="text-fg-subtle text-xs">{t("assistant.emptyExamples")}</span>
           </div>
         )}
         {shown.map((entry) => (
@@ -459,11 +457,11 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
       </div>
 
       {turnError && (
-        <div className="bg-danger-soft text-danger-soft-fg flex items-start gap-2 rounded-lg px-3 py-2.5">
+        <div className="bg-danger-soft text-danger-soft-fg flex items-start gap-2 rounded-md px-3 py-2">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium">{t("assistant.failed")}</p>
-            <p className="mt-0.5 text-[12.5px] leading-relaxed break-words">{turnError}</p>
+            <p className="text-sm font-medium">{t("assistant.failed")}</p>
+            <p className="text-xs break-words">{turnError}</p>
           </div>
           <button
             type="button"
@@ -471,7 +469,7 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
             onClick={() => setTurnError(null)}
             className="-mr-1 flex size-6 shrink-0 cursor-pointer items-center justify-center opacity-70 hover:opacity-100"
           >
-            <X className="size-3.5" />
+            <X className="size-4" />
           </button>
         </div>
       )}
@@ -479,7 +477,7 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
       {/* One composer surface — the field on top, controls beneath — so the
           model switcher sits with the send button instead of floating loose
           on the page. The border tracks focus as if it were a single input. */}
-      <div className="border-edge bg-surface shadow-1 focus-within:border-accent rounded-xl border transition-colors">
+      <div className="border-edge bg-surface focus-within:border-accent rounded-lg border transition-colors">
         <textarea
           ref={composerRef}
           // The wrapper above owns the focus indication; without this the
@@ -498,7 +496,7 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
           // Height is driven by the content (see the effect above), capped at
           // COMPOSER_MAX_PX — a one-line field for a paragraph-long question
           // is its own small misery.
-          className="text-fg placeholder:text-fg-subtle w-full resize-none bg-transparent px-3 pt-2.5 pb-1.5 text-sm focus:outline-none"
+          className="text-fg placeholder:text-fg-subtle w-full resize-none bg-transparent px-3 pt-2 pb-1 text-sm focus:outline-none"
         />
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
           <AssistantModelPicker compact={variant === "widget"} />
@@ -515,7 +513,7 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
             )}
             {streaming ? (
               <Button size="sm" variant="secondary" onClick={cancelSend} aria-label={t("assistant.cancel")}>
-                <Square className="size-3.5 fill-current" />
+                <Square className="size-4 fill-current" />
               </Button>
             ) : (
               <Button
@@ -555,7 +553,7 @@ function SimpleBubble({ role, content }: { role: "user" | "assistant"; content: 
     <div className={cn("flex", isUser ? "justify-end" : "justify-start")}>
       <div
         className={cn(
-          "max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm",
+          "max-w-[85%] rounded-lg px-3 py-2 text-sm",
           isUser ? "bg-accent text-accent-fg" : "bg-bg-subtle text-fg",
         )}
       >
@@ -597,7 +595,7 @@ function MessageBubble({
     <div className={cn("group/msg flex flex-col gap-1", isUser ? "items-end" : "items-start")}>
       <div
         className={cn(
-          "max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm",
+          "max-w-[85%] rounded-lg px-3 py-2 text-sm",
           isUser ? "bg-accent text-accent-fg" : "bg-bg-subtle text-fg",
         )}
       >
@@ -638,7 +636,7 @@ function EditBubble({
   };
   return (
     <div className="flex justify-end">
-      <div className="border-accent/50 bg-surface w-full max-w-[85%] rounded-xl border p-2.5">
+      <div className="border-edge-strong bg-surface w-full max-w-[85%] rounded-lg border p-2">
         <Textarea
           autoFocus
           rows={3}
@@ -707,23 +705,23 @@ function MessageActions({
       {entry.msg.usage && <UsageInfo usage={entry.msg.usage} />}
       <div className="flex items-center gap-0.5 opacity-100 transition-opacity focus-within:opacity-100 group-hover/msg:opacity-100 [@media(hover:hover)]:opacity-0">
         <IconAction label={copied ? t("assistant.actions.copied") : t("assistant.actions.copy")} onClick={copy}>
-          {copied ? <Check className="text-success size-3.5" /> : <Copy className="size-3.5" />}
+          {copied ? <Check className="text-success size-4" /> : <Copy className="size-4" />}
         </IconAction>
         {isUser ? (
           <IconAction label={t("assistant.actions.edit")} onClick={onEdit} disabled={busy}>
-            <Pencil className="size-3.5" />
+            <Pencil className="size-4" />
           </IconAction>
         ) : (
           <>
             <IconAction label={t("assistant.actions.retry")} onClick={onRetry} disabled={busy}>
-              <RotateCcw className="size-3.5" />
+              <RotateCcw className="size-4" />
             </IconAction>
             {speech.supported && (
               <IconAction
                 label={speech.speaking ? t("assistant.actions.stopSpeaking") : t("assistant.actions.speak")}
                 onClick={() => (speech.speaking ? speech.stop() : speech.speak(entry.msg.content))}
               >
-                {speech.speaking ? <VolumeX className="text-accent size-3.5" /> : <Volume2 className="size-3.5" />}
+                {speech.speaking ? <VolumeX className="text-accent size-4" /> : <Volume2 className="size-4" />}
               </IconAction>
             )}
           </>
@@ -754,9 +752,9 @@ function UsageInfo({ usage }: { usage: NonNullable<ChatMessage["usage"]> }) {
       <button
         type="button"
         aria-label={t("assistant.usage.label")}
-        className="text-fg-subtle hover:text-fg cursor-help rounded-md p-1 transition-colors"
+        className="text-fg-subtle hover:text-fg cursor-help rounded-sm p-1 transition-colors"
       >
-        <Info className="size-3.5" />
+        <Info className="size-4" />
       </button>
     </Tooltip>
   );
@@ -802,15 +800,15 @@ function BranchSwitcher({
   const at = entry.index;
   const total = entry.siblings.length;
   return (
-    <span className="text-fg-subtle flex items-center gap-0.5 text-[11px] tabular-nums">
+    <span className="text-fg-subtle flex items-center gap-0.5 text-xs tabular-nums">
       <button
         type="button"
         aria-label={t("assistant.actions.prevBranch")}
         disabled={busy || at === 0}
         onClick={() => onPick(entry.siblings[at - 1])}
-        className="hover:text-fg cursor-pointer rounded p-0.5 transition-colors disabled:pointer-events-none disabled:opacity-30"
+        className="hover:text-fg cursor-pointer rounded-sm p-0.5 transition-colors disabled:pointer-events-none disabled:opacity-30"
       >
-        <ChevronLeft className="size-3.5" />
+        <ChevronLeft className="size-4" />
       </button>
       {at + 1}/{total}
       <button
@@ -818,9 +816,9 @@ function BranchSwitcher({
         aria-label={t("assistant.actions.nextBranch")}
         disabled={busy || at === total - 1}
         onClick={() => onPick(entry.siblings[at + 1])}
-        className="hover:text-fg cursor-pointer rounded p-0.5 transition-colors disabled:pointer-events-none disabled:opacity-30"
+        className="hover:text-fg cursor-pointer rounded-sm p-0.5 transition-colors disabled:pointer-events-none disabled:opacity-30"
       >
-        <ChevronRight className="size-3.5" />
+        <ChevronRight className="size-4" />
       </button>
     </span>
   );
@@ -882,12 +880,11 @@ function StreamingBubble({ live }: { live: Live }) {
   const text = live.segments.join("\n\n");
   return (
     <div className="flex justify-start">
-      <div className="bg-bg-subtle text-fg max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm">
+      <div className="bg-bg-subtle text-fg max-w-[85%] rounded-lg px-3 py-2 text-sm">
         {text ? (
           <AssistantMarkdown content={text} />
         ) : (
-          <span className="text-fg-muted flex items-center gap-2 text-[13px]">
-            <Sparkles className="size-3.5 animate-pulse" />
+          <span className="text-fg-muted flex items-center gap-2 text-sm">
             {t("assistant.thinking")}
           </span>
         )}
@@ -896,14 +893,14 @@ function StreamingBubble({ live }: { live: Live }) {
             {live.tools.map((s, i) => (
               <span
                 key={i}
-                className="border-edge text-fg-muted inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
+                className="border-edge text-fg-muted inline-flex h-5 items-center gap-1 rounded-sm border px-1.5 text-xs"
               >
                 {s.running ? (
                   <Loader2 className="size-3 animate-spin" />
                 ) : s.isError ? (
-                  <X className="text-danger size-3" />
+                  <StatusDot tone="danger" size="sm" />
                 ) : (
-                  <Check className="text-success size-3" />
+                  <StatusDot tone="success" size="sm" />
                 )}
                 {toolLabel(s.name)}
               </span>
@@ -911,9 +908,9 @@ function StreamingBubble({ live }: { live: Live }) {
           </div>
         )}
         {live.error ? (
-          <p className="text-danger mt-1.5 text-[12.5px]">{live.error}</p>
+          <p className="text-danger mt-1 text-xs">{live.error}</p>
         ) : (
-          <span className="text-fg-subtle mt-1.5 flex items-center gap-1.5 text-[11.5px]">
+          <span className="text-fg-muted mt-1 flex items-center gap-1.5 text-xs">
             <Loader2 className="size-3 animate-spin" />
             {t("assistant.working")}
           </span>
@@ -934,14 +931,14 @@ function ActionOutcomeCard({ outcome }: { outcome: ActionOutcome }) {
   const lines = outcome.output ? outcome.output.split("\n").length : 0;
   return (
     <div className="flex justify-start">
-      <div className="border-edge bg-surface max-w-[85%] min-w-0 rounded-xl border px-3.5 py-2.5">
-        <p className="text-fg flex items-center gap-2 text-[12.5px] font-medium">
+      <div className="border-edge bg-surface max-w-[85%] min-w-0 rounded-lg border px-3 py-2">
+        <p className="text-fg flex items-center gap-2 text-sm font-medium">
           {outcome.failed ? (
-            <X className="text-danger size-3.5 shrink-0" />
+            <X className="text-danger size-4 shrink-0" />
           ) : (
-            <Check className="text-success size-3.5 shrink-0" />
+            <Check className="text-success size-4 shrink-0" />
           )}
-          <Terminal className="text-fg-subtle size-3.5 shrink-0" />
+          <Terminal className="text-fg-subtle size-4 shrink-0" />
           <span className="min-w-0 truncate">{outcome.summary}</span>
         </p>
         {outcome.output && (
@@ -949,12 +946,12 @@ function ActionOutcomeCard({ outcome }: { outcome: ActionOutcome }) {
             <button
               type="button"
               onClick={() => setOpen((o) => !o)}
-              className="text-fg-subtle hover:text-fg mt-1.5 cursor-pointer text-[11.5px] underline underline-offset-2"
+              className="text-fg-muted hover:text-fg mt-1 cursor-pointer text-xs underline underline-offset-2"
             >
               {open ? t("assistant.actions.hideOutput") : t("assistant.actions.showOutput", { count: lines })}
             </button>
             {open && (
-              <pre className="bg-bg border-edge text-fg-muted mt-1.5 max-h-72 overflow-auto rounded-md border px-3 py-2 font-mono text-[12px] whitespace-pre">
+              <pre className="bg-bg border-edge text-fg-muted mt-1 max-h-72 overflow-auto rounded-md border px-3 py-2 font-mono text-xs whitespace-pre">
                 {outcome.output}
               </pre>
             )}
@@ -979,19 +976,19 @@ function ConfirmCard({
   const { t } = useTranslation();
   return (
     <div className="flex justify-start">
-      <div className="border-accent/40 bg-accent-soft/30 max-w-[85%] rounded-xl border px-3.5 py-2.5">
-        <p className="text-fg mb-1.5 text-[13px] font-medium">{t("assistant.confirmTitle")}</p>
-        <ul className="mb-2.5 space-y-1">
+      <div className="border-edge-strong bg-surface max-w-[85%] rounded-lg border px-3 py-2">
+        <p className="text-fg mb-1 text-sm font-medium">{t("assistant.confirmTitle")}</p>
+        <ul className="mb-2 space-y-1">
           {actions.map((a, i) => (
-            <li key={i} className="text-fg-muted flex items-start gap-1.5 text-[12.5px]">
-              <span className="bg-accent mt-1.5 size-1.5 shrink-0 rounded-full" />
+            <li key={i} className="text-fg-muted flex items-start gap-1.5 text-xs">
+              <StatusDot tone="accent" size="sm" className="mt-1.5" />
               <span className="min-w-0 break-words">{a.summary}</span>
             </li>
           ))}
         </ul>
         <div className="flex gap-2">
           <Button size="sm" variant="primary" onClick={onApprove}>
-            <Check className="size-3.5" />
+            <Check className="size-4" />
             {t("assistant.approve")}
           </Button>
           <Button size="sm" variant="ghost" onClick={onCancel}>
@@ -1005,6 +1002,60 @@ function ConfirmCard({
 
 /** Markdown scoped to chat: bold, italics, code, lists, links, tables —
  * styled with design tokens, no raw HTML ever. */
+/**
+ * inlineImageAllowed decides whether an image in an answer may load. The
+ * model's words can carry text it read from a log, a calendar entry or a web
+ * page, so an answer is not trusted markup: a remote <img> would fetch its URL
+ * the moment it renders, and a URL can carry whatever the model was talked
+ * into putting in its query string. Only images that cannot leave the
+ * machine — inline data, or HomeHub's own origin — are drawn.
+ */
+function inlineImageAllowed(src: string | undefined): boolean {
+  if (!src) return false;
+  if (/^data:image\//i.test(src)) return true;
+  try {
+    return new URL(src, window.location.href).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function hostOf(src: string): string {
+  try {
+    return new URL(src, window.location.href).host;
+  } catch {
+    return src;
+  }
+}
+
+function AssistantImage({ src, alt }: { src?: string; alt?: string }) {
+  const { t } = useTranslation();
+  if (inlineImageAllowed(src)) {
+    return <img src={src} alt={alt ?? ""} className="max-w-full rounded-md" />;
+  }
+  // The link stays: following it is the reader's choice, not a side effect
+  // of reading. Its host is spelled out so the choice is an informed one.
+  return (
+    <span className="text-fg-muted text-xs">
+      {alt ? t("assistant.remoteImage", { alt }) : t("assistant.remoteImageUntitled")}
+      {src && (
+        <>
+          {" · "}
+          <a
+            href={src}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            referrerPolicy="no-referrer"
+            className="text-accent underline underline-offset-2"
+          >
+            {hostOf(src)}
+          </a>
+        </>
+      )}
+    </span>
+  );
+}
+
 function AssistantMarkdown({ content }: { content: string }) {
   return (
     <div className="min-w-0 space-y-2 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
@@ -1024,29 +1075,32 @@ function AssistantMarkdown({ content }: { content: string }) {
               {children}
             </a>
           ),
+          img: ({ src, alt }) => (
+            <AssistantImage src={typeof src === "string" ? src : undefined} alt={alt} />
+          ),
           ul: (props) => <ul className="ml-4 list-disc space-y-1" {...props} />,
           ol: (props) => <ol className="ml-4 list-decimal space-y-1" {...props} />,
           li: (props) => <li className="leading-relaxed" {...props} />,
           code: ({ className, children }) => {
             const block = /language-/.test(className ?? "");
             return block ? (
-              <code className="block font-mono text-[12.5px] whitespace-pre">{children}</code>
+              <code className="block font-mono text-xs whitespace-pre">{children}</code>
             ) : (
-              <code className="bg-bg rounded px-1 py-0.5 font-mono text-[12.5px]">{children}</code>
+              <code className="bg-bg rounded-sm px-1 py-0.5 font-mono text-xs">{children}</code>
             );
           },
           pre: (props) => (
             <pre
-              className="bg-bg border-edge max-h-96 overflow-auto rounded-md border px-3 py-2 text-[12.5px]"
+              className="bg-bg border-edge max-h-96 overflow-auto rounded-md border px-3 py-2 text-xs"
               {...props}
             />
           ),
-          h1: (props) => <p className="text-[15px] font-semibold" {...props} />,
-          h2: (props) => <p className="text-[14px] font-semibold" {...props} />,
-          h3: (props) => <p className="font-semibold" {...props} />,
+          h1: (props) => <p className="text-base font-semibold" {...props} />,
+          h2: (props) => <p className="text-base font-semibold" {...props} />,
+          h3: (props) => <p className="text-sm font-semibold" {...props} />,
           table: (props) => (
             <div className="overflow-x-auto">
-              <table className="border-edge w-full border-collapse text-[12.5px] [&_td]:border [&_td]:border-(--hh-edge) [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-(--hh-edge) [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-semibold" {...props} />
+              <table className="border-edge w-full border-collapse text-xs [&_td]:border [&_td]:border-(--hh-edge) [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-(--hh-edge) [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-semibold" {...props} />
             </div>
           ),
           blockquote: (props) => (
@@ -1111,19 +1165,19 @@ function ActionChips({ steps, compact }: { steps: AssistantStep[]; compact?: boo
       ))}
       {readTools.map((tool) => (
         <Badge key={tool} tone="neutral">
-          <Wrench className="size-2.5" />
+          <Wrench className="size-3" />
           {tool}
         </Badge>
       ))}
       {!compact && hasAction && (
-        <span className="text-fg-subtle text-[10.5px]">{t("assistant.chips.tapHint")}</span>
+        <span className="text-fg-muted text-xs">{t("assistant.chips.tapHint")}</span>
       )}
     </div>
   );
 }
 
 const chipClass =
-  "border-edge bg-surface hover:border-accent/60 hover:bg-surface-hover flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium shadow-1 transition-colors";
+  "border-edge bg-surface hover:border-edge-strong hover:bg-surface-hover flex h-6 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors";
 
 /** One touched Home Assistant entity: live state dot + instant controls. */
 function HaEntityChip({ systemId, entityId }: { systemId: string; entityId: string }) {
@@ -1134,7 +1188,7 @@ function HaEntityChip({ systemId, entityId }: { systemId: string; entityId: stri
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className={chipClass}>
-          <Lightbulb className={cn("size-3", on ? "text-warning" : "text-fg-subtle")} />
+          <Lightbulb className={cn("size-4", on ? "text-warning" : "text-fg-subtle")} />
           <span className="text-fg">{entity.data?.name ?? entityId.split(".")[1]}</span>
           <StatusDot tone={on ? "success" : "neutral"} />
         </button>
@@ -1155,7 +1209,7 @@ function HaGroupChip({ entities }: { entities: Array<{ systemId: string; entityI
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className={chipClass}>
-          <Lightbulb className="text-warning size-3" />
+          <Lightbulb className="text-warning size-4" />
           <span className="text-fg">{t("assistant.chips.devices", { count: entities.length })}</span>
         </button>
       </PopoverTrigger>
@@ -1216,8 +1270,8 @@ function HaEntityControls({ systemId, entityId }: { systemId: string; entityId: 
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-fg truncate text-[13px] font-medium">{e.name}</p>
-          <p className="text-fg-subtle truncate text-[11.5px]">
+          <p className="text-fg truncate text-sm font-medium">{e.name}</p>
+          <p className="text-fg-muted truncate font-mono text-xs">
             {entityId} · {e.state}
           </p>
         </div>
@@ -1229,7 +1283,7 @@ function HaEntityControls({ systemId, entityId }: { systemId: string; entityId: 
             aria-label={t("assistant.chips.toggle", { name: e.name })}
           />
         ) : (
-          <Badge tone={on ? "success" : "neutral"}>{e.state}</Badge>
+          <StatusText tone={on ? "success" : "neutral"}>{e.state}</StatusText>
         )}
       </div>
       {domain === "light" && on && brightness !== null && (
@@ -1284,16 +1338,16 @@ function DockerChip({ systemId, name }: { systemId: string; name: string }) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className={chipClass}>
-          <Box className="text-fg-subtle size-3" />
+          <Box className="text-fg-subtle size-4" />
           <span className="text-fg">{name}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-60 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-fg truncate text-[13px] font-medium">{name}</p>
-          <Badge tone={running ? "success" : "neutral"}>
+          <p className="text-fg truncate text-sm font-medium">{name}</p>
+          <StatusText tone={running ? "success" : "neutral"}>
             {container.data?.container.state ?? "…"}
-          </Badge>
+          </StatusText>
         </div>
         <div className="flex gap-1.5">
           {running ? (
@@ -1318,6 +1372,7 @@ function DockerChip({ systemId, name }: { systemId: string; name: string }) {
 
 /** Actions whose home is a module page: chip navigates there. */
 function LinkChip({ step }: { step: AssistantStep }) {
+  const { t } = useTranslation();
   const systemId = typeof step.input?.systemId === "string" ? (step.input.systemId as string) : "";
   let to = "";
   let icon = Server;
@@ -1326,7 +1381,7 @@ function LinkChip({ step }: { step: AssistantStep }) {
     case "mc_command":
       to = `/mc/${systemId}`;
       icon = Pickaxe;
-      label = typeof step.input?.command === "string" ? `/${step.input.command as string}` : "console";
+      label = typeof step.input?.command === "string" ? `/${step.input.command as string}` : t("assistant.chips.console");
       break;
     case "amp_instance_action":
       to = `/amp/${systemId}`;
@@ -1341,14 +1396,14 @@ function LinkChip({ step }: { step: AssistantStep }) {
     case "dns_blocking":
       to = "/dns";
       icon = ShieldCheck;
-      label = step.input?.enabled === false ? "blocking off" : "blocking on";
+      label = step.input?.enabled === false ? t("assistant.chips.blockingOff") : t("assistant.chips.blockingOn");
       break;
   }
   const Icon = icon;
   if (!to) return null;
   return (
     <Link to={to} className={chipClass}>
-      <Icon className="text-fg-subtle size-3" />
+      <Icon className="text-fg-subtle size-4" />
       <span className="text-fg">{label}</span>
     </Link>
   );

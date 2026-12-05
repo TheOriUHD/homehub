@@ -74,6 +74,18 @@ func (s *Server) apiHost(ctx context.Context, h *store.PatchpilotHost) Patchpilo
 		LastCheckedAt:  h.LastCheckedAt,
 		LastRunStatus:  strPtr(h.LastRunStatus),
 		LastRunAt:      h.LastRunAt,
+
+		SnapshotEnabled: h.SnapshotEnabled,
+		HealthUrl:       strPtr(h.HealthURL),
+		IsSelf:          h.IsSelf,
+	}
+	if h.HealthPort != 0 {
+		out.HealthPort = &h.HealthPort
+	}
+	if h.PVELinked() {
+		iid := openapi_types.UUID(*h.PVEIntegrationID)
+		kind := PatchpilotHostPveKind(*h.PVEKind)
+		out.PveIntegrationId, out.PveKind, out.PveVmid = &iid, &kind, h.PVEVMID
 	}
 	if h.SSHHostID != nil {
 		sid := openapi_types.UUID(*h.SSHHostID)
@@ -102,7 +114,7 @@ var (
 )
 
 // ppLoginFromRegistry builds the login from a registry entry the caller may
-// use — control on that host, the same as opening a terminal on it, since
+// use — the same permission as opening a terminal on it, since
 // the bootstrap runs commands as that login. A stored key logs in and the
 // password typed in the wizard, if any, is the sudo password; a stored
 // password serves both purposes, as a typed one does on a manual host.
@@ -111,7 +123,7 @@ func (s *Server) ppLoginFromRegistry(ctx context.Context, id *httpctx.Identity, 
 	if err != nil {
 		return nil, errSSHHostHidden
 	}
-	if !s.can(ctx, id, ResSSHHosts, rbac.LevelControl) && !s.can(ctx, id, sshHostResource(hostID), rbac.LevelControl) {
+	if !s.canShellOnSSHHost(ctx, id, hostID) {
 		return nil, errSSHHostHidden
 	}
 	secret, err := s.vault.Open(ctx, sshVaultScope, hostID.String())
@@ -183,6 +195,17 @@ func toAPIPatchpilotHostRun(hr *store.PatchpilotHostRun) PatchpilotHostRun {
 		Log:              strPtr(hr.Log),
 		StartedAt:        hr.StartedAt,
 		FinishedAt:       hr.FinishedAt,
+
+		SnapshotName:   strPtr(hr.SnapshotName),
+		SnapshotState:  strPtr(hr.SnapshotState),
+		SnapshotAt:     hr.SnapshotAt,
+		HealthState:    strPtr(hr.HealthState),
+		HealthDetail:   strPtr(hr.HealthDetail),
+		RollbackState:  strPtr(hr.RollbackState),
+		RollbackDetail: strPtr(hr.RollbackDetail),
+		ResolvedAt:     hr.ResolvedAt,
+		ResolvedBy:     hr.ResolvedBy,
+		Decidable:      hr.Decidable() && hr.RollbackState != "running",
 	}
 }
 
@@ -198,12 +221,41 @@ func (s *Server) toAPIPatchpilotSchedule(ctx context.Context, sc *store.Patchpil
 		CronExpr:       sc.CronExpr,
 		Enabled:        sc.Enabled,
 		SuppressReboot: sc.SuppressReboot,
+		StopOnFailure:  sc.StopOnFailure,
 		HostIds:        ids,
 		LastRunAt:      sc.LastRunAt,
 		NextRunAt:      sc.NextRunAt,
 		LastSkippedAt:  sc.LastSkippedAt,
 		LastSkipReason: strPtr(sc.LastSkipReason),
+
+		AfterScheduleId:   (*openapi_types.UUID)(sc.AfterScheduleID),
+		AfterDelayMinutes: &sc.AfterDelayMinutes,
 	}
+}
+
+// ppScheduleTiming validates when a schedule starts: a cron time, or after
+// another schedule of the fleet. It returns the next cron time (nil for a
+// chain), the predecessor, the delay, and a client error message.
+func (s *Server) ppScheduleTiming(ctx context.Context, fleetID, id uuid.UUID, cron string, after *openapi_types.UUID, delay *int) (*time.Time, *uuid.UUID, int, string, string) {
+	d := 15
+	if delay != nil {
+		d = *delay
+	}
+	if d < 0 || d > 720 {
+		return nil, nil, 0, "bad_delay", "the delay must be between 0 and 720 minutes"
+	}
+	if after != nil {
+		a := uuid.UUID(*after)
+		if msg := patchpilot.ChainProblem(ctx, s.store, fleetID, id, a); msg != "" {
+			return nil, nil, 0, "bad_chain", msg
+		}
+		return nil, &a, d, "", ""
+	}
+	next, err := patchpilot.NextRun(cron)
+	if err != nil {
+		return nil, nil, 0, "bad_cron", err.Error()
+	}
+	return &next, nil, d, "", ""
 }
 
 // ---- hosts ------------------------------------------------------------------
@@ -380,9 +432,25 @@ func (s *Server) PatchpilotUpdateHost(ctx context.Context, req PatchpilotUpdateH
 			return nil, err
 		}
 	}
+	healthURL := strings.TrimSpace(derefStr(b.HealthUrl, host.HealthURL))
+	if !validHealthURL(healthURL) {
+		return PatchpilotUpdateHost400JSONResponse{BadRequestJSONResponse(errBody("bad_input", "the health URL must be a full http or https address"))}, nil
+	}
+	healthPort := host.HealthPort
+	if b.HealthPort != nil {
+		healthPort = *b.HealthPort
+	}
+	if healthPort < 0 || healthPort > 65535 {
+		return PatchpilotUpdateHost400JSONResponse{BadRequestJSONResponse(errBody("bad_input", "the health port must be between 1 and 65535"))}, nil
+	}
 	updated, err := s.store.UpdatePatchpilotHost(ctx, host.ID, name,
 		derefBool(b.Enabled, host.Enabled), derefBool(b.AutoReboot, host.AutoReboot),
 		derefBool(b.Critical, host.Critical), derefStr(b.Notes, host.Notes))
+	if err != nil {
+		return nil, err
+	}
+	updated, err = s.store.SetPatchpilotHostChecks(ctx, host.ID,
+		derefBool(b.SnapshotEnabled, host.SnapshotEnabled), healthURL, healthPort, derefBool(b.IsSelf, host.IsSelf))
 	if err != nil {
 		return nil, err
 	}
@@ -431,7 +499,7 @@ func (s *Server) PatchpilotBindHost(ctx context.Context, req PatchpilotBindHostR
 		}
 		// Binding lets the fleet dial this entry and, on a re-run, log in as
 		// it — the same permission as opening a terminal on it.
-		if !s.can(ctx, id, ResSSHHosts, rbac.LevelControl) && !s.can(ctx, id, sshHostResource(sid), rbac.LevelControl) {
+		if !s.canShellOnSSHHost(ctx, id, sid) {
 			return PatchpilotBindHost404JSONResponse{notFoundErr("SSH host")}, nil
 		}
 		target = &sid
@@ -539,6 +607,9 @@ func (s *Server) PatchpilotRunHost(ctx context.Context, req PatchpilotRunHostReq
 	if err != nil {
 		if errors.As(err, &patchpilot.ErrRunInProgress{}) {
 			return PatchpilotRunHost409JSONResponse{ConflictJSONResponse(errBody("run_in_progress", err.Error()))}, nil
+		}
+		if errors.As(err, &patchpilot.ErrPreflight{}) {
+			return PatchpilotRunHost409JSONResponse{ConflictJSONResponse(errBody("preflight_blocked", err.Error()))}, nil
 		}
 		return nil, err
 	}
@@ -652,6 +723,9 @@ func (s *Server) PatchpilotRun(ctx context.Context, req PatchpilotRunRequestObje
 	if err != nil {
 		if errors.As(err, &patchpilot.ErrRunInProgress{}) {
 			return PatchpilotRun409JSONResponse{ConflictJSONResponse(errBody("run_in_progress", err.Error()))}, nil
+		}
+		if errors.As(err, &patchpilot.ErrPreflight{}) {
+			return PatchpilotRun409JSONResponse{ConflictJSONResponse(errBody("preflight_blocked", err.Error()))}, nil
 		}
 		return nil, err
 	}
@@ -811,17 +885,23 @@ func (s *Server) PatchpilotCreateSchedule(ctx context.Context, req PatchpilotCre
 		return PatchpilotCreateSchedule404JSONResponse{notFoundErr("fleet")}, nil
 	}
 	b := req.Body
-	next, verr := patchpilot.NextRun(b.CronExpr)
-	if verr != nil {
-		return PatchpilotCreateSchedule400JSONResponse{BadRequestJSONResponse(errBody("bad_cron", verr.Error()))}, nil
+	next, after, delay, code, msg := s.ppScheduleTiming(ctx, fleetID, uuid.Nil, b.CronExpr, b.AfterScheduleId, b.AfterDelayMinutes)
+	if code != "" {
+		return PatchpilotCreateSchedule400JSONResponse{BadRequestJSONResponse(errBody(code, msg))}, nil
 	}
 	sc := store.PatchpilotSchedule{
-		IntegrationID:  fleetID,
-		Name:           b.Name,
-		CronExpr:       b.CronExpr,
-		Enabled:        derefBool(b.Enabled, true),
-		SuppressReboot: derefBool(b.SuppressReboot, false),
-		NextRunAt:      &next,
+		IntegrationID:     fleetID,
+		Name:              b.Name,
+		CronExpr:          b.CronExpr,
+		Enabled:           derefBool(b.Enabled, true),
+		SuppressReboot:    derefBool(b.SuppressReboot, false),
+		StopOnFailure:     derefBool(b.StopOnFailure, true),
+		NextRunAt:         next,
+		AfterScheduleID:   after,
+		AfterDelayMinutes: delay,
+	}
+	if after != nil {
+		sc.CronExpr = ""
 	}
 	row, err := s.store.CreatePatchpilotSchedule(ctx, sc, uuidList(b.HostIds))
 	if err != nil {
@@ -848,16 +928,22 @@ func (s *Server) PatchpilotUpdateSchedule(ctx context.Context, req PatchpilotUpd
 		return PatchpilotUpdateSchedule404JSONResponse{notFoundErr("schedule")}, nil
 	}
 	b := req.Body
-	next, verr := patchpilot.NextRun(b.CronExpr)
-	if verr != nil {
-		return PatchpilotUpdateSchedule400JSONResponse{BadRequestJSONResponse(errBody("bad_cron", verr.Error()))}, nil
+	next, after, delay, code, msg := s.ppScheduleTiming(ctx, fleetID, existing.ID, b.CronExpr, b.AfterScheduleId, b.AfterDelayMinutes)
+	if code != "" {
+		return PatchpilotUpdateSchedule400JSONResponse{BadRequestJSONResponse(errBody(code, msg))}, nil
 	}
 	sc := store.PatchpilotSchedule{
-		Name:           b.Name,
-		CronExpr:       b.CronExpr,
-		Enabled:        derefBool(b.Enabled, true),
-		SuppressReboot: derefBool(b.SuppressReboot, false),
-		NextRunAt:      &next,
+		Name:              b.Name,
+		CronExpr:          b.CronExpr,
+		Enabled:           derefBool(b.Enabled, true),
+		SuppressReboot:    derefBool(b.SuppressReboot, false),
+		StopOnFailure:     derefBool(b.StopOnFailure, existing.StopOnFailure),
+		NextRunAt:         next,
+		AfterScheduleID:   after,
+		AfterDelayMinutes: delay,
+	}
+	if after != nil {
+		sc.CronExpr = ""
 	}
 	row, err := s.store.UpdatePatchpilotSchedule(ctx, existing.ID, sc, uuidList(b.HostIds))
 	if err != nil {
@@ -910,6 +996,9 @@ func (s *Server) PatchpilotRunSchedule(ctx context.Context, req PatchpilotRunSch
 	if err != nil {
 		if errors.As(err, &patchpilot.ErrRunInProgress{}) {
 			return PatchpilotRunSchedule409JSONResponse{ConflictJSONResponse(errBody("run_in_progress", err.Error()))}, nil
+		}
+		if errors.As(err, &patchpilot.ErrPreflight{}) {
+			return PatchpilotRunSchedule409JSONResponse{ConflictJSONResponse(errBody("preflight_blocked", err.Error()))}, nil
 		}
 		return nil, err
 	}

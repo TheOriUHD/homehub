@@ -2,12 +2,15 @@ package patchpilot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"sync"
 
 	"github.com/google/uuid"
 
+	"github.com/TheOriUHD/homehub/internal/pve"
 	"github.com/TheOriUHD/homehub/internal/store"
 	"github.com/TheOriUHD/homehub/internal/vault"
 )
@@ -37,6 +40,19 @@ type Registry struct {
 	// app wiring, same {event,data} envelope the manager uses).
 	Publish func(integrationID uuid.UUID, event string, data any)
 
+	// PVE returns the client of a Proxmox integration (wired in app wiring,
+	// where the integration manager lives).
+	PVE func(integrationID uuid.UUID) (*pve.Client, error)
+
+	// dial opens a session to a host; connectHost outside of tests.
+	dial         func(ctx context.Context, h *store.PatchpilotHost) (hostConn, error)
+	healthClient *http.Client
+	timing       safetyTiming
+	openCritical func(ctx context.Context, exceptSourceType string) ([]string, error)
+
+	logMu      sync.Mutex
+	unsavedLog map[uuid.UUID]string // hostRunID → log the database has not taken yet
+
 	mu      sync.Mutex
 	running map[uuid.UUID]bool               // integrationID → a run is executing
 	cancels map[uuid.UUID]context.CancelFunc // runID → cancel its execution
@@ -48,7 +64,7 @@ type Registry struct {
 }
 
 func NewRegistry(st *store.Store, v *vault.Vault, logger *slog.Logger) *Registry {
-	return &Registry{
+	r := &Registry{
 		store:       st,
 		vault:       v,
 		logger:      logger.With("component", "patchpilot"),
@@ -56,7 +72,22 @@ func NewRegistry(st *store.Store, v *vault.Vault, logger *slog.Logger) *Registry
 		cancels:     map[uuid.UUID]context.CancelFunc{},
 		skips:       map[uuid.UUID]map[uuid.UUID]bool{},
 		hostCancels: map[uuid.UUID]map[uuid.UUID]context.CancelFunc{},
+		unsavedLog:  map[uuid.UUID]string{},
+		timing:      defaultTiming,
+
+		healthClient: newHealthClient(defaultTiming.healthProbe),
 	}
+	if st != nil {
+		r.openCritical = st.OpenCriticalSignalTitles
+	}
+	r.dial = func(ctx context.Context, h *store.PatchpilotHost) (hostConn, error) {
+		conn, err := r.connectHost(ctx, h)
+		if err != nil {
+			return nil, err // not a typed nil inside the interface
+		}
+		return conn, nil
+	}
+	return r
 }
 
 func (r *Registry) SetJobs(e Enqueuer) { r.jobs = e }
@@ -71,12 +102,19 @@ func (r *Registry) publish(integrationID uuid.UUID, event string, data any) {
 // one on first use. Idempotent.
 func (r *Registry) KeyPairFor(ctx context.Context, integrationID uuid.UUID) (*KeyPair, error) {
 	scope := vaultScope(integrationID)
-	if raw, err := r.vault.Open(ctx, scope, keySecretName); err == nil && len(raw) > 0 {
+	raw, err := r.vault.Open(ctx, scope, keySecretName)
+	if err == nil && len(raw) > 0 {
 		pub, perr := PublicKeyFromPrivate(string(raw))
 		if perr != nil {
 			return nil, perr
 		}
 		return &KeyPair{PrivatePEM: string(raw), PublicKey: pub}, nil
+	}
+	// Only a key that is truly missing may be replaced. A database restarting
+	// mid-run is an error too, and a new key would lock the fleet out of every
+	// host for good.
+	if err != nil && !errors.Is(err, vault.ErrNotFound) {
+		return nil, fmt.Errorf("reading orchestrator key: %w", err)
 	}
 	kp, err := GenerateKeyPair()
 	if err != nil {
@@ -143,7 +181,7 @@ func (r *Registry) Endpoint(ctx context.Context, h *store.PatchpilotHost) (strin
 
 // resolvedPaths re-resolves absolute command paths for a host at run time —
 // the target may have changed since onboarding.
-func (r *Registry) resolvedPaths(ctx context.Context, conn *SSHConn, mgr string) map[string]string {
+func (r *Registry) resolvedPaths(ctx context.Context, conn hostConn, mgr string) map[string]string {
 	paths, err := resolvePaths(ctx, conn, mgr)
 	if err != nil {
 		return map[string]string{}

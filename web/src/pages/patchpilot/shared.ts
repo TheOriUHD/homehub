@@ -31,6 +31,7 @@ export function runStatusTone(status: string): "success" | "warning" | "danger" 
     case "failed":
       return "danger";
     case "cancelled":
+    case "rolled_back":
       return "warning";
     default:
       return "neutral";
@@ -127,7 +128,9 @@ export function usePatchpilotRunDetail(instanceId: string, runId: string, live: 
           params: { path: { id: instanceId, runId } },
         }),
       ),
-    refetchInterval: live ? 3_000 : false,
+    // A rollback outlives its run, so it keeps the view polling on its own.
+    refetchInterval: (q) =>
+      live || q.state.data?.hostRuns.some((h) => h.rollbackState === "running") ? 3_000 : false,
   });
 }
 
@@ -209,6 +212,10 @@ export function useUpdateHost(instanceId: string) {
         autoReboot?: boolean;
         critical?: boolean;
         notes?: string;
+        snapshotEnabled?: boolean;
+        healthUrl?: string;
+        healthPort?: number;
+        isSelf?: boolean;
       };
     }) =>
       unwrap(
@@ -232,6 +239,53 @@ export function useBindHost(instanceId: string) {
           body: { sshHostId: vars.sshHostId },
         }),
       ),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["patchpilot", instanceId] }),
+  });
+}
+
+/** The Proxmox guests this host could be, best match first. */
+export function usePveGuests(instanceId: string, hostId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["patchpilot", instanceId, "host", hostId, "pve-guests"],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/patchpilot/{id}/hosts/{hostId}/pve-guests", {
+          params: { path: { id: instanceId, hostId } },
+        }),
+      ),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+/** Link a host to a Proxmox guest; an empty guest clears the link. */
+export function useLinkPveGuest(instanceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: {
+      hostId: string;
+      guest: { integrationId: string; kind: "qemu" | "lxc"; vmid: number } | null;
+    }) =>
+      unwrap(
+        await api.PUT("/patchpilot/{id}/hosts/{hostId}/pve-guest", {
+          params: { path: { id: instanceId, hostId: vars.hostId } },
+          body: vars.guest ?? {},
+        }),
+      ),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["patchpilot", instanceId] }),
+  });
+}
+
+/** Answer a failed host: restore its snapshot, or keep it as it is. */
+export function useHostRunDecision(instanceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: { runId: string; hostId: string; action: "rollback" | "keep" }) => {
+      const params = { path: { id: instanceId, runId: vars.runId, hostId: vars.hostId } };
+      return vars.action === "rollback"
+        ? unwrap(await api.POST("/patchpilot/{id}/runs/{runId}/hosts/{hostId}/rollback", { params }))
+        : unwrap(await api.POST("/patchpilot/{id}/runs/{runId}/hosts/{hostId}/keep", { params }));
+    },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["patchpilot", instanceId] }),
   });
 }

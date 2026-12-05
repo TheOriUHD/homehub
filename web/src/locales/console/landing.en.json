@@ -1,0 +1,36 @@
+{
+  "signIn": "Sign In",
+  "errorTitle": "The status page could not be loaded.",
+  "retry": "Try again",
+  "onlineOf": "{{up}} of {{total}} online",
+  "health": {
+    "ok": "Healthy",
+    "warn": "Degraded",
+    "bad": "Down",
+    "off": "No data",
+    "info": "Checking"
+  },
+  "day": "24 Hours",
+  "week": "7 Days",
+  "updated": "Updated",
+  "now": "Now",
+  "barLabel": "Availability of all systems over the last 24 hours",
+  "hour": "{{time}}: {{percent}}",
+  "hourEmpty": "{{time}}: no data",
+  "attention": "Needs Attention",
+  "allGood": "All systems online",
+  "more": "{{count}} more",
+  "availability": "Availability",
+  "legend": "Green is fully up, amber a dip, red an outage.",
+  "noHistory": "No history yet",
+  "site": "Website",
+  "weekTip": "{{percent}} over 7 days",
+  "cols": {
+    "name": "Name",
+    "kind": "Kind",
+    "status": "Status",
+    "figures": "Figures",
+    "history": "Last 24 Hours",
+    "uptime": "Uptime"
+  }
+}

@@ -39,7 +39,7 @@ func TestHostKeyRefNormalisesAnAddress(t *testing.T) {
 // null, the schema promises an array, and the page read .length off it — so
 // the whole screen went blank on the addresses that are hardest to identify.
 func TestKnownHostRowNeverShipsANullList(t *testing.T) {
-	row := knownHostRow(store.SSHKnownHost{Host: "192.168.10.159", Port: 22, Fingerprint: "SHA256:x"}, nil)
+	row := knownHostRow(store.SSHKnownHost{Host: "192.168.1.159", Port: 22, Fingerprint: "SHA256:x"}, nil)
 	if row.UsedBy == nil {
 		t.Fatal("usedBy is nil and would marshal to null")
 	}
@@ -50,7 +50,7 @@ func TestKnownHostRowNeverShipsANullList(t *testing.T) {
 	if bytes.Contains(raw, []byte(`"usedBy":null`)) {
 		t.Fatalf("shipped a null list: %s", raw)
 	}
-	named := knownHostRow(store.SSHKnownHost{Host: "192.168.10.73", Port: 22}, []string{"Minecraft VM"})
+	named := knownHostRow(store.SSHKnownHost{Host: "192.168.1.73", Port: 22}, []string{"Minecraft VM"})
 	if len(named.UsedBy) != 1 || named.UsedBy[0] != "Minecraft VM" {
 		t.Fatalf("names were dropped: %v", named.UsedBy)
 	}

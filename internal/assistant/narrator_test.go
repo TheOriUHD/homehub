@@ -184,7 +184,7 @@ func TestNormalizeTurnsLeavesToolTurnsAlone(t *testing.T) {
 }
 
 func TestNoticePromptShowsWhatWasJustSent(t *testing.T) {
-	in := NoticeInput{Event: "new", Severity: "warning", Title: "ExampleMC is degraded",
+	in := NoticeInput{Event: "new", Severity: "warning", Title: "AcardiaMC is degraded",
 		RecentlySent: []SentLine{{At: time.Now().Add(-2 * time.Minute), Text: "Minecraft server's gone offline, Sir."}}}
 	prompt := noticePrompt(in)
 	if !strings.Contains(prompt, "RECENTLY SENT") || !strings.Contains(prompt, "gone offline") {

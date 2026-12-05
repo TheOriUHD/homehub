@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { ArrowDown, CalendarClock, Clock, Globe, Hourglass } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Badge, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
+import { EmptyState } from "@/ui/states";
 import { useToast } from "@/ui/toast";
-import { CopyIconButton, ResultRow, ToolCard } from "../kit";
+import { CopyIconButton, ResultRow, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * Timestamp converter — Unix epoch ↔ human time, timezone-aware, all
@@ -23,20 +26,7 @@ import { CopyIconButton, ResultRow, ToolCard } from "../kit";
 type Unit = "s" | "ms" | "us" | "ns";
 type UnitOpt = Unit | "auto";
 
-const UNIT_CHOICES: { id: UnitOpt; label: string }[] = [
-  { id: "auto", label: "Auto" },
-  { id: "s", label: "Seconds" },
-  { id: "ms", label: "Millis" },
-  { id: "us", label: "Micros" },
-  { id: "ns", label: "Nanos" },
-];
-
-const UNIT_NAME: Record<Unit, string> = {
-  s: "seconds",
-  ms: "milliseconds",
-  us: "microseconds",
-  ns: "nanoseconds",
-};
+const UNIT_CHOICES: UnitOpt[] = ["auto", "s", "ms", "us", "ns"];
 
 // JS Date spans ±8.64e15 ms from the epoch (±271,821 years).
 const MAX_MS = 8.64e15;
@@ -128,7 +118,7 @@ function wallToEpoch(y: number, mo: number, d: number, h: number, mi: number, s:
 }
 
 /** Human "in 3 days" / "2 hours ago", via Intl with a graceful fallback. */
-function relative(targetMs: number, nowMs: number): string {
+function relative(targetMs: number, nowMs: number, t: TFunction): string {
   const diffMs = targetMs - nowMs;
   try {
     const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
@@ -147,7 +137,7 @@ function relative(targetMs: number, nowMs: number): string {
     return rtf.format(s, "second");
   } catch {
     const s = Math.round(Math.abs(diffMs) / 1000);
-    return diffMs >= 0 ? `in ${s}s` : `${s}s ago`;
+    return t(diffMs >= 0 ? "tools.utility.timestamp.inSeconds" : "tools.utility.timestamp.secondsAgo", { s });
   }
 }
 
@@ -186,16 +176,16 @@ type AState =
   | { state: "error"; message: string }
   | { state: "ok"; ms: number; resolved: Unit };
 
-function computeEpoch(raw: string, unit: UnitOpt): AState {
+function computeEpoch(raw: string, unit: UnitOpt, t: TFunction): AState {
   const cleaned = raw.replace(/[_,\s]/g, "");
   if (!cleaned) return { state: "empty" };
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(cleaned)) return { state: "error", message: "Enter a number — a Unix epoch." };
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(cleaned)) return { state: "error", message: t("tools.utility.timestamp.errorNumber") };
   const n = Number(cleaned);
-  if (!Number.isFinite(n)) return { state: "error", message: "That isn't a finite number." };
+  if (!Number.isFinite(n)) return { state: "error", message: t("tools.utility.timestamp.errorFinite") };
   const resolved = unit === "auto" ? detectUnit(n) : unit;
   const ms = toMs(n, resolved);
   if (!Number.isFinite(ms) || Math.abs(ms) > MAX_MS)
-    return { state: "error", message: "Out of range — a Unix date spans ±271,821 years from 1970." };
+    return { state: "error", message: t("tools.utility.timestamp.errorRange") };
   return { state: "ok", ms, resolved };
 }
 
@@ -205,11 +195,11 @@ type BState =
   | { state: "error"; message: string }
   | { state: "ok"; ms: number };
 
-function computeDate(date: string, time: string, tz: string): BState {
+function computeDate(date: string, time: string, tz: string, t: TFunction): BState {
   if (!date || !time) return { state: "incomplete" };
   const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   const tm = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(time);
-  if (!dm || !tm) return { state: "error", message: "Pick a valid date and time." };
+  if (!dm || !tm) return { state: "error", message: t("tools.utility.timestamp.errorDate") };
   const y = +dm[1];
   const mo = +dm[2];
   const d = +dm[3];
@@ -217,14 +207,14 @@ function computeDate(date: string, time: string, tz: string): BState {
   const mi = +tm[2];
   const s = tm[3] ? +tm[3] : 0;
   if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate() || h > 23 || mi > 59 || s > 59)
-    return { state: "error", message: "Date or time is out of range." };
+    return { state: "error", message: t("tools.utility.timestamp.errorDateRange") };
   try {
     const ms = wallToEpoch(y, mo, d, h, mi, s, tz);
     if (!Number.isFinite(ms) || Math.abs(ms) > MAX_MS)
-      return { state: "error", message: "That date is outside the representable range." };
+      return { state: "error", message: t("tools.utility.timestamp.errorDateSpan") };
     return { state: "ok", ms };
   } catch {
-    return { state: "error", message: "Couldn't convert that date." };
+    return { state: "error", message: t("tools.utility.timestamp.errorConvert") };
   }
 }
 
@@ -232,8 +222,8 @@ function computeDate(date: string, time: string, tz: string): BState {
 function Labeled({ label, icon: Icon, children }: { label: string; icon?: typeof Globe; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <span className="text-fg flex items-center gap-1.5 text-[13px] font-medium">
-        {Icon && <Icon className="text-fg-subtle size-3.5" />}
+      <span className="text-fg flex items-center gap-1.5 text-sm font-medium">
+        {Icon && <Icon className="text-fg-muted size-4" />}
         {label}
       </span>
       {children}
@@ -252,6 +242,7 @@ function ZoneSelect({
   zones: string[];
   local: string;
 }) {
+  const { t } = useTranslation();
   const pinned = Array.from(new Set([local, "UTC"]));
   const rest = zones.filter((z) => !pinned.includes(z));
   return (
@@ -262,11 +253,11 @@ function ZoneSelect({
       <SelectContent>
         {pinned.map((z) => (
           <SelectItem key={z} value={z}>
-            {z === local ? `${zoneCity(z)} — local` : z}
+            {z === local ? t("tools.utility.timestamp.zoneLocal", { city: zoneCity(z) }) : z}
           </SelectItem>
         ))}
         <div className="border-edge my-1 border-t" />
-        <p className="text-fg-subtle px-2.5 py-1 text-[10.5px] font-semibold tracking-wide uppercase">All time zones</p>
+        <p className="text-fg-muted px-2.5 py-1 text-xs">{t("tools.utility.timestamp.allZones")}</p>
         {rest.map((z) => (
           <SelectItem key={z} value={z}>
             {z.replace(/_/g, " ")}
@@ -277,11 +268,9 @@ function ZoneSelect({
   );
 }
 
-const EMPTY_BOX =
-  "text-fg-subtle mt-3 flex items-center justify-center rounded-lg border border-dashed border-edge px-4 py-8 text-center text-[13px]";
-
 // ── Component ──────────────────────────────────────────────────────────────
 export default function TimestampTool() {
+  const { t } = useTranslation();
   const toast = useToast();
 
   // Local zone + the full IANA list (guarded — the API is absent on old engines,
@@ -332,8 +321,8 @@ export default function TimestampTool() {
   });
   const [tzB, setTzB] = useState(localZone);
 
-  const secA = useMemo(() => computeEpoch(rawEpoch, unit), [rawEpoch, unit]);
-  const secB = useMemo(() => computeDate(dateStr, timeStr, tzB), [dateStr, timeStr, tzB]);
+  const secA = useMemo(() => computeEpoch(rawEpoch, unit, t), [rawEpoch, unit, t]);
+  const secB = useMemo(() => computeDate(dateStr, timeStr, tzB, t), [dateStr, timeStr, tzB, t]);
 
   // Heavy Intl formatting only re-runs when the value or its zone changes,
   // never on the 500 ms clock tick.
@@ -378,7 +367,7 @@ export default function TimestampTool() {
   const useNow = () => {
     setUnit("auto");
     setRawEpoch(String(Math.floor(Date.now() / 1000)));
-    toast("success", "Filled the current epoch into the converter");
+    toast("success", t("tools.utility.timestamp.filledNow"));
   };
 
   const nowInZoneB = () => {
@@ -393,73 +382,72 @@ export default function TimestampTool() {
       <ToolCard
         title={
           <span className="flex items-center gap-1.5">
-            <Clock className="text-fg-subtle size-4" />
-            Current Unix time
+            <Clock className="text-fg-muted size-4" />
+            {t("tools.utility.timestamp.current")}
           </span>
         }
         right={
-          <Badge tone="success">
-            <StatusDot tone="success" pulse />
-            Live
-          </Badge>
+          <StatusText tone="success" className="text-xs">
+            {t("tools.utility.timestamp.live")}
+          </StatusText>
         }
       >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="border-edge bg-bg-subtle rounded-lg border p-3">
-            <div className="text-fg-subtle mb-1 text-[10.5px] font-semibold tracking-wide uppercase">Seconds</div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="border-edge bg-bg-subtle rounded-md border px-3 py-2">
+            <div className="text-fg-muted text-xs">{t("tools.utility.timestamp.unitTitle.s")}</div>
             <div className="flex items-center gap-2">
-              <span className="text-fg flex-1 font-mono text-2xl tabular-nums sm:text-3xl">{nowSeconds}</span>
-              <CopyIconButton value={String(nowSeconds)} label="Copy seconds" />
+              <span className="text-fg min-w-0 flex-1 font-mono text-base font-semibold tabular-nums">{nowSeconds}</span>
+              <CopyIconButton value={String(nowSeconds)} label={t("tools.utility.timestamp.copySeconds")} />
             </div>
           </div>
-          <div className="border-edge bg-bg-subtle rounded-lg border p-3">
-            <div className="text-fg-subtle mb-1 text-[10.5px] font-semibold tracking-wide uppercase">Milliseconds</div>
+          <div className="border-edge bg-bg-subtle rounded-md border px-3 py-2">
+            <div className="text-fg-muted text-xs">{t("tools.utility.timestamp.unitTitle.ms")}</div>
             <div className="flex items-center gap-2">
-              <span className="text-fg flex-1 font-mono text-2xl tabular-nums sm:text-3xl">{nowMs}</span>
-              <CopyIconButton value={String(nowMs)} label="Copy milliseconds" />
+              <span className="text-fg min-w-0 flex-1 font-mono text-base font-semibold tabular-nums">{nowMs}</span>
+              <CopyIconButton value={String(nowMs)} label={t("tools.utility.timestamp.copyMilliseconds")} />
             </div>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <Button size="sm" variant="primary" onClick={useNow}>
-            <ArrowDown className="size-3.5" />
-            Use now
+            <ArrowDown className="size-4" />
+            {t("tools.utility.timestamp.useNow")}
           </Button>
-          <span className="text-fg-subtle text-[12.5px]">
-            <span className="text-fg-muted font-medium">Local</span> {humanInZone(localZone, nowMs)}
+          <span className="text-fg-subtle text-xs">
+            <span className="text-fg-muted font-medium">{t("tools.utility.timestamp.local")}</span> {humanInZone(localZone, nowMs)}
           </span>
-          <span className="text-fg-subtle text-[12.5px]">
+          <span className="text-fg-subtle text-xs">
             <span className="text-fg-muted font-medium">UTC</span> {humanInZone("UTC", nowMs)}
           </span>
         </div>
       </ToolCard>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
         {/* ── Section A: epoch → date ──────────────────────────────────── */}
         <ToolCard
           title={
             <span className="flex items-center gap-1.5">
-              <Hourglass className="text-fg-subtle size-4" />
-              Epoch → date
+              <Hourglass className="text-fg-muted size-4" />
+              {t("tools.utility.timestamp.epochToDate")}
             </span>
           }
           right={
             secA.state === "ok" ? (
-              <Badge tone="accent">{UNIT_NAME[secA.resolved]}</Badge>
+              <Badge>{t(`tools.utility.timestamp.unitTitle.${secA.resolved}`)}</Badge>
             ) : (
-              <Badge tone="neutral">epoch</Badge>
+              <Badge>{t("tools.utility.timestamp.epoch")}</Badge>
             )
           }
         >
           <Field
-            label="Unix epoch"
+            label={t("tools.utility.timestamp.unixEpoch")}
             error={secA.state === "error" ? secA.message : undefined}
             hint={
               secA.state === "error"
                 ? undefined
                 : unit === "auto"
-                  ? "Seconds, millis, micros or nanos — detected by size."
-                  : `Interpreting the number as ${UNIT_NAME[unit]}.`
+                  ? t("tools.utility.timestamp.autoHint")
+                  : t("tools.utility.timestamp.unitHint", { unit: t(`tools.utility.timestamp.unitName.${unit}`) })
             }
           >
             {(p) => (
@@ -478,49 +466,39 @@ export default function TimestampTool() {
 
           {/* Unit override — Auto detects, the rest force. */}
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <div className="border-edge bg-bg-subtle inline-flex flex-wrap gap-1 rounded-lg border p-1">
+            <div className={cn(SEGMENTS, "flex-wrap")}>
               {UNIT_CHOICES.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => setUnit(u.id)}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
-                    unit === u.id ? "bg-accent text-accent-fg shadow-1" : "text-fg-muted hover:text-fg",
-                  )}
-                >
-                  {u.label}
+                <button key={u} type="button" aria-pressed={unit === u} onClick={() => setUnit(u)} className={segment(unit === u)}>
+                  {t(`tools.utility.timestamp.unitShort.${u}`)}
                 </button>
               ))}
             </div>
             {unit === "auto" && secA.state === "ok" && (
-              <span className="text-fg-subtle text-[12px]">→ {UNIT_NAME[secA.resolved]}</span>
+              <span className="text-fg-muted text-xs">→ {t(`tools.utility.timestamp.unitName.${secA.resolved}`)}</span>
             )}
           </div>
 
           <div className="mt-3">
-            <Labeled label="Show in time zone" icon={Globe}>
+            <Labeled label={t("tools.utility.timestamp.showInZone")} icon={Globe}>
               <ZoneSelect value={tzA} onChange={setTzA} zones={zones} local={localZone} />
             </Labeled>
           </div>
 
           {secA.state === "ok" && viewA ? (
-            <div className="border-edge bg-bg-subtle/40 mt-3 rounded-lg border px-3 py-1.5">
-              <ResultRow label="Unix seconds" value={viewA.seconds} />
-              <ResultRow label="Unix milliseconds" value={viewA.millis} />
-              <div className="border-edge/70 my-1 border-t" />
-              <ResultRow label="Local" value={viewA.local} mono={false} />
+            <div className="border-edge bg-bg-subtle mt-3 rounded-md border px-3 py-1.5">
+              <ResultRow label={t("tools.utility.timestamp.unixSeconds")} value={viewA.seconds} />
+              <ResultRow label={t("tools.utility.timestamp.unixMilliseconds")} value={viewA.millis} />
+              <div className="border-edge my-1 border-t" />
+              <ResultRow label={t("tools.utility.timestamp.local")} value={viewA.local} mono={false} />
               <ResultRow label="UTC" value={viewA.utc} mono={false} />
               <ResultRow label={zoneCity(tzA)} value={viewA.zoned} mono={false} />
-              <div className="border-edge/70 my-1 border-t" />
+              <div className="border-edge my-1 border-t" />
               <ResultRow label="ISO 8601 (UTC)" value={viewA.isoUtc} />
-              <ResultRow label="ISO 8601 (zone)" value={viewA.isoZoned} />
-              <ResultRow label="Relative" value={relative(secA.ms, nowMs)} mono={false} />
+              <ResultRow label={t("tools.utility.timestamp.isoZone")} value={viewA.isoZoned} />
+              <ResultRow label={t("tools.utility.timestamp.relative")} value={relative(secA.ms, nowMs, t)} mono={false} />
             </div>
           ) : (
-            <div className={EMPTY_BOX}>
-              {secA.state === "error" ? "Fix the epoch above to see the date." : "Enter a Unix epoch to convert it to a date."}
-            </div>
+            <EmptyState title={t(secA.state === "error" ? "tools.utility.timestamp.epochError" : "tools.utility.timestamp.epochEmpty")} />
           )}
         </ToolCard>
 
@@ -528,24 +506,24 @@ export default function TimestampTool() {
         <ToolCard
           title={
             <span className="flex items-center gap-1.5">
-              <CalendarClock className="text-fg-subtle size-4" />
-              Date → epoch
+              <CalendarClock className="text-fg-muted size-4" />
+              {t("tools.utility.timestamp.dateToEpoch")}
             </span>
           }
           right={
             <Button size="sm" variant="ghost" onClick={nowInZoneB}>
-              <Clock className="size-3.5" />
-              Now
+              <Clock className="size-4" />
+              {t("tools.utility.timestamp.now")}
             </Button>
           }
         >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Date">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={t("tools.utility.timestamp.date")}>
               {(p) => (
                 <Input {...p} type="date" value={dateStr} onChange={(e) => setDateStr(e.target.value)} className="font-mono" />
               )}
             </Field>
-            <Field label="Time" hint="24-hour, seconds optional">
+            <Field label={t("tools.utility.timestamp.time")} hint={t("tools.utility.timestamp.timeHint")}>
               {(p) => (
                 <Input
                   {...p}
@@ -560,31 +538,27 @@ export default function TimestampTool() {
           </div>
 
           <div className="mt-3">
-            <Labeled label="Interpret in time zone" icon={Globe}>
+            <Labeled label={t("tools.utility.timestamp.interpretInZone")} icon={Globe}>
               <ZoneSelect value={tzB} onChange={setTzB} zones={zones} local={localZone} />
             </Labeled>
           </div>
 
           {secB.state === "ok" && viewB ? (
-            <div className="border-edge bg-bg-subtle/40 mt-3 rounded-lg border px-3 py-1.5">
-              <ResultRow label="Unix seconds" value={viewB.seconds} />
-              <ResultRow label="Unix milliseconds" value={viewB.millis} />
-              <div className="border-edge/70 my-1 border-t" />
+            <div className="border-edge bg-bg-subtle mt-3 rounded-md border px-3 py-1.5">
+              <ResultRow label={t("tools.utility.timestamp.unixSeconds")} value={viewB.seconds} />
+              <ResultRow label={t("tools.utility.timestamp.unixMilliseconds")} value={viewB.millis} />
+              <div className="border-edge my-1 border-t" />
               <ResultRow label="ISO 8601 (UTC)" value={viewB.isoUtc} />
-              <ResultRow label="ISO 8601 (zone)" value={viewB.isoZoned} />
-              <div className="border-edge/70 my-1 border-t" />
-              <ResultRow label="Local" value={viewB.local} mono={false} />
+              <ResultRow label={t("tools.utility.timestamp.isoZone")} value={viewB.isoZoned} />
+              <div className="border-edge my-1 border-t" />
+              <ResultRow label={t("tools.utility.timestamp.local")} value={viewB.local} mono={false} />
               <ResultRow label="UTC" value={viewB.utc} mono={false} />
-              <ResultRow label="Relative" value={relative(secB.ms, nowMs)} mono={false} />
+              <ResultRow label={t("tools.utility.timestamp.relative")} value={relative(secB.ms, nowMs, t)} mono={false} />
             </div>
           ) : (
-            <div className={EMPTY_BOX}>
-              {secB.state === "error" ? secB.message : "Pick a date, time and zone to get its epoch."}
-            </div>
+            <EmptyState title={secB.state === "error" ? secB.message : t("tools.utility.timestamp.dateEmpty")} />
           )}
-          <p className="text-fg-subtle mt-2.5 text-[11.5px]">
-            The wall time above is read as {zoneCity(tzB)} local time, then resolved to an exact instant.
-          </p>
+          <p className="text-fg-subtle mt-2 text-xs">{t("tools.utility.timestamp.wallTimeHint", { city: zoneCity(tzB) })}</p>
         </ToolCard>
       </div>
     </div>

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Archive, Lock, TriangleAlert } from "lucide-react";
+import { Archive, TriangleAlert } from "lucide-react";
 import {
   api,
   unwrap,
@@ -19,6 +19,7 @@ import { Field } from "@/ui/field";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { BACKUPS_RES } from "./shared";
 
@@ -78,6 +79,7 @@ export function ArchivesDialog({ target, onClose }: { target: BackupTarget; onCl
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         wide
+        className="max-w-4xl"
         title={t("backups.archives.title", { name: target.name })}
         description={t("backups.archives.intro")}
       >
@@ -89,70 +91,85 @@ export function ArchivesDialog({ target, onClose }: { target: BackupTarget; onCl
           <EmptyState
             icon={Archive}
             title={t("backups.archives.empty.title")}
-            body={t("backups.archives.empty.body")}
           />
         ) : (
-          <ul className="border-edge divide-edge divide-y rounded-lg border">
-            {sorted.map((archive) => {
-              const manifest = manifests[archive.path];
-              const isExpanded = expanded === archive.path;
-              const inspecting = inspect.isPending && inspect.variables === archive.path;
-              return (
-                <li key={archive.path} className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-fg truncate font-mono text-[13px] font-medium" title={archive.path}>
-                        {baseName(archive.path)}
-                      </p>
-                      <p className="text-fg-subtle mt-0.5 text-xs">
-                        {formatBytes(archive.sizeBytes)} · {formatDateTime(archive.modTime)}
-                      </p>
-                    </div>
-                    {archive.encrypted && (
-                      <Badge tone="info">
-                        <Lock className="size-3" />
-                        {t("backups.archives.encrypted")}
-                      </Badge>
-                    )}
-                    <Button size="sm" variant="ghost" loading={inspecting} onClick={() => toggleInspect(archive)}>
-                      {t("backups.archives.inspect")}
-                    </Button>
-                    {canRestore && (
-                      <Button size="sm" variant="secondary" onClick={() => setRestoring(archive)}>
-                        {t("backups.archives.restore")}
-                      </Button>
-                    )}
-                  </div>
-                  {isExpanded && manifest && (
-                    <dl className="bg-bg-subtle mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 rounded-md px-3.5 py-3 text-[13px] sm:grid-cols-4">
-                      <div>
-                        <dt className="text-fg-subtle text-xs">{t("backups.archives.manifest.version")}</dt>
-                        <dd className="text-fg mt-0.5 font-medium">{manifest.version}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-fg-subtle text-xs">{t("backups.archives.manifest.createdAt")}</dt>
-                        <dd className="text-fg mt-0.5 font-medium">{formatDateTime(manifest.createdAt)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-fg-subtle text-xs">{t("backups.archives.manifest.dumpFormat")}</dt>
-                        <dd className="text-fg mt-0.5 font-mono">{manifest.dumpFormat}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-fg-subtle text-xs">{t("backups.archives.manifest.encrypted")}</dt>
-                        <dd className="text-fg mt-0.5 font-medium">
-                          {manifest.encrypted ? t("backups.archives.manifest.yes") : t("backups.archives.manifest.no")}
-                        </dd>
-                      </div>
-                    </dl>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <div className="border-edge rounded-lg border">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{t("backups.archives.col.file")}</TH>
+                  <TH className="text-right">{t("backups.archives.col.size")}</TH>
+                  <TH>{t("backups.archives.col.date")}</TH>
+                  <TH aria-label={t("common.actions")} />
+                </TR>
+              </THead>
+              <TBody>
+                {sorted.map((archive) => {
+                  const manifest = manifests[archive.path];
+                  const isExpanded = expanded === archive.path;
+                  const inspecting = inspect.isPending && inspect.variables === archive.path;
+                  return (
+                    <Fragment key={archive.path}>
+                      <TR>
+                        <TD>
+                          <div className="flex items-center gap-2">
+                            <span className="text-fg max-w-64 truncate font-mono text-xs" title={archive.path}>
+                              {baseName(archive.path)}
+                            </span>
+                            {archive.encrypted && <Badge tone="info">{t("backups.archives.encrypted")}</Badge>}
+                          </div>
+                        </TD>
+                        <TD className="text-fg-muted text-right whitespace-nowrap">{formatBytes(archive.sizeBytes)}</TD>
+                        <TD className="text-fg-muted whitespace-nowrap">{formatDateTime(archive.modTime)}</TD>
+                        <TD>
+                          <div className="flex justify-end gap-1 whitespace-nowrap">
+                            <Button size="sm" variant="ghost" loading={inspecting} onClick={() => toggleInspect(archive)}>
+                              {t("backups.archives.inspect")}
+                            </Button>
+                            {canRestore && (
+                              <Button size="sm" variant="secondary" onClick={() => setRestoring(archive)}>
+                                {t("backups.archives.restore")}
+                              </Button>
+                            )}
+                          </div>
+                        </TD>
+                      </TR>
+                      {isExpanded && manifest && (
+                        <TR>
+                          <TD colSpan={4} className="bg-bg-subtle py-2">
+                            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+                              <div>
+                                <dt className="text-fg-muted text-xs">{t("backups.archives.manifest.version")}</dt>
+                                <dd className="text-fg">{manifest.version}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-fg-muted text-xs">{t("backups.archives.manifest.createdAt")}</dt>
+                                <dd className="text-fg">{formatDateTime(manifest.createdAt)}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-fg-muted text-xs">{t("backups.archives.manifest.dumpFormat")}</dt>
+                                <dd className="text-fg font-mono text-xs">{manifest.dumpFormat}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-fg-muted text-xs">{t("backups.archives.manifest.encrypted")}</dt>
+                                <dd className="text-fg">
+                                  {manifest.encrypted ? t("backups.archives.manifest.yes") : t("backups.archives.manifest.no")}
+                                </dd>
+                              </div>
+                            </dl>
+                          </TD>
+                        </TR>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </TBody>
+            </Table>
+          </div>
         )}
 
         {inspectError && (
-          <p role="alert" className="text-danger mt-3 text-[13px]">
+          <p role="alert" className="text-danger mt-3 text-sm">
             {inspectError}
           </p>
         )}
@@ -223,8 +240,8 @@ function RestoreDialog({
         }
       >
         <div className="space-y-4">
-          <div className="bg-danger-soft text-danger-soft-fg space-y-2 rounded-lg px-4 py-3 text-[13px]">
-            <p className="flex items-center gap-2 font-semibold">
+          <div className="bg-danger-soft text-danger-soft-fg space-y-1 rounded-lg px-3 py-2 text-sm">
+            <p className="flex items-center gap-2 font-medium">
               <TriangleAlert className="size-4 shrink-0" />
               {t("backups.archives.restoreWarningTitle")}
             </p>
@@ -233,12 +250,12 @@ function RestoreDialog({
             <p>{t("backups.archives.restoreWarningRestart")}</p>
           </div>
 
-          <div className="bg-bg-subtle rounded-md px-3.5 py-2.5">
-            <p className="text-fg-subtle text-xs">{t("backups.archives.restoreArchiveLabel")}</p>
-            <p className="text-fg mt-0.5 truncate font-mono text-[13px]" title={archive.path}>
+          <div className="bg-bg-subtle rounded-md px-3 py-2">
+            <p className="text-fg-muted text-xs">{t("backups.archives.restoreArchiveLabel")}</p>
+            <p className="text-fg truncate font-mono text-xs" title={archive.path}>
               {baseName(archive.path)}
             </p>
-            <p className="text-fg-subtle mt-0.5 text-xs">
+            <p className="text-fg-muted text-xs">
               {formatBytes(archive.sizeBytes)} · {formatDateTime(archive.modTime)}
             </p>
           </div>

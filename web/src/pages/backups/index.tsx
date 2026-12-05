@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { isApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Card } from "@/ui/card";
+import { PageHeader } from "@/ui/page-header";
 import { ErrorState } from "@/ui/states";
 import { BACKUPS_RES, backupTargetsQuery } from "./shared";
 import { TargetsSection } from "./targets";
@@ -21,11 +22,8 @@ export function BackupsPage() {
   const forbidden = targets.isError && isApiError(targets.error) && targets.error.status === 403;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-fg text-xl font-semibold tracking-tight">{t("backups.title")}</h1>
-        <p className="text-fg-muted mt-1 text-sm">{t("backups.subtitle")}</p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title={t("backups.title")} context={t("backups.subtitle")} />
 
       {forbidden ? (
         <Card>

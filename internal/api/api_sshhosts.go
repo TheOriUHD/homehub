@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/TheOriUHD/homehub/internal/audit"
 	"github.com/TheOriUHD/homehub/internal/httpctx"
 	"github.com/TheOriUHD/homehub/internal/rbac"
 	"github.com/TheOriUHD/homehub/internal/sshguard"
@@ -27,6 +28,15 @@ const ResSSHHosts = "system/ssh"
 // sshHostResource is the per-host RBAC path, so a role can be granted one
 // machine without the whole registry.
 func sshHostResource(id uuid.UUID) string { return "ssh/" + id.String() }
+
+// canShellOnSSHHost is the one bar for logging in as a registry host — a
+// terminal, an assistant command, PatchPilot onboarding, or binding the host
+// to another resource so that resource's shell opens with its key. Every one
+// of them ends in a shell under that login, so they share rbac.LevelShell on
+// the registry as a whole or on that one host.
+func (s *Server) canShellOnSSHHost(ctx context.Context, id *httpctx.Identity, hostID uuid.UUID) bool {
+	return s.can(ctx, id, ResSSHHosts, rbac.LevelShell) || s.can(ctx, id, sshHostResource(hostID), rbac.LevelShell)
+}
 
 // sshVaultScope holds each host's password or private key.
 const sshVaultScope = store.SSHHostVaultScope
@@ -139,12 +149,23 @@ func (s *Server) UpdateSSHHost(ctx context.Context, req UpdateSSHHostRequestObje
 		s.deniedAudit(ctx, id, "ssh_host.update", sshHostResource(req.Id))
 		return UpdateSSHHost403JSONResponse{forbidden()}, nil
 	}
-	if _, err := s.store.GetSSHHost(ctx, req.Id); err != nil {
+	prev, err := s.store.GetSSHHost(ctx, req.Id)
+	if err != nil {
 		return UpdateSSHHost404JSONResponse{notFoundErr("SSH host")}, nil
 	}
 	h, bad := sshHostInput(req.Body.Name, req.Body.Hostname, req.Body.Username, string(req.Body.AuthType), req.Body.Port)
 	if bad != "" {
 		return UpdateSSHHost400JSONResponse{BadRequestJSONResponse(errBody("bad_input", bad))}, nil
+	}
+	// The stored secret may only follow the login it was entered for. A
+	// password is sent to the server in the clear (inside SSH), so re-pointing
+	// a password host would hand it to whatever the new address is; switching
+	// the auth type would present a private key as a password.
+	newSecret := req.Body.Secret != nil && strings.TrimSpace(*req.Body.Secret) != ""
+	moved := h.Hostname != prev.Hostname || h.Port != prev.Port || h.Username != prev.Username
+	if !newSecret && (h.AuthType != prev.AuthType || (moved && h.AuthType == "password")) {
+		return UpdateSSHHost400JSONResponse{BadRequestJSONResponse(errBody("secret_required",
+			"enter the password or key again — a saved one is never sent to a changed address, login or auth type"))}, nil
 	}
 	h.ID = req.Id
 	if req.Body.Notes != nil {
@@ -158,7 +179,7 @@ func (s *Server) UpdateSSHHost(ctx context.Context, req UpdateSSHHostRequestObje
 		return nil, err
 	}
 	// An empty secret keeps the stored one — the usual "leave blank" rule.
-	if req.Body.Secret != nil && strings.TrimSpace(*req.Body.Secret) != "" {
+	if newSecret {
 		if err := s.vault.Seal(ctx, sshVaultScope, req.Id.String(), []byte(*req.Body.Secret)); err != nil {
 			return nil, err
 		}
@@ -234,8 +255,7 @@ func (s *Server) OpenSSHHostTerminal(ctx context.Context, req OpenSSHHostTermina
 	if err != nil {
 		return OpenSSHHostTerminal404JSONResponse{notFoundErr("SSH host")}, nil
 	}
-	// A shell is full control of the machine — gate it accordingly.
-	if !s.can(ctx, id, ResSSHHosts, rbac.LevelControl) && !s.can(ctx, id, sshHostResource(req.Id), rbac.LevelControl) {
+	if !s.canShellOnSSHHost(ctx, id, req.Id) {
 		s.deniedAudit(ctx, id, "ssh_host.terminal", sshHostResource(req.Id))
 		return OpenSSHHostTerminal403JSONResponse{forbidden()}, nil
 	}
@@ -292,25 +312,69 @@ const sshAgentOutputCap = 16 << 10
 // Classification and permission checks happen in the tool layer; this is the
 // execution path, and it re-checks the risk as a defence-in-depth backstop so
 // no future caller can route a blocked command through it.
-func (s *Server) runSSHOnHost(ctx context.Context, hostID, command string) (string, int, error) {
-	if v := sshguard.Classify(command); v.Risk == sshguard.RiskBlocked {
-		return "", 0, errors.New("refused: " + v.Reason)
+//
+// It is also the one place every assistant command passes, so it writes the
+// audit entry — for the read-only ones that ran unattended as much as for the
+// approved ones, since "the assistant looked at /etc/shadow" is exactly what
+// an audit trail is for. The command is recorded, its output is not.
+// approved says whether a person said yes to this exact command first.
+func (s *Server) runSSHOnHost(ctx context.Context, actor *httpctx.Identity, hostID, command string, approved bool) (string, int, error) {
+	// A command nobody can be named for is a command the audit log cannot
+	// account for, so it does not run.
+	if actor == nil {
+		return "", 0, errors.New("no identity to run this command under")
 	}
+	verdict := sshguard.Classify(command)
 	id, err := uuid.Parse(hostID)
 	if err != nil {
 		return "", 0, errors.New("bad host id")
+	}
+	detail := map[string]any{"command": command, "risk": string(verdict.Risk), "approved": approved}
+	logRun := func(outcome string, extra map[string]any) {
+		for k, v := range extra {
+			detail[k] = v
+		}
+		s.audit.Log(ctx, actorFor(actor), "ssh.command", sshHostResource(id), outcome, detail)
+	}
+	if gerr := assistantSSHGate(verdict, approved); gerr != nil {
+		logRun(audit.OutcomeDenied, map[string]any{"reason": gerr.Error()})
+		return "", 0, gerr
 	}
 	h, err := s.store.GetSSHHost(ctx, id)
 	if err != nil {
 		return "", 0, errors.New("that SSH host no longer exists")
 	}
+	detail["host"] = h.Name
 	target, terr := s.sshTargetForHost(ctx, h)
 	if terr != nil {
+		logRun(audit.OutcomeFailure, map[string]any{"error": terr.Error()})
 		return "", 0, terr
 	}
 	rctx, cancel := context.WithTimeout(ctx, sshAgentTimeout)
 	defer cancel()
-	return term.RunSSH(rctx, target, command, sshAgentOutputCap)
+	out, exit, rerr := term.RunSSH(rctx, target, command, sshAgentOutputCap)
+	switch {
+	case rerr != nil:
+		logRun(audit.OutcomeFailure, map[string]any{"error": rerr.Error()})
+	case exit != 0:
+		logRun(audit.OutcomeFailure, map[string]any{"exit": exit})
+	default:
+		logRun(audit.OutcomeSuccess, map[string]any{"exit": exit})
+	}
+	return out, exit, rerr
+}
+
+// assistantSSHGate is the backstop under the tool layer's classification: a
+// catastrophic command never runs, and an unattended run is for a read-only
+// command only — anything else needs the yes it was proposed for.
+func assistantSSHGate(v sshguard.Verdict, approved bool) error {
+	switch {
+	case v.Risk == sshguard.RiskBlocked:
+		return errors.New("refused: " + v.Reason)
+	case !approved && v.Risk != sshguard.RiskSafe:
+		return errors.New("that command needs approval first: " + v.Reason)
+	}
+	return nil
 }
 
 // ProvisionSSHHost is the one-click path to key auth: enter the address, the

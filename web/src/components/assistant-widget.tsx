@@ -1,3 +1,4 @@
+import { CONSOLE } from "@/lib/look";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -6,6 +7,10 @@ import { Expand, Sparkles, X } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { AssistantChatPane } from "./assistant-chat";
+
+
+// The console look has a bottom bar below the desktop break; float above it.
+const ABOVE_BAR = CONSOLE && "max-lg:bottom-[calc(64px+env(safe-area-inset-bottom))]";
 
 /**
  * The always-there assistant: a sparkle button floating bottom-right on
@@ -57,27 +62,22 @@ export function AssistantWidget() {
       {open && (
         <div
           className={cn(
-            "border-edge bg-surface fixed right-4 bottom-4 z-[55] flex flex-col overflow-hidden rounded-2xl border shadow-2",
+            "border-edge bg-surface fixed right-4 bottom-4 z-[55] flex flex-col overflow-hidden rounded-xl border shadow-overlay",
+            ABOVE_BAR,
             "h-[min(600px,calc(100dvh-5rem))] w-[min(400px,calc(100vw-2rem))]",
-            "origin-bottom-right animate-[hh-pop-in_160ms_var(--ease-out-quick)]",
+            "animate-[hh-pop-in_120ms_var(--ease-out-quick)]",
           )}
           role="dialog"
           aria-label={t("assistant.title")}
           data-assistant-widget=""
         >
-          <div className="border-edge flex items-center gap-2.5 border-b px-4 py-3">
-            <span className="bg-accent-soft text-accent-soft-fg flex size-7 items-center justify-center rounded-lg">
-              <Sparkles className="size-3.5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-fg text-[13.5px] leading-tight font-semibold">{t("assistant.title")}</p>
-              <p className="text-fg-subtle text-[11px] leading-tight">{t("assistant.widgetSubtitle")}</p>
-            </div>
+          <div className="border-edge flex h-11 items-center gap-1 border-b pr-2 pl-3">
+            <p className="text-fg min-w-0 flex-1 truncate text-base font-semibold">{t("assistant.title")}</p>
             <Link
               to="/assistant"
               onClick={() => setOpen(false)}
               aria-label={t("assistant.openFull")}
-              className="text-fg-subtle hover:text-fg rounded-md p-1.5 transition-colors"
+              className="interactive-muted flex size-7 items-center justify-center"
             >
               <Expand className="size-4" />
             </Link>
@@ -85,7 +85,7 @@ export function AssistantWidget() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label={t("common.close")}
-              className="text-fg-subtle hover:text-fg rounded-md p-1.5 transition-colors"
+              className="interactive-muted flex size-7 cursor-pointer items-center justify-center"
             >
               <X className="size-4" />
             </button>
@@ -103,12 +103,12 @@ export function AssistantWidget() {
           aria-label={t("assistant.openWidget")}
           data-assistant-widget=""
           className={cn(
-            "bg-accent text-accent-fg fixed right-4 bottom-4 z-[55] flex size-13 cursor-pointer items-center justify-center rounded-full shadow-2",
-            "hover:bg-accent-hover transition-all hover:scale-105 active:scale-95",
-            "animate-[hh-pop-in_200ms_var(--ease-out-quick)]",
+            "bg-overlay border-edge text-fg-muted hover:text-fg hover:bg-surface-hover shadow-overlay fixed right-4 bottom-4 z-[55] flex size-8 cursor-pointer items-center justify-center rounded-lg border transition-colors",
+            ABOVE_BAR,
+            "animate-[hh-pop-in_120ms_var(--ease-out-quick)]",
           )}
         >
-          <Sparkles className="size-5.5" />
+          <Sparkles className="size-4" />
         </button>
       )}
     </>

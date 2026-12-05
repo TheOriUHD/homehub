@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ChartSpline } from "lucide-react";
 import { useMetricSeries } from "@/lib/metrics";
-import { Card } from "@/ui/card";
+import { Card, CardBody, CardHeader } from "@/ui/card";
 import { EmptyState } from "@/ui/states";
 import { TimeSeriesChart, type ChartKind, type SeriesPoint } from "@/components/time-series-chart";
 import { mcServerResource } from "./shared";
@@ -42,11 +41,7 @@ export function McPerformancePage() {
   if (charts.length === 0) {
     return (
       <Card>
-        <EmptyState
-          icon={ChartSpline}
-          title={t("mc.performance.empty.title")}
-          body={t("mc.performance.empty.body")}
-        />
+        <EmptyState title={t("mc.performance.empty.title")} />
       </Card>
     );
   }
@@ -54,9 +49,11 @@ export function McPerformancePage() {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {charts.map((chart) => (
-        <Card key={chart.key} className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{chart.label}</p>
-          <TimeSeriesChart points={chart.points} kind={chart.kind} height={150} />
+        <Card key={chart.key}>
+          <CardHeader title={chart.label} />
+          <CardBody>
+            <TimeSeriesChart points={chart.points} kind={chart.kind} height={150} />
+          </CardBody>
         </Card>
       ))}
     </div>

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { CircleCheck, CircleX, Link2, Send, Trash2 } from "lucide-react";
+import { Link2, Trash2 } from "lucide-react";
 import { api, isApiError, unwrap } from "@/lib/api";
+import { StatusDot, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
@@ -72,22 +73,17 @@ export function TelegramDialog({ canConfigure, onClose }: { canConfigure: boolea
         description={t("assistant.telegram.subtitle")}
         className="max-w-lg"
       >
-        <div className="space-y-5">
+        <div className="space-y-4">
           {/* status */}
           {data && (data.botUsername || data.botError || data.enabled) && (
-            <div className="bg-bg-subtle flex items-center gap-2 rounded-lg px-3 py-2 text-[13px]">
+            <div className="bg-bg-subtle rounded-md px-3 py-2 text-sm">
               {data.botUsername ? (
-                <>
-                  <CircleCheck className="text-success size-4 shrink-0" />
-                  <span className="text-fg">
-                    {t("assistant.telegram.running", { bot: "@" + data.botUsername })}
-                  </span>
-                </>
+                <StatusText tone="success">{t("assistant.telegram.running", { bot: "@" + data.botUsername })}</StatusText>
               ) : data.botError ? (
-                <>
-                  <CircleX className="text-danger size-4 shrink-0" />
-                  <span className="text-danger min-w-0 break-words">{data.botError}</span>
-                </>
+                <span className="flex items-start gap-2">
+                  <StatusDot tone="danger" className="mt-1.5" />
+                  <span className="text-fg min-w-0 break-words">{data.botError}</span>
+                </span>
               ) : (
                 <span className="text-fg-muted">{t("assistant.telegram.starting")}</span>
               )}
@@ -95,7 +91,7 @@ export function TelegramDialog({ canConfigure, onClose }: { canConfigure: boolea
           )}
 
           {/* setup steps */}
-          <ol className="text-fg-muted list-decimal space-y-1.5 pl-5 text-[13px]">
+          <ol className="text-fg-muted list-decimal space-y-1 pl-4 text-sm">
             <li>
               {t("assistant.telegram.step1a")}{" "}
               <a
@@ -128,7 +124,7 @@ export function TelegramDialog({ canConfigure, onClose }: { canConfigure: boolea
                 )}
               </Field>
               <div className="flex items-center justify-between gap-3">
-                <label className="text-fg flex items-center gap-2.5 text-sm">
+                <label className="text-fg flex items-center gap-2 text-sm">
                   <Switch checked={isOn} onCheckedChange={(v) => setEnabled(v)} />
                   {t("assistant.telegram.enable")}
                 </label>
@@ -146,30 +142,30 @@ export function TelegramDialog({ canConfigure, onClose }: { canConfigure: boolea
 
           {/* linked chats */}
           <div className="space-y-2">
-            <p className="text-fg text-[13px] font-semibold">{t("assistant.telegram.chats")}</p>
+            <p className="text-fg text-sm font-medium">{t("assistant.telegram.chats")}</p>
             {(data?.chats.length ?? 0) === 0 && (
-              <p className="text-fg-subtle text-[13px]">{t("assistant.telegram.noChats")}</p>
+              <p className="text-fg-muted text-sm">{t("assistant.telegram.noChats")}</p>
             )}
             {data?.chats.map((chat) => (
-              <div key={String(chat.chatId)} className="border-edge flex items-center gap-2.5 rounded-lg border px-3 py-2">
-                <Send className="text-fg-subtle size-3.5 shrink-0" />
-                <span className="text-fg min-w-0 flex-1 truncate text-[13px]">{chat.label || chat.chatId}</span>
-                <span className="text-fg-subtle shrink-0 text-[12px]">{chat.userName}</span>
+              <div key={String(chat.chatId)} className="border-edge flex h-9 items-center gap-2 rounded-md border px-3">
+                <span className="text-fg min-w-0 flex-1 truncate text-sm">{chat.label || chat.chatId}</span>
+                <span className="text-fg-muted shrink-0 text-xs">{chat.userName}</span>
                 {canConfigure && (
-                  <button
-                    type="button"
-                    className="text-fg-subtle hover:text-danger p-1"
+                  <Button
+                    variant="danger-ghost"
+                    size="sm"
+                    className="-mr-2"
                     onClick={() => unlink.mutate(chat.chatId)}
                     aria-label={t("common.delete")}
                   >
-                    <Trash2 className="size-3.5" />
-                  </button>
+                    <Trash2 className="size-4" />
+                  </Button>
                 )}
               </div>
             ))}
 
-            <div className="border-edge space-y-2 rounded-lg border border-dashed px-3 py-2.5">
-              <p className="text-fg-muted text-[13px]">
+            <div className="space-y-1 pt-1">
+              <p className="text-fg-muted text-sm">
                 {t("assistant.telegram.enterCode", { bot: data?.botUsername ? "@" + data.botUsername : t("assistant.telegram.yourBot") })}
               </p>
               <div className="flex items-center gap-2">
@@ -179,18 +175,17 @@ export function TelegramDialog({ canConfigure, onClose }: { canConfigure: boolea
                   placeholder="ABCD2345"
                   autoComplete="off"
                   spellCheck={false}
-                  className="font-mono tracking-widest uppercase"
+                  className="font-mono"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && code.trim()) confirm.mutate();
                   }}
                 />
                 <Button
-                  variant="primary"
-                  size="sm"
+                  variant="secondary"
                   disabled={confirm.isPending || code.trim().length < 4 || !data?.botUsername}
                   onClick={() => confirm.mutate()}
                 >
-                  <Link2 className="size-3.5" />
+                  <Link2 className="size-4" />
                   {t("assistant.telegram.linkChat")}
                 </Button>
               </div>
@@ -199,7 +194,7 @@ export function TelegramDialog({ canConfigure, onClose }: { canConfigure: boolea
 
           <NoticePolicyCard canConfigure={canConfigure} />
 
-          <p className="text-fg-subtle text-[12px]">{t("assistant.telegram.modes")}</p>
+          <p className="text-fg-muted text-xs">{t("assistant.telegram.modes")}</p>
         </div>
       </DialogContent>
     </Dialog>

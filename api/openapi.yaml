@@ -40,12 +40,97 @@ paths:
                 properties:
                   needsSetup: { type: boolean }
                   version: { type: string }
+                  setupTokenPath:
+                    type: string
+                    description: While setup is pending, the file on the server that holds the one-time setup token (it is also written to the server log).
+
+  /public/landing:
+    get:
+      operationId: getPublicLanding
+      summary: What the landing page shows to anyone
+      description: >-
+        The only unauthenticated data endpoint. Returns the same bytes with or
+        without a session: the app name and the visible layout, with each tile's
+        title, icon, service URL, status, type name, module path, uptime
+        history and current figures. Hidden tiles, system config and secrets are never part of it. A system's service URL is only
+        the one set by hand, never an address derived from its config. Cached
+        for 10 seconds, rate limited per client address.
+      security: []
+      tags: [landing]
+      responses:
+        "200":
+          description: The public layout
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicLanding" }
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /landing/layout:
+    get:
+      operationId: getLandingLayout
+      summary: The full layout for edit mode, hidden tiles included
+      description: Needs configure on system/settings.
+      tags: [landing]
+      responses:
+        "200":
+          description: The stored layout, merged with the current systems
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LandingLayout" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      operationId: updateLandingLayout
+      summary: Save the whole layout
+      description: >-
+        Replaces the layout in one step. updatedAt must be the value the editor
+        loaded; if someone else saved since, the answer is 409 and nothing changes.
+      tags: [landing]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LandingLayoutUpdate" }
+      responses:
+        "200":
+          description: The saved layout
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LandingLayout" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /landing/caddy-suggestions:
+    get:
+      operationId: listLandingCaddySuggestions
+      summary: Sites from connected Caddy systems, offered as tiles in edit mode
+      description: Needs configure on system/settings. A Caddy system that cannot be read adds nothing.
+      tags: [landing]
+      responses:
+        "200":
+          description: Sites that can become tiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/LandingCaddySuggestion" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /setup:
     post:
       operationId: completeSetup
       summary: Create the first administrator account
-      description: Only succeeds while the instance has zero users. Signs the new administrator in.
+      description: >-
+        Only succeeds while the instance has zero users, and only with the
+        one-time setup token the server printed to its log and wrote to the
+        data directory at startup. Exactly one concurrent submission wins;
+        the others get 409. Signs the new administrator in.
       security: []
       tags: [setup]
       requestBody:
@@ -54,8 +139,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [username, password, displayName]
+              required: [username, password, displayName, setupToken]
               properties:
+                setupToken: { type: string, minLength: 1, maxLength: 128 }
                 username: { type: string, minLength: 3, maxLength: 64 }
                 password: { type: string, minLength: 12, maxLength: 512 }
                 displayName: { type: string, minLength: 1, maxLength: 128 }
@@ -67,6 +153,8 @@ paths:
           $ref: "#/components/responses/SessionUser"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
 
@@ -496,6 +584,116 @@ paths:
           description: Session revoked
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /auth/oidc/config:
+    get:
+      operationId: getOidcLoginConfig
+      summary: What the login page needs to offer provider sign-in
+      security: []
+      tags: [auth]
+      responses:
+        "200":
+          description: Provider sign-in availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OidcLoginConfig" }
+
+  /auth/oidc/start:
+    get:
+      operationId: oidcStart
+      summary: Begin provider sign-in
+      description: >-
+        A browser navigation, not a fetch. Redirects to the provider, or back to
+        the login page with an oidcError code when sign-in cannot start: provider
+        sign-in off, no app URL, provider unreachable, or rate limited.
+      security: []
+      tags: [auth]
+      parameters:
+        - name: next
+          in: query
+          description: Same-origin path to land on. Anything else is ignored.
+          schema: { type: string }
+      responses:
+        "302":
+          description: To the provider, or back to the login page
+          headers:
+            Location:
+              schema: { type: string }
+
+  /auth/oidc/callback:
+    get:
+      operationId: oidcCallback
+      summary: Provider redirect target
+      description: >-
+        Verifies the flow and signs in or links. Never creates an account.
+        Refusals redirect to the login or account page with an oidcError code.
+      security: []
+      tags: [auth]
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "302":
+          description: To the destination, or to the page showing the refusal
+          headers:
+            Location:
+              schema: { type: string }
+
+  /auth/oidc/connect:
+    post:
+      operationId: oidcConnect
+      summary: Begin linking a provider account to the signed-in user
+      description: >-
+        A POST so that another site cannot start a link on a signed-in browser;
+        the origin guard covers it. The browser then navigates to authUrl.
+      tags: [auth]
+      responses:
+        "200":
+          description: Provider address to navigate to
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authUrl]
+                properties:
+                  authUrl: { type: string }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /auth/identities:
+    get:
+      operationId: listIdentities
+      summary: Provider accounts linked to the signed-in user
+      tags: [auth]
+      responses:
+        "200":
+          description: Linked accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/UserIdentity" }
+
+  /auth/identities/{id}:
+    delete:
+      operationId: deleteIdentity
+      summary: Disconnect a provider account
+      description: Refused with 409 if it would leave the user with no way to sign in.
+      tags: [auth]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Disconnected
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /auth/view-as:
     put:
@@ -1041,6 +1239,73 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /settings/oidc:
+    get:
+      operationId: getOidcSettings
+      summary: Provider sign-in settings
+      description: Requires configure on system/settings. The client secret is never returned.
+      tags: [system]
+      responses:
+        "200":
+          description: Current settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OidcSettings" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      operationId: putOidcSettings
+      summary: Configure provider sign-in
+      description: Requires configure on system/settings. An empty clientSecret keeps the stored one. Audited.
+      tags: [system]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, issuerUrl, clientId, buttonLabel]
+              properties:
+                enabled: { type: boolean }
+                issuerUrl: { type: string, maxLength: 500 }
+                clientId: { type: string, maxLength: 300 }
+                clientSecret: { type: string, maxLength: 1000 }
+                buttonLabel: { type: string, maxLength: 60 }
+      responses:
+        "200":
+          description: Saved settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OidcSettings" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /settings/oidc/test:
+    post:
+      operationId: testOidcSettings
+      summary: Run provider discovery against an issuer URL
+      description: Requires configure on system/settings.
+      tags: [system]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [issuerUrl]
+              properties:
+                issuerUrl: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Result of the discovery attempt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestConnectionResult" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /settings:
     get:
       operationId: getSettings
@@ -1070,6 +1335,12 @@ paths:
                 metricsRawRetentionHours: { type: integer, minimum: 6, maximum: 720 }
                 metrics5mRetentionDays: { type: integer, minimum: 1, maximum: 365 }
                 metrics1hRetentionDays: { type: integer, minimum: 7, maximum: 3650 }
+                auditRetentionDays: { type: integer, minimum: 30, maximum: 3650 }
+                patchpilotRetentionDays: { type: integer, minimum: 7, maximum: 3650 }
+                look:
+                  type: string
+                  enum: [classic, glass, console]
+                  description: The app's look for everyone. Takes effect on each person's next page load.
       responses:
         "200":
           description: Updated settings
@@ -1216,6 +1487,13 @@ paths:
                   description: Only provided keys are replaced
                   additionalProperties: { type: string }
                 enabled: { type: boolean }
+                webUrl:
+                  type: string
+                  maxLength: 2048
+                  description: >-
+                    Service URL: an absolute http or https URL, kept exactly as typed.
+                    An empty string clears it. Nothing to do with the connection, so
+                    it never asks for a stored secret again.
       responses:
         "200":
           description: Updated instance
@@ -3520,6 +3798,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/UpstreamError"
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /db/{id}/sessions/{sessionId}/kill:
     post:
@@ -3992,6 +4271,18 @@ paths:
                 autoReboot: { type: boolean }
                 critical: { type: boolean }
                 notes: { type: string }
+                snapshotEnabled: { type: boolean }
+                healthUrl:
+                  type: string
+                  description: Checked after patching. Anything below 500 passes. Empty clears it.
+                healthPort:
+                  type: integer
+                  minimum: 0
+                  maximum: 65535
+                  description: Must accept a connection after patching. 0 clears it.
+                isSelf:
+                  type: boolean
+                  description: This is the host HomeHub runs on. It patches last and never auto-reboots.
       responses:
         "200":
           description: Updated
@@ -4035,6 +4326,60 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PatchpilotHost" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /patchpilot/{id}/hosts/{hostId}/pve-guests:
+    get:
+      operationId: patchpilotPveGuests
+      summary: List Proxmox guests this host could be linked to
+      description: >-
+        Every guest the caller can see across their Proxmox integrations, with
+        a suggestion where the name or an address matches the host. Addresses
+        come from the container config or the QEMU guest agent, so a stopped VM
+        can only match by name.
+      tags: [patchpilot]
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+        - { $ref: "#/components/parameters/patchpilotHostIdParam" }
+      responses:
+        "200":
+          description: Guests
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PatchpilotPveGuest" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /patchpilot/{id}/hosts/{hostId}/pve-guest:
+    put:
+      operationId: patchpilotLinkPveGuest
+      summary: Link a host to its Proxmox guest, or clear the link
+      description: >-
+        Send no fields to clear the link. A link lets PatchPilot snapshot and
+        roll back that guest, so it needs control on the guest as well as
+        configure on the host. The node is not stored; it is looked up on each
+        run.
+      tags: [patchpilot]
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+        - { $ref: "#/components/parameters/patchpilotHostIdParam" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                integrationId: { type: string, format: uuid }
+                kind: { type: string, enum: [qemu, lxc] }
+                vmid: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatchpilotHost" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /patchpilot/{id}/hosts/{hostId}/rebootstrap:
@@ -4245,6 +4590,49 @@ paths:
         "202": { description: Skip requested }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /patchpilot/{id}/runs/{runId}/hosts/{hostId}/rollback:
+    post:
+      operationId: patchpilotRollbackHost
+      summary: Restore a failed host to its pre_patch snapshot
+      description: >-
+        Loses everything written since the snapshot, so it only ever happens
+        on this request. Runs in the background; the host run reports the
+        outcome. Needs configure on the host, and a host run with a snapshot
+        and an unresolved failure.
+      tags: [patchpilot]
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/patchpilotHostIdParam" }
+      responses:
+        "202": { description: Rollback started }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /patchpilot/{id}/runs/{runId}/hosts/{hostId}/keep:
+    post:
+      operationId: patchpilotKeepHost
+      summary: Keep a failed host as it is
+      description: >-
+        Marks the failure resolved, which lets runs include the host again.
+        Needs configure on the host, and a host run with a snapshot and an
+        unresolved failure.
+      tags: [patchpilot]
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/patchpilotHostIdParam" }
+      responses:
+        "200":
+          description: Resolved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatchpilotHostRun" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /patchpilot/{id}/schedules:
     get:
@@ -5253,6 +5641,130 @@ paths:
         "502":
           $ref: "#/components/responses/UpstreamError"
 
+  /nvr/{id}/cameras/{cameraId}/coverage:
+    get:
+      operationId: apertureCoverage
+      summary: Recorded time ranges of one camera
+      description: >-
+        Aperture's merged coverage (gaps up to 2 s are joined) for the window,
+        cached server-side for 30 s. A live-only camera (recordMode never)
+        always answers an empty list. Needs the coverage:read scope on
+        HomeHub's Aperture token; without it the answer is 403 with code
+        aperture_scope. The recorded media itself is served by raw routes
+        next to this one, same origin and session cookie, so img and hls.js
+        need no headers: GET /api/nvr/{id}/cameras/{cameraId}/hls?from&to
+        (VOD m3u8, segment URIs rewritten to .../seg/{segId}.ts),
+        GET /api/nvr/{id}/cameras/{cameraId}/seg/{segId}.ts (MPEG-TS, Range),
+        GET /api/nvr/{id}/cameras/{cameraId}/snapshot.jpg (live still),
+        GET /api/nvr/{id}/cameras/{cameraId}/frame.jpg?t=ms (recorded 320 px
+        still, t floored to the second) and
+        GET /api/nvr/{id}/events/{eventId}/thumb.jpg. Their errors are the
+        same Error JSON with the same status codes.
+      tags: [aperture]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - $ref: "#/components/parameters/apertureCameraId"
+        - $ref: "#/components/parameters/apertureFrom"
+        - $ref: "#/components/parameters/apertureTo"
+      responses:
+        "200":
+          description: Coverage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApertureCoverage" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/ApertureForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /nvr/{id}/cameras/{cameraId}/segments:
+    get:
+      operationId: apertureSegments
+      summary: Recorded segments of one camera, for playlist offset math
+      description: >-
+        Every segment overlapping the window, ascending. Ask with exactly the
+        from/to of the hls playlist: the playlist leaves gaps out, so
+        wall-clock time maps to playlist time by summing these durations.
+        Needs segments:read (403 aperture_scope otherwise).
+      tags: [aperture]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - $ref: "#/components/parameters/apertureCameraId"
+        - $ref: "#/components/parameters/apertureFrom"
+        - $ref: "#/components/parameters/apertureTo"
+      responses:
+        "200":
+          description: Segments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApertureSegments" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/ApertureForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /nvr/{id}/events:
+    get:
+      operationId: apertureEvents
+      summary: Detections and motion events, newest first
+      description: >-
+        Events whose start lies in [from,to] (default the last 24 h), newest
+        first, limited to cameras the caller may view. Pass nextCursor back
+        with the same window for the next page; a page can hold fewer than
+        limit rows and still have a cursor. Needs events:read
+        (403 aperture_scope otherwise).
+      tags: [aperture]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: cameras
+          in: query
+          description: Comma-separated camera ids; absent means every visible camera.
+          schema: { type: string }
+        - $ref: "#/components/parameters/apertureFrom"
+        - $ref: "#/components/parameters/apertureTo"
+        - name: types
+          in: query
+          description: >-
+            Comma-separated filter. Each item matches an event's type (motion,
+            audio, package), its category (person, vehicle, animal, package)
+            or one of its labels (car, dog, ...).
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: Rows per page, 1 to 500 (default 100).
+          schema: { type: integer, minimum: 1, maximum: 500 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApertureEvents" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/ApertureForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
   /ha/instances:
     get:
       operationId: haListInstances
@@ -5315,6 +5827,10 @@ paths:
           in: query
           description: Restrict to one domain, e.g. light
           schema: { type: string }
+        - name: used
+          in: query
+          description: Only entities that appear on one of Home Assistant's own dashboards, each with the dashboards it is on
+          schema: { type: boolean }
       responses:
         "200":
           description: Entities and the areas they resolve to
@@ -6555,6 +7071,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Calendar" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /calendars/discover:
     post:
       operationId: discoverCalendars
@@ -6586,6 +7103,7 @@ paths:
                     name: { type: string }
                     description: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /calendars/{id}:
     put:
       operationId: updateCalendar
@@ -6611,6 +7129,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Calendar" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     delete:
       operationId: deleteCalendar
       summary: Remove a calendar and its events
@@ -6620,6 +7139,7 @@ paths:
       responses:
         "204": { description: Deleted }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /calendars/{id}/sync:
     post:
       operationId: syncCalendar
@@ -6634,6 +7154,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Calendar" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /calendars/{id}/feed:
     get:
       operationId: getCalendarFeed
@@ -6648,6 +7169,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CalendarFeed" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       operationId: publishCalendarFeed
       summary: Publish the calendar as an iCalendar subscription URL (or rotate the URL)
@@ -6666,6 +7188,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CalendarFeed" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     delete:
       operationId: unpublishCalendarFeed
       summary: Stop publishing; the URL stops working at once
@@ -6675,6 +7198,7 @@ paths:
       responses:
         "204": { description: Unpublished }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /calendar/events:
     get:
       operationId: listCalendarEvents
@@ -6712,6 +7236,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CalendarInstance" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /calendar/events/{id}:
     put:
       operationId: updateCalendarEvent
@@ -6734,6 +7259,7 @@ paths:
         "204": { description: Updated }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     delete:
       operationId: deleteCalendarEvent
       summary: Delete an event (scope decides how far)
@@ -6745,6 +7271,7 @@ paths:
       responses:
         "204": { description: Deleted }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /signals:
     get:
@@ -6949,6 +7476,102 @@ paths:
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /grab:
+    get:
+      operationId: listGrabs
+      summary: The caller's recent (unexpired) downloads
+      description: >
+        The link downloader. Each pasted link is one grab with the files it
+        produced; every file is already converted to something a phone plays
+        and the Photos app accepts. Personal data: scoped to the caller.
+      tags: [grab]
+      responses:
+        "200":
+          description: Downloads, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Grab" }
+    post:
+      operationId: addGrabs
+      summary: Queue links for download
+      description: >
+        Send the links as `urls`, or paste any text as `text` and every
+        http(s) link in it is found and queued. Invalid links come back with an
+        error and the rest still go ahead; a link already queued or finished is
+        returned as `existing` instead of being queued twice.
+      tags: [grab]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GrabAddRequest" }
+      responses:
+        "200":
+          description: One result per link found
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/GrabAddResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    delete:
+      operationId: clearGrabs
+      summary: Delete the caller's finished and failed downloads
+      tags: [grab]
+      responses:
+        "204": { description: Cleared }
+  /grab/status:
+    get:
+      operationId: grabStatus
+      summary: Which download engines are installed
+      tags: [grab]
+      responses:
+        "200":
+          description: Engine availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrabEngineState" }
+  /grab/engines/update:
+    post:
+      operationId: updateGrabEngine
+      summary: Install or update yt-dlp
+      description: >
+        Downloads the current standalone yt-dlp release into HomeHub's own
+        engines directory and verifies it against the release's published
+        SHA-256 list. Websites change weekly; this is the routine fix when a
+        platform stops working. Requires configure access to settings.
+      tags: [grab]
+      responses:
+        "200":
+          description: The engine state after the update
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrabEngineState" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /grab/{id}:
+    delete:
+      operationId: deleteGrab
+      summary: Delete one download and its files
+      tags: [grab]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /grab/{id}/retry:
+    post:
+      operationId: retryGrab
+      summary: Queue a failed download again
+      tags: [grab]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Queued }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /assistant:
@@ -7397,6 +8020,1073 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /pbs/{id}/overview:
+    get:
+      operationId: pbsOverview
+      summary: Datastores, backup groups and recent tasks
+      description: Filtered to the datastores the caller may view; tasks need view on the whole server.
+      tags: [pbs]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PbsOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /postgresql/{id}/overview:
+    get:
+      operationId: postgresqlOverview
+      summary: Databases, connections and activity
+      description: Filtered to the databases the caller may view.
+      tags: [postgresql]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostgresqlOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /postgresql/{id}/databases/{database}/tables:
+    get:
+      operationId: postgresqlTables
+      summary: Tables of one database, largest first
+      tags: [postgresql]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - $ref: "#/components/parameters/dbNameParam"
+      responses:
+        "200":
+          description: Tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PostgresqlTable" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /unraid/{id}/overview:
+    get:
+      operationId: unraidOverview
+      summary: Array, disks, parity and shares
+      description: Filtered to the disks and shares the caller may view.
+      tags: [unraid]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnraidOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /forgejo/{id}/overview:
+    get:
+      operationId: forgejoOverview
+      summary: Repositories and mirrors
+      description: Filtered to the repositories the caller may view.
+      tags: [forgejo]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ForgejoOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /prometheus/{id}/overview:
+    get:
+      operationId: prometheusOverview
+      summary: Firing alerts, targets and rule groups
+      description: Filtered to the jobs the caller may view; rule groups and alerts without a job need view on the whole server.
+      tags: [prometheus]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrometheusOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /grafana/{id}/overview:
+    get:
+      operationId: grafanaOverview
+      summary: Health, dashboards and data sources
+      description: Filtered to the dashboards the caller may view; data sources need view on the whole server.
+      tags: [grafana]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrafanaOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /uptimekuma/{id}/overview:
+    get:
+      operationId: uptimekumaOverview
+      summary: Status page monitors
+      description: Filtered to the monitors the caller may view.
+      tags: [uptimekuma]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UptimekumaOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /ntfy/{id}/overview:
+    get:
+      operationId: ntfyOverview
+      summary: Health and message figures
+      tags: [ntfy]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NtfyOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /pocketid/{id}/overview:
+    get:
+      operationId: pocketidOverview
+      summary: State of Pocket ID and its gate
+      tags: [pocketid]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PocketidOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /cloudflared/{id}/overview:
+    get:
+      operationId: cloudflaredOverview
+      summary: Connector state and counters
+      tags: [cloudflared]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudflaredOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/overview:
+    get:
+      operationId: switchOverview
+      summary: The switch as HomeHub last read it
+      description: >-
+        Served from HomeHub's cache; it never calls the switch. Each part is
+        the switch's own object (DESIGN.md §4.2) with port numbers added next
+        to the port names; a part not read yet, or one the caller may not see,
+        is null. Ports, LLDP neighbours and optics are cut to the ports the
+        caller may view; status, VLANs, spanning tree, fan, self-check and
+        settings history need view on the whole switch.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchOverview" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/clients:
+    get:
+      operationId: switchClients
+      summary: Devices the switch has learned
+      description: >-
+        The switch's device table (switchui-stats devices), one row per MAC
+        and VLAN, from HomeHub's cache, limited to ports the caller may view.
+        A device is gone only when the switch says so.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Clients
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchClients" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/events:
+    get:
+      operationId: switchEvents
+      summary: The switch's log and events as HomeHub keeps them
+      description: >-
+        Newest first, from HomeHub's own store (about 30 days), so also while
+        the switch is offline. Entries about a port need view on that port;
+        the rest need view on the switch. Pass nextCursor back as cursor with
+        the same filters for the next, older page.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: since
+          in: query
+          description: Unix seconds; only entries at or after it. Absent means everything kept.
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: limit
+          in: query
+          description: Rows per page, 1 to 1000 (default 200).
+          schema: { type: integer, minimum: 1, maximum: 1000 }
+        - name: types
+          in: query
+          description: Comma-separated entry types (link-down, signin, device-gone, ...).
+          schema: { type: string }
+        - name: stream
+          in: query
+          description: Only the switch's log or only its event list.
+          schema: { type: string, enum: [log, events] }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Entries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchEvents" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /switch/{id}/traffic:
+    get:
+      operationId: switchTraffic
+      summary: Per-port traffic from HomeHub's metric history
+      description: >-
+        Receive and transmit rates in bits per second, averaged into 5 s
+        (15m), 15 s (1h) or 5 min (1d) buckets, only for ports the caller may
+        view; plus the switch's CPU, memory and hottest temperature in the
+        same buckets (system), for callers who may view the whole switch.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: range
+          in: query
+          schema: { type: string, enum: [15m, 1h, 1d], default: 1h }
+        - name: port
+          in: query
+          description: A port number, or all (default).
+          schema: { type: string }
+      responses:
+        "200":
+          description: Series
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchTraffic" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /switch/{id}/ports/{port}/enabled:
+    post:
+      operationId: switchSetPortEnabled
+      summary: Turn a port on or off
+      description: >-
+        Needs configure on the port. Goes through the switch's MCP tool, which undoes it after 120 s; HomeHub keeps it only after reading the switch again and seeing it work. Refused (409 switch_guard) on the uplink, on the port HomeHub's host is on, and while the uplink is unknown or its definitions disagree; 409 switch_busy while another change waits.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: port
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, enabled]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                enabled: { type: boolean }
+      responses:
+        "202":
+          description: The change is live and HomeHub is checking it; see change.state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/ports/{port}/vlans:
+    post:
+      operationId: switchSetPortVlans
+      summary: Set a port's native and tagged VLANs
+      description: >-
+        Needs configure on the port. Goes through the switch's MCP tool, which undoes it after 120 s; HomeHub keeps it only after reading the switch again and seeing it work. Refused (409 switch_guard) on the uplink, on the port HomeHub's host is on, and while the uplink is unknown or its definitions disagree; 409 switch_busy while another change waits. The management VLAN's membership of the port must stay as it is.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: port
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, native]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                native: { type: integer, minimum: 1, maximum: 4094 }
+                tagged: { type: array, maxItems: 64, items: { type: integer, minimum: 1, maximum: 4094 } }
+      responses:
+        "202":
+          description: The change is live and HomeHub is checking it; see change.state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/ports/{port}/description:
+    post:
+      operationId: switchSetPortDescription
+      summary: Name a port
+      description: >-
+        Needs configure on the port. Goes through the switch's MCP tool, which undoes it after 120 s; HomeHub keeps it only after reading the switch again and seeing it work. Refused (409 switch_guard) on the uplink, on the port HomeHub's host is on, and while the uplink is unknown or its definitions disagree; 409 switch_busy while another change waits. An empty text removes the name.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: port
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, description]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                description: { type: string, maxLength: 64 }
+      responses:
+        "202":
+          description: The change is live and HomeHub is checking it; see change.state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/ports/{port}/rules:
+    post:
+      operationId: switchSetPortRules
+      summary: Rate limits and mirroring of a port
+      description: >-
+        Needs configure on the port (and on the mirrored port). 0 means no limit; mirrorFrom null means no mirroring. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits. Never on the uplink or HomeHub's port, as target or as mirror source.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+        - name: port
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, egressKbps, ingressKbps]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                egressKbps: { type: integer, minimum: 0, maximum: 100000000 }
+                ingressKbps: { type: integer, minimum: 0, maximum: 100000000 }
+                mirrorFrom: { type: integer, nullable: true, minimum: 1, maximum: 64 }
+      responses:
+        "202":
+          description: The change is live and HomeHub is checking it; see change.state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/pins:
+    post:
+      operationId: switchPin
+      summary: Pin a MAC to a port
+      description: >-
+        Needs configure on the port. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits. Never the gateway's, HomeHub's or the switch's MAC.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, mac, port, vlan]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                mac: { type: string }
+                port: { type: integer, minimum: 1, maximum: 64 }
+                vlan: { type: integer, minimum: 1, maximum: 4094 }
+      responses:
+        "202":
+          description: The change is live and HomeHub is checking it; see change.state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/pins/remove:
+    post:
+      operationId: switchUnpin
+      summary: Remove a pin
+      description: >-
+        Needs configure on the switch. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, mac, vlan]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                mac: { type: string }
+                vlan: { type: integer, minimum: 1, maximum: 4094 }
+      responses:
+        "202":
+          description: The change is live and HomeHub is checking it; see change.state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/blocks:
+    post:
+      operationId: switchBlock
+      summary: Block a MAC
+      description: >-
+        Needs configure on the switch. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits. Never the gateway's, HomeHub's or the switch's MAC, nor a device behind the uplink or HomeHub's port.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, mac]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                mac: { type: string }
+                note: { type: string, maxLength: 64 }
+      responses:
+        "202":
+          description: The change is live and HomeHub is checking it; see change.state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/blocks/remove:
+    post:
+      operationId: switchUnblock
+      summary: Unblock a MAC
+      description: >-
+        Needs configure on the switch. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, mac]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                mac: { type: string }
+      responses:
+        "202":
+          description: The change is live and HomeHub is checking it; see change.state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/aliases:
+    post:
+      operationId: switchSetAlias
+      summary: Name a device on the switch
+      description: >-
+        Needs configure on the switch. An empty name removes it. Takes effect at once (switchui.ctl alias).
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, mac, name]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                mac: { type: string }
+                name: { type: string, maxLength: 64 }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchWriteResult" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/wake:
+    post:
+      operationId: switchWake
+      summary: Wake a device (Wake-on-LAN)
+      description: >-
+        Needs configure on the switch. Sent out of the port and VLAN the switch last saw the MAC on.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, mac]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                mac: { type: string }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchWriteResult" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/locate:
+    post:
+      operationId: switchLocate
+      summary: Blink the switch's status light
+      description: >-
+        Needs configure on the switch.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, seconds]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                seconds: { type: integer, minimum: 5, maximum: 600 }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchWriteResult" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/fan:
+    post:
+      operationId: switchSetFan
+      summary: Set the fan mode
+      description: >-
+        Needs configure on the switch. Takes effect within 10 s.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, mode]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+                mode: { type: string, enum: [auto, full, fixed] }
+                profile: { type: string, enum: [quiet, balanced, cool] }
+                fixed: { type: integer, minimum: 20, maximum: 100 }
+                pwm: { type: integer, minimum: 1, maximum: 3 }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchWriteResult" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/pending:
+    get:
+      operationId: switchPending
+      summary: HomeHub's change in progress on the switch
+      description: The open change (with its countdown in expiresAt) and the one before it. Needs view on the switch.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Pending
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /switch/{id}/pending/discard:
+    post:
+      operationId: switchDiscardPending
+      summary: Undo HomeHub's pending rule change now
+      description: >-
+        Only port rules, pins and blocks (runtime_discard). Port settings made
+        through MCP cannot be undone early (409 switch_busy); the switch puts
+        them back by itself at expiresAt unless HomeHub keeps them. Needs
+        configure on the switch.
+      tags: [switchui]
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: boolean, description: Must be true; the page shows the exact change first. }
+      responses:
+        "200":
+          description: Pending after the discard
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchPending" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+
+  /sftp/sessions:
+    get:
+      operationId: sftpListSessions
+      summary: The caller's open SFTP connections
+      tags: [sftp]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SftpSession" } }
+    post:
+      operationId: sftpConnect
+      summary: Open a connection to a registry host or a typed-in server
+      description: A registry host needs shell on that host. A manual connection needs shell on all SSH hosts, its credentials are not stored, and it cannot reach loopback or link-local addresses.
+      tags: [sftp]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SftpConnect" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SftpSession" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /sftp/sessions/{id}:
+    delete:
+      operationId: sftpDisconnect
+      summary: Close a connection
+      tags: [sftp]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+      responses:
+        "204":
+          description: Done
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /sftp/sessions/{id}/list:
+    get:
+      operationId: sftpList
+      summary: One remote folder
+      description: An empty path is the login's home folder.
+      tags: [sftp]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+        - name: path
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SftpListing" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /sftp/sessions/{id}/mkdir:
+    post:
+      operationId: sftpMkdir
+      summary: Create a folder
+      tags: [sftp]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SftpPath" }
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /sftp/sessions/{id}/rename:
+    post:
+      operationId: sftpRename
+      summary: Rename or move within one connection
+      tags: [sftp]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SftpRename" }
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /sftp/sessions/{id}/chmod:
+    post:
+      operationId: sftpChmod
+      summary: Change permissions
+      tags: [sftp]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SftpChmod" }
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /sftp/sessions/{id}/text:
+    get:
+      operationId: sftpReadText
+      summary: Open a small text file
+      tags: [sftp]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+        - name: path
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SftpText" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: sftpWriteText
+      summary: Save a text file
+      description: Without expectedModified the file must not exist yet. With it, the save is refused if the file changed since.
+      tags: [sftp]
+      parameters:
+        - $ref: "#/components/parameters/sftpSessionParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SftpTextSave" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SftpText" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /sftp/tasks:
+    get:
+      operationId: sftpListTasks
+      summary: The caller's transfer queue
+      tags: [sftp]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SftpTask" } }
+    post:
+      operationId: sftpStartTask
+      summary: Queue a copy, move or delete
+      tags: [sftp]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SftpTaskStart" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SftpTask" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /sftp/tasks/{id}:
+    delete:
+      operationId: sftpCancelTask
+      summary: Cancel a running task, or clear a finished one
+      tags: [sftp]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Done
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     session:
@@ -7405,6 +9095,11 @@ components:
       name: homehub_session
 
   parameters:
+    sftpSessionParam:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[0-9a-f]{32}$" }
     mcServerIdParam:
       name: serverId
       in: path
@@ -7415,6 +9110,22 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    apertureCameraId:
+      name: cameraId
+      in: path
+      required: true
+      description: Raw Aperture camera id (32 hex).
+      schema: { type: string }
+    apertureFrom:
+      name: from
+      in: query
+      description: Window start, epoch milliseconds (default 24 h before to).
+      schema: { type: integer, format: int64 }
+    apertureTo:
+      name: to
+      in: query
+      description: Window end, epoch milliseconds (default now).
+      schema: { type: integer, format: int64 }
     haEntityId:
       name: entityId
       in: path
@@ -7485,6 +9196,13 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     TooManyRequests:
       description: Rate limited
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ApertureForbidden:
+      description: >-
+        HomeHub's Aperture token lacks a scope (code aperture_scope; the
+        message names it) or is restricted to other cameras (aperture_camera).
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -7825,10 +9543,47 @@ components:
           additionalProperties: true
         isError: { type: boolean }
 
+    OidcLoginConfig:
+      type: object
+      required: [enabled, label, startUrl]
+      properties:
+        enabled:
+          type: boolean
+          description: True only when sign-in is switched on and an app URL is set
+        label: { type: string }
+        startUrl:
+          type: string
+          description: Absolute start address on the app URL, so the flow's cookie lands on the host the provider returns to
+
+    OidcSettings:
+      type: object
+      required: [enabled, issuerUrl, clientId, buttonLabel, hasClientSecret, callbackUrl]
+      properties:
+        enabled: { type: boolean }
+        issuerUrl: { type: string }
+        clientId: { type: string }
+        buttonLabel: { type: string }
+        hasClientSecret: { type: boolean }
+        callbackUrl:
+          type: string
+          description: Redirect URI to register with the provider. Empty until an app URL is set.
+
+    UserIdentity:
+      type: object
+      required: [id, issuer, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        issuer: { type: string }
+        createdAt: { type: string, format: date-time }
+
     AppSettings:
       type: object
-      required: [appUrl, sessionTtlHours, metricsRawRetentionHours, metrics5mRetentionDays, metrics1hRetentionDays]
+      required: [appUrl, sessionTtlHours, metricsRawRetentionHours, metrics5mRetentionDays, metrics1hRetentionDays, auditRetentionDays, patchpilotRetentionDays, look]
       properties:
+        look:
+          type: string
+          enum: [classic, glass, console]
+          description: The app's look for everyone, classic (flat, light or dark), glass (Liquid Glass) or console (UniFi OS style)
         appUrl:
           type: string
           description: External base URL, used for invite links and passkey origin validation
@@ -7836,6 +9591,12 @@ components:
         metricsRawRetentionHours: { type: integer }
         metrics5mRetentionDays: { type: integer }
         metrics1hRetentionDays: { type: integer }
+        auditRetentionDays:
+          type: integer
+          description: Days audit log entries are kept before the nightly maintenance job prunes them
+        patchpilotRetentionDays:
+          type: integer
+          description: Days finished PatchPilot runs (with their captured package-manager logs) are kept
 
     BackupTarget:
       type: object
@@ -8052,12 +9813,151 @@ components:
           type: object
           additionalProperties: true
         enabled: { type: boolean }
+        webUrl:
+          type: string
+          nullable: true
+          description: Service URL, exactly as typed. Where a person opens this system.
         status:
           type: string
           enum: [pending, connecting, connected, degraded, unreachable, disabled]
         statusMessage: { type: string }
         statusChangedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
+
+    LandingStatus:
+      type: string
+      enum: [up, down, unknown]
+
+    PublicLandingTile:
+      type: object
+      required: [key, title, icon, status, detail]
+      properties:
+        key:
+          type: string
+          description: Stable tile key, the same one the layout stores
+        title: { type: string }
+        icon:
+          type: string
+          description: A name from the curated icon list
+        serviceUrl:
+          type: string
+          description: Where the service itself lives. Absent when none is set.
+        status: { $ref: "#/components/schemas/LandingStatus" }
+        modulePath:
+          type: string
+          description: The system's page in HomeHub. Absent for custom and Caddy tiles.
+        detail:
+          type: string
+          enum: [online, degraded, offline, disabled, pending]
+          description: The state in words, finer than status
+        kind:
+          type: string
+          description: The system's type by name. Absent for custom and Caddy tiles.
+        history:
+          type: array
+          description: Uptime percent per hour, oldest first, the last entry being the current hour. Null means no samples.
+          items: { type: number, format: float, nullable: true }
+        uptime24h: { type: number, format: float, description: Percent over the last 24 hours }
+        uptime7d: { type: number, format: float, description: Percent over the last 7 days }
+        stats:
+          type: array
+          description: Current figures for the system. Absent when it has none fresh.
+          items: { $ref: "#/components/schemas/PublicLandingStat" }
+
+    PublicLandingStat:
+      type: object
+      required: [key, unit, value]
+      properties:
+        key: { type: string, description: "Which figure this is, for example cpu or players" }
+        unit: { type: string, enum: [percent, bytes, count, rate, persec, bps, tps] }
+        value: { type: number, format: float }
+        total: { type: number, format: float, description: What value is out of, when that means something }
+
+    PublicLandingItem:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [tile, divider, group]
+        title:
+          type: string
+          description: A divider's or group's title
+        tile: { $ref: "#/components/schemas/PublicLandingTile" }
+        tiles:
+          type: array
+          description: A group's visible tiles, never empty
+          items: { $ref: "#/components/schemas/PublicLandingTile" }
+
+    PublicLanding:
+      type: object
+      required: [appName, items, generatedAt]
+      properties:
+        appName: { type: string }
+        generatedAt: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PublicLandingItem" }
+
+    LandingItem:
+      type: object
+      required: [type]
+      description: >-
+        One entry of the stored layout. A tile has key, hidden and title; custom
+        and Caddy tiles also keep their url and icon here, because no other table
+        holds them. A divider has id and title. A group has id, title and tiles.
+      properties:
+        type:
+          type: string
+          enum: [tile, divider, group]
+        id:
+          type: string
+          description: Identifies a divider or group while editing
+        key:
+          type: string
+          description: "integration:<id>, custom:<id> or caddy:<host>"
+        hidden: { type: boolean }
+        title: { type: string }
+        url: { type: string }
+        icon: { type: string }
+        tiles:
+          type: array
+          items: { $ref: "#/components/schemas/LandingItem" }
+        display:
+          allOf:
+            - $ref: "#/components/schemas/PublicLandingTile"
+          description: How a tile resolves today. Filled on read, ignored on save.
+
+    LandingLayout:
+      type: object
+      required: [items, updatedAt]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/LandingItem" }
+        updatedAt: { type: string, format: date-time }
+
+    LandingLayoutUpdate:
+      type: object
+      required: [items, updatedAt]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/LandingItem" }
+        updatedAt:
+          type: string
+          format: date-time
+          description: The updatedAt this edit started from
+
+    LandingCaddySuggestion:
+      type: object
+      required: [host, url, system]
+      properties:
+        host: { type: string }
+        url: { type: string }
+        system:
+          type: string
+          description: The Caddy system's name
 
     TestConnectionResult:
       type: object
@@ -8898,6 +10798,70 @@ components:
         min: { type: integer }
         max: { type: integer }
         default: { type: integer }
+    Grab:
+      type: object
+      required: [id, url, status, stage, progress, platform, title, uploader, createdAt, expiresAt, files]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        status: { type: string, enum: [queued, running, done, failed] }
+        stage: { type: string, description: "resolving, downloading or optimizing while running" }
+        progress: { type: number, format: float, description: "0..1 within the stage" }
+        platform: { type: string }
+        title: { type: string }
+        uploader: { type: string }
+        error: { type: string }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/GrabFile" }
+    GrabFile:
+      type: object
+      required: [id, kind, name, mime, bytes, width, height, durationMs, hasAudio, hasThumb]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [video, audio, image] }
+        name: { type: string }
+        mime: { type: string }
+        bytes: { type: integer, format: int64 }
+        width: { type: integer }
+        height: { type: integer }
+        durationMs: { type: integer, format: int64 }
+        hasAudio: { type: boolean }
+        hasThumb: { type: boolean }
+        note: { type: string, description: "What was changed for phone compatibility, if anything" }
+    GrabAddRequest:
+      type: object
+      properties:
+        urls: { type: array, items: { type: string } }
+        text: { type: string, description: "Any text; every http(s) link in it is queued" }
+    GrabAddResult:
+      type: object
+      required: [url, existing]
+      properties:
+        url: { type: string }
+        id: { type: string, format: uuid }
+        existing: { type: boolean }
+        error: { type: string }
+    GrabEngine:
+      type: object
+      required: [name, installed, managed]
+      properties:
+        name: { type: string }
+        installed: { type: boolean }
+        managed: { type: boolean, description: "Lives in HomeHub's engines directory, so it can be updated from the UI" }
+        version: { type: string }
+    GrabEngineState:
+      type: object
+      required: [engines, ffmpeg, canManage]
+      properties:
+        engines:
+          type: array
+          items: { $ref: "#/components/schemas/GrabEngine" }
+        ffmpeg: { type: boolean }
+        canManage: { type: boolean, description: "The caller may install or update yt-dlp" }
     ConvertBatch:
       type: object
       required: [id, status, targetFormat, createdAt, expiresAt, items]
@@ -9044,7 +11008,7 @@ components:
       required: [label, cidr, start, end, primary]
       properties:
         label: { type: string, description: "Interface name" }
-        cidr: { type: string, description: "The interface's network, e.g. 192.168.10.42/24" }
+        cidr: { type: string, description: "The interface's network, e.g. 192.168.1.42/24" }
         start: { type: string, description: "Suggested scan start" }
         end: { type: string, description: "Suggested scan end" }
         primary: { type: boolean, description: "Best guess for the user's LAN" }
@@ -9279,6 +11243,24 @@ components:
           format: int64
           description: Epoch milliseconds — start of this camera's retained history.
         newestTs: { type: integer, format: int64 }
+        online:
+          type: boolean
+          description: Video is arriving; absent when Aperture does not know (disabled camera).
+        recordingNow:
+          type: boolean
+          description: Meant to be recording right now (a schedule flips it).
+        recordHeight:
+          type: integer
+          description: Recording height ceiling in pixels; 0 keeps what the camera sends.
+        recordFps:
+          type: integer
+          description: Recording frame-rate ceiling; 0 keeps what the camera sends.
+        vendor:
+          type: string
+          description: Vendor marking in Aperture, empty when unmarked.
+        motionDetection: { type: boolean }
+        audioDetection: { type: boolean }
+        retentionDays: { type: integer }
 
     ApertureOverview:
       type: object
@@ -9291,6 +11273,9 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ApertureCamera" }
         capBytes: { type: integer, format: int64 }
+        serverVersion:
+          type: string
+          description: Aperture's build version, when it answers.
         bitrate:
           type: array
           items:
@@ -9299,6 +11284,79 @@ components:
             properties:
               ts: { type: integer, format: int64 }
               bps: { type: integer, format: int64 }
+
+    ApertureCoverage:
+      type: object
+      required: [ranges]
+      properties:
+        ranges:
+          type: array
+          items:
+            type: object
+            required: [start, end]
+            properties:
+              start: { type: integer, format: int64, description: Epoch milliseconds. }
+              end: { type: integer, format: int64, description: Epoch milliseconds. }
+
+    ApertureSegments:
+      type: object
+      required: [segments]
+      properties:
+        segments:
+          type: array
+          items:
+            type: object
+            required: [id, start, end]
+            properties:
+              id: { type: string, description: Segment id, also the file name under seg/. }
+              start: { type: integer, format: int64, description: Epoch milliseconds, whole seconds. }
+              end: { type: integer, format: int64, description: Epoch milliseconds. }
+
+    ApertureEvent:
+      type: object
+      required: [id, cameraId, type, category, labels, start, end, score, confidence, thumbUrl]
+      properties:
+        id: { type: string }
+        cameraId: { type: string }
+        type:
+          type: string
+          description: Aperture's event type, motion, audio or package.
+        category:
+          type: string
+          description: Smart class for icons and filters, person, vehicle, animal, package, or the type when nothing was recognised.
+        labels:
+          type: array
+          description: Recognised object labels, most confident first.
+          items: { type: string }
+        start: { type: integer, format: int64, description: Epoch milliseconds. }
+        end:
+          type: integer
+          format: int64
+          nullable: true
+          description: Epoch milliseconds; null while the event is ongoing.
+        score:
+          type: number
+          nullable: true
+          description: Aperture's event score 0..1 (motion score, audio level or package confidence).
+        confidence:
+          type: number
+          nullable: true
+          description: The best recognised object's confidence 0..1; null without objects.
+        thumbUrl:
+          type: string
+          nullable: true
+          description: HomeHub's own thumbnail URL (same origin), null without a thumbnail.
+
+    ApertureEvents:
+      type: object
+      required: [events, nextCursor]
+      properties:
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/ApertureEvent" }
+        nextCursor:
+          type: string
+          nullable: true
 
     ApertureStreamGrant:
       type: object
@@ -10034,7 +12092,7 @@ components:
 
     PatchpilotHost:
       type: object
-      required: [id, name, hostname, sshPort, sshUser, hostType, packageManager, isProxmox, critical, enabled, autoReboot, updatesPending, rebootRequired]
+      required: [id, name, hostname, sshPort, sshUser, hostType, packageManager, isProxmox, critical, enabled, autoReboot, updatesPending, rebootRequired, snapshotEnabled, isSelf]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -10068,6 +12126,37 @@ components:
         sshHostName:
           type: string
           description: Display name of the bound registry entry, when bound.
+        pveIntegrationId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The Proxmox integration of the linked guest; null outside Proxmox.
+        pveKind: { type: string, enum: [qemu, lxc], nullable: true }
+        pveVmid: { type: integer, nullable: true }
+        snapshotEnabled:
+          type: boolean
+          description: Take a pre_patch snapshot of the linked guest before patching.
+        healthUrl: { type: string }
+        healthPort: { type: integer }
+        isSelf:
+          type: boolean
+          description: The host HomeHub runs on. It patches last and never auto-reboots.
+    PatchpilotPveGuest:
+      type: object
+      required: [integrationId, integrationName, kind, vmid, name, node, status, suggested]
+      properties:
+        integrationId: { type: string, format: uuid }
+        integrationName: { type: string }
+        kind: { type: string, enum: [qemu, lxc] }
+        vmid: { type: integer }
+        name: { type: string }
+        node:
+          type: string
+          description: Where the guest is at this moment, for display. Never stored.
+        status: { type: string }
+        suggested:
+          type: boolean
+          description: The guest's name or address matches this host.
     PatchpilotHostCredential:
       type: object
       description: >-
@@ -10143,26 +12232,40 @@ components:
         rawOutput: { type: string }
     PatchpilotSchedule:
       type: object
-      required: [id, name, cronExpr, enabled, suppressReboot, hostIds]
+      required: [id, name, cronExpr, enabled, suppressReboot, stopOnFailure, hostIds]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         cronExpr: { type: string }
         enabled: { type: boolean }
         suppressReboot: { type: boolean }
+        stopOnFailure:
+          type: boolean
+          description: A failed host skips the hosts still to come.
         hostIds: { type: array, items: { type: string, format: uuid } }
         lastRunAt: { type: string, format: date-time, nullable: true }
         nextRunAt: { type: string, format: date-time, nullable: true }
         lastSkippedAt: { type: string, format: date-time, nullable: true }
         lastSkipReason: { type: string }
+        afterScheduleId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Start after a scheduled run of this schedule ends in success, instead of at cronExpr.
+        afterDelayMinutes: { type: integer }
     PatchpilotScheduleInput:
       type: object
       required: [name, cronExpr, hostIds]
       properties:
         name: { type: string }
-        cronExpr: { type: string }
+        cronExpr:
+          type: string
+          description: Ignored (may be empty) when afterScheduleId is set.
+        afterScheduleId: { type: string, format: uuid, nullable: true }
+        afterDelayMinutes: { type: integer, minimum: 0, maximum: 720 }
         enabled: { type: boolean }
         suppressReboot: { type: boolean }
+        stopOnFailure: { type: boolean }
         hostIds: { type: array, items: { type: string, format: uuid } }
     PatchpilotRun:
       type: object
@@ -10177,7 +12280,7 @@ components:
         summary: { type: string }
     PatchpilotHostRun:
       type: object
-      required: [id, runId, hostName, status, packagesUpgraded, rebootRequired]
+      required: [id, runId, hostName, status, packagesUpgraded, rebootRequired, decidable]
       properties:
         id: { type: string, format: uuid }
         runId: { type: string, format: uuid }
@@ -10191,6 +12294,26 @@ components:
         log: { type: string }
         startedAt: { type: string, format: date-time, nullable: true }
         finishedAt: { type: string, format: date-time, nullable: true }
+        snapshotName: { type: string }
+        snapshotState:
+          type: string
+          description: Empty when no snapshot was attempted, else creating, created or failed.
+        snapshotAt: { type: string, format: date-time, nullable: true }
+        healthState:
+          type: string
+          description: Empty when no check ran, else passed or failed.
+        healthDetail: { type: string }
+        rollbackState:
+          type: string
+          description: Empty, running, done or failed.
+        rollbackDetail: { type: string }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+        resolvedBy: { type: string, format: uuid, nullable: true }
+        decidable:
+          type: boolean
+          description: >-
+            A failure with a snapshot, waiting for roll back or keep. False for
+            a host with no snapshot, which is offered neither.
     PatchpilotRunDetail:
       type: object
       required: [run, hostRuns]
@@ -10250,6 +12373,10 @@ components:
           additionalProperties: true
         lastChanged: { type: string, format: date-time }
         lastUpdated: { type: string, format: date-time }
+        dashboards:
+          type: array
+          items: { type: string }
+          description: Titles of the Home Assistant dashboards showing this entity; only with used=true
 
     HaDashboard:
       type: object
@@ -10408,3 +12535,559 @@ components:
               avg: { type: number }
               min: { type: number }
               max: { type: number }
+    PbsOverview:
+      type: object
+      required: [version, datastores, groups, tasks, failedTasks]
+      properties:
+        version: { type: string }
+        datastores: { type: array, items: { $ref: "#/components/schemas/PbsDatastore" } }
+        groups: { type: array, items: { $ref: "#/components/schemas/PbsGroup" } }
+        tasks: { type: array, items: { $ref: "#/components/schemas/PbsTask" } }
+        failedTasks: { type: integer }
+    PbsDatastore:
+      type: object
+      required: [name, usedBytes, totalBytes, groupCount]
+      properties:
+        name: { type: string }
+        usedBytes: { type: integer, format: int64 }
+        totalBytes: { type: integer, format: int64 }
+        estimatedFull: { type: string, format: date-time }
+        lastGc: { type: string, format: date-time }
+        groupCount: { type: integer }
+        error: { type: string }
+    PbsGroup:
+      type: object
+      required: [datastore, type, id, snapshots]
+      properties:
+        datastore: { type: string }
+        type: { type: string }
+        id: { type: string }
+        snapshots: { type: integer }
+        lastBackup: { type: string, format: date-time }
+    PbsTask:
+      type: object
+      required: [id, type, target, startedAt, status, failed]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        target: { type: string }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        status: { type: string }
+        failed: { type: boolean }
+    PostgresqlOverview:
+      type: object
+      required: [version, maxConnections, connections, totalBytes, databases, activity]
+      properties:
+        version: { type: string }
+        maxConnections: { type: integer }
+        connections: { type: integer }
+        cacheHitRatio: { type: number, format: double }
+        totalBytes: { type: integer, format: int64 }
+        databases: { type: array, items: { $ref: "#/components/schemas/PostgresqlDatabase" } }
+        activity: { type: array, items: { $ref: "#/components/schemas/PostgresqlActivity" } }
+    PostgresqlDatabase:
+      type: object
+      required: [name, connections]
+      properties:
+        name: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        connections: { type: integer }
+    PostgresqlActivity:
+      type: object
+      required: [state, count]
+      properties:
+        state: { type: string }
+        count: { type: integer }
+    PostgresqlTable:
+      type: object
+      required: [schema, name, sizeBytes, rows]
+      properties:
+        schema: { type: string }
+        name: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        rows: { type: integer, format: int64 }
+    UnraidOverview:
+      type: object
+      required: [state, usedBytes, totalBytes, disks, parity, shares]
+      properties:
+        state: { type: string }
+        usedBytes: { type: integer, format: int64 }
+        totalBytes: { type: integer, format: int64 }
+        disks: { type: array, items: { $ref: "#/components/schemas/UnraidDisk" } }
+        parity: { $ref: "#/components/schemas/UnraidParity" }
+        shares: { type: array, items: { $ref: "#/components/schemas/UnraidShare" } }
+    UnraidDisk:
+      type: object
+      required: [name, role, status, usedBytes, totalBytes, errors]
+      properties:
+        name: { type: string }
+        device: { type: string }
+        role: { type: string }
+        status: { type: string }
+        temperatureC: { type: integer }
+        usedBytes: { type: integer, format: int64 }
+        totalBytes: { type: integer, format: int64 }
+        errors: { type: integer, format: int64 }
+        spinning: { type: boolean }
+    UnraidParity:
+      type: object
+      required: [status, errors, running]
+      properties:
+        status: { type: string }
+        date: { type: string, format: date-time }
+        durationSeconds: { type: integer }
+        errors: { type: integer }
+        progress: { type: integer }
+        running: { type: boolean }
+    UnraidShare:
+      type: object
+      required: [name, usedBytes, freeBytes, totalBytes]
+      properties:
+        name: { type: string }
+        comment: { type: string }
+        usedBytes: { type: integer, format: int64 }
+        freeBytes: { type: integer, format: int64 }
+        totalBytes: { type: integer, format: int64 }
+    ForgejoOverview:
+      type: object
+      required: [version, repositories, mirrors]
+      properties:
+        version: { type: string }
+        repositories: { type: array, items: { $ref: "#/components/schemas/ForgejoRepo" } }
+        mirrors: { type: integer }
+    ForgejoRepo:
+      type: object
+      required: [owner, name, mirror, defaultBranch, sizeBytes, mirrorStale, private, archived, path]
+      properties:
+        owner: { type: string }
+        name: { type: string }
+        mirror: { type: boolean }
+        defaultBranch: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+        mirroredAt: { type: string, format: date-time }
+        mirrorStale: { type: boolean }
+        private: { type: boolean }
+        archived: { type: boolean }
+        path: { type: string }
+    PrometheusOverview:
+      type: object
+      required: [alerts, targets, ruleGroups, hasAlertmanager]
+      properties:
+        alerts: { type: array, items: { $ref: "#/components/schemas/PrometheusAlert" } }
+        targets: { type: array, items: { $ref: "#/components/schemas/PrometheusTarget" } }
+        ruleGroups: { type: array, items: { $ref: "#/components/schemas/PrometheusRuleGroup" } }
+        hasAlertmanager: { type: boolean }
+        alertmanagerError: { type: string }
+    PrometheusAlert:
+      type: object
+      required: [name, severity, summary]
+      properties:
+        name: { type: string }
+        severity: { type: string }
+        summary: { type: string }
+        job: { type: string }
+        since: { type: string, format: date-time }
+    PrometheusTarget:
+      type: object
+      required: [job, instance, health]
+      properties:
+        job: { type: string }
+        instance: { type: string }
+        health: { type: string }
+        lastScrape: { type: string, format: date-time }
+        lastError: { type: string }
+    PrometheusRuleGroup:
+      type: object
+      required: [name, file, rules, firing, bad]
+      properties:
+        name: { type: string }
+        file: { type: string }
+        rules: { type: integer }
+        firing: { type: integer }
+        bad: { type: integer }
+    GrafanaOverview:
+      type: object
+      required: [version, database, dashboards]
+      properties:
+        version: { type: string }
+        database: { type: string }
+        dashboards: { type: array, items: { $ref: "#/components/schemas/GrafanaDashboard" } }
+        dataSources: { type: array, items: { $ref: "#/components/schemas/GrafanaDataSource" } }
+    GrafanaDashboard:
+      type: object
+      required: [uid, title, folder, path]
+      properties:
+        uid: { type: string }
+        title: { type: string }
+        folder: { type: string }
+        path: { type: string }
+    GrafanaDataSource:
+      type: object
+      required: [name, type, default]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        default: { type: boolean }
+    UptimekumaOverview:
+      type: object
+      required: [title, groups]
+      properties:
+        title: { type: string }
+        groups: { type: array, items: { $ref: "#/components/schemas/UptimekumaGroup" } }
+    UptimekumaGroup:
+      type: object
+      required: [name, monitors]
+      properties:
+        name: { type: string }
+        monitors: { type: array, items: { $ref: "#/components/schemas/UptimekumaMonitor" } }
+    UptimekumaMonitor:
+      type: object
+      required: [id, name, type, status, beats]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        type: { type: string }
+        status: { type: integer }
+        pingMs: { type: number, format: double }
+        uptime24h: { type: number, format: double }
+        beats: { type: array, items: { type: integer } }
+    NtfyOverview:
+      type: object
+      required: [healthy, messages, messageRate]
+      properties:
+        healthy: { type: boolean }
+        messages: { type: integer, format: int64 }
+        messageRate: { type: number, format: double }
+    PocketidOverview:
+      type: object
+      required: [pocketId]
+      properties:
+        pocketId: { type: boolean }
+        gate: { type: boolean }
+    CloudflaredOverview:
+      type: object
+      required: [ready, connections, connectorId, version, requests, errors]
+      properties:
+        ready: { type: boolean }
+        connections: { type: integer }
+        connectorId: { type: string }
+        version: { type: string }
+        requests: { type: integer, format: int64 }
+        errors: { type: integer, format: int64 }
+    SwitchObject:
+      type: object
+      description: One of the switch's own JSON objects, passed through (DESIGN.md §4.2).
+      additionalProperties: true
+    SwitchPort:
+      type: object
+      description: >-
+        One entry of switchui ports, as the switch sends it (name, media,
+        enabled, up, speed, duplex, mtu, description, stats), plus number,
+        isUplink, clients (devices not gone), linkSince (unix seconds,
+        from switchui-stats devices links) and the newest 5 s rates from
+        the 10 s fine poll (rxBps, txBps in bits per second, rateAt in unix
+        seconds; null before the first read).
+      required: [number, name, isUplink, clients, linkSince, rxBps, txBps, rateAt]
+      properties:
+        number: { type: integer }
+        name: { type: string }
+        isUplink: { type: boolean }
+        clients: { type: integer }
+        linkSince: { type: integer, format: int64, nullable: true }
+        rxBps: { type: number, format: double, nullable: true }
+        txBps: { type: number, format: double, nullable: true }
+        rateAt: { type: integer, format: int64, nullable: true }
+      additionalProperties: true
+    SwitchOverview:
+      type: object
+      required: [fetchedAt, readAt, status, ports, lldp, vlans, stp, fan, health, optics, settingsHistory, runtime, uplinkPort, uplinkBy, pending, writable]
+      properties:
+        runtime:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui.ctl runtime_state (port rules by name, pins, blocks, pending), plus portNumbers (port name to number); each pin gains portNumber. Read every 60 s and after each rule change.
+        pending: { $ref: "#/components/schemas/SwitchPending" }
+        writable: { $ref: "#/components/schemas/SwitchWritable" }
+        fetchedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the ports were last read.
+        readAt:
+          type: object
+          description: When each part was last read, by name (status, ports, devices, lldp, vlans, stp, fan, optics, health, history_list).
+          additionalProperties: { type: string, format: date-time }
+        status:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui status; each temperatures entry gains portNumber.
+        ports:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchPort" }
+        lldp:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui lldp; each neighbour gains localPortNumber.
+        vlans:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui vlans, plus portNumbers (port name to number).
+        stp:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui.ctl stp_status; each port gains portNumber.
+        fan:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui.ctl fan_status.
+        health:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui.ctl health (the self-check).
+        optics:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui optics; each module gains portNumber.
+        settingsHistory:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: switchui.ctl history_list.
+        uplinkPort:
+          type: integer
+          nullable: true
+          description: The port toward the gateway, worked out from the switch's own data.
+        uplinkBy:
+          type: string
+          nullable: true
+          enum: [gateway, most-devices]
+          description: How the uplink was found (the gateway's MAC, or the port with the most devices).
+    SwitchChange:
+      type: object
+      required: [id, action, what, port, via, state, message, startedAt, expiresAt, finishedAt, by]
+      properties:
+        id: { type: string }
+        action: { type: string, enum: [port-enabled, port-vlans, port-description, port-rules, pin, unpin, block, unblock] }
+        what: { type: string, description: The change in words. }
+        port: { type: integer, nullable: true }
+        via: { type: string, enum: [mcp, rules], description: "mcp: port settings, undone after 120 s; rules: port rules, undone after 60 s." }
+        state: { type: string, enum: [applying, verifying, kept, unchanged, undoing, undone, discarded, failed] }
+        message: { type: string }
+        startedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, nullable: true, description: When the switch undoes it unless HomeHub keeps it. }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        by: { type: string, description: The HomeHub user who asked. }
+    SwitchPending:
+      type: object
+      required: [change, last]
+      properties:
+        change:
+          allOf: [{ $ref: "#/components/schemas/SwitchChange" }]
+          nullable: true
+          description: The newest change (open or finished).
+        last:
+          allOf: [{ $ref: "#/components/schemas/SwitchChange" }]
+          nullable: true
+          description: The one before it.
+    SwitchWritable:
+      type: object
+      required: [admin, allowed, reason, uplinkPort, homehubPort, managementVlan, protectedPorts]
+      properties:
+        admin: { type: boolean, description: The key may write. }
+        allowed: { type: boolean, description: HomeHub may make port and MAC changes right now. }
+        reason: { type: string, nullable: true, description: Why not. }
+        uplinkPort: { type: integer, nullable: true }
+        homehubPort: { type: integer, nullable: true, description: The port HomeHub's own host is on. }
+        managementVlan: { type: integer, nullable: true }
+        protectedPorts: { type: array, items: { type: integer }, description: Ports no write may touch. }
+    SwitchWriteResult:
+      type: object
+      required: [ok, message, result]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
+        result:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          nullable: true
+          description: The switch's answer.
+    SwitchClients:
+      type: object
+      required: [fetchedAt, devices]
+      properties:
+        fetchedAt: { type: string, format: date-time, nullable: true }
+        devices:
+          type: array
+          description: >-
+            switchui-stats devices rows (mac, vlan, port, first, last, gone),
+            plus portNumber, vendor (null when the switch's registry has no
+            name), identity (the switch's names entry for the MAC, or null),
+            ip (identity's address, or null) and alias (the owner's name for
+            the device on the switch, or null).
+          items: { $ref: "#/components/schemas/SwitchObject" }
+    SwitchEntry:
+      type: object
+      required: [seq, stream, t, type, portNumber, entry]
+      properties:
+        seq: { type: integer, format: int64, description: HomeHub's row id. }
+        stream: { type: string, enum: [log, events] }
+        t: { type: integer, format: int64, description: "Unix seconds, the switch's own time." }
+        type: { type: string }
+        portNumber: { type: integer, nullable: true }
+        entry:
+          allOf: [{ $ref: "#/components/schemas/SwitchObject" }]
+          description: The switch's entry as it sent it (DESIGN.md §4.3.2).
+    SwitchEvents:
+      type: object
+      required: [entries, nextCursor]
+      properties:
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchEntry" }
+        nextCursor: { type: string, nullable: true }
+    SwitchTrafficPoint:
+      type: object
+      required: [t, rx, tx]
+      properties:
+        t: { type: integer, format: int64, description: "Unix seconds, the start of the bucket." }
+        rx: { type: number, format: double, nullable: true }
+        tx: { type: number, format: double, nullable: true }
+    SwitchSystemPoint:
+      type: object
+      required: [t, cpu, mem, temp]
+      properties:
+        t: { type: integer, format: int64, description: "Unix seconds, the start of the bucket." }
+        cpu: { type: number, format: double, nullable: true, description: CPU in percent. }
+        mem: { type: number, format: double, nullable: true, description: Memory in percent. }
+        temp: { type: number, format: double, nullable: true, description: The hottest sensor in degrees Celsius. }
+    SwitchTraffic:
+      type: object
+      required: [range, step, series, system]
+      properties:
+        range: { type: string }
+        step: { type: integer, description: Bucket length in seconds. }
+        system:
+          type: array
+          description: The switch's CPU, memory and hottest temperature in the same buckets; empty without view on the whole switch.
+          items: { $ref: "#/components/schemas/SwitchSystemPoint" }
+        series:
+          type: array
+          items:
+            type: object
+            required: [port, points]
+            properties:
+              port: { type: integer }
+              points:
+                type: array
+                items: { $ref: "#/components/schemas/SwitchTrafficPoint" }
+    SftpConnect:
+      type: object
+      description: Either hostId, or host with username and secret.
+      properties:
+        hostId: { type: string, format: uuid }
+        host: { type: string, maxLength: 255 }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        username: { type: string, maxLength: 255 }
+        authType: { type: string, enum: [password, key] }
+        secret: { type: string, description: The password or PEM private key. Used to log in and never stored. }
+        passphrase: { type: string }
+    SftpSession:
+      type: object
+      required: [id, label, host, port, username, home, openedAt, fingerprint, manual]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        host: { type: string }
+        port: { type: integer }
+        username: { type: string }
+        home: { type: string }
+        openedAt: { type: string, format: date-time }
+        fingerprint: { type: string }
+        manual: { type: boolean }
+        hostId: { type: string, format: uuid }
+    SftpEntry:
+      type: object
+      required: [name, path, kind, size, mode, perms, modified, uid, gid]
+      properties:
+        name: { type: string }
+        path: { type: string }
+        kind: { type: string, enum: [file, dir, link, other] }
+        size: { type: integer, format: int64 }
+        mode: { type: string }
+        perms: { type: string }
+        modified: { type: string, format: date-time }
+        uid: { type: integer }
+        gid: { type: integer }
+        linkTarget: { type: string }
+        linkKind: { type: string, enum: [file, dir, broken] }
+    SftpListing:
+      type: object
+      required: [path, entries, truncated]
+      properties:
+        path: { type: string }
+        entries: { type: array, items: { $ref: "#/components/schemas/SftpEntry" } }
+        truncated: { type: boolean }
+        freeBytes: { type: integer, format: int64 }
+        sizeBytes: { type: integer, format: int64 }
+    SftpPath:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string }
+    SftpRename:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        overwrite: { type: boolean }
+    SftpChmod:
+      type: object
+      required: [path, mode]
+      properties:
+        path: { type: string }
+        mode: { type: string, pattern: "^[0-7]{3,4}$" }
+        recursive: { type: boolean }
+    SftpText:
+      type: object
+      required: [path, content, modified, size]
+      properties:
+        path: { type: string }
+        content: { type: string }
+        modified: { type: string, format: date-time }
+        size: { type: integer, format: int64 }
+    SftpTextSave:
+      type: object
+      required: [path, content]
+      properties:
+        path: { type: string }
+        content: { type: string }
+        expectedModified: { type: string, format: date-time }
+    SftpTaskStart:
+      type: object
+      required: [kind, sessionId, paths]
+      properties:
+        kind: { type: string, enum: [copy, move, delete] }
+        sessionId: { type: string }
+        paths: { type: array, minItems: 1, maxItems: 1000, items: { type: string } }
+        targetSessionId: { type: string }
+        targetDir: { type: string }
+        conflict: { type: string, enum: [skip, overwrite] }
+    SftpTask:
+      type: object
+      required: [id, kind, status, from, to, current, items, itemsDone, bytes, bytesDone, skipped, startedAt]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        status: { type: string, enum: [running, done, failed, cancelled] }
+        from: { type: string }
+        to: { type: string }
+        current: { type: string }
+        items: { type: integer }
+        itemsDone: { type: integer }
+        bytes: { type: integer, format: int64 }
+        bytesDone: { type: integer, format: int64 }
+        skipped: { type: integer }
+        error: { type: string }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }

@@ -5,7 +5,7 @@ package main
 //
 // The code is NOT the credential. Six digits is a million possibilities, which
 // is nothing to a script — so it is short-lived, single-use, and dies after a
-// handful of wrong guesses. What it buys is one exchange: HomeHub presents
+// handful of wrong guesses. What it buys is one exchange: devtracker presents
 // the code, the helper hands back a real 256-bit token, and the code is burned.
 //
 // The alternative was what this replaces: reading a 64-character hex string off
@@ -179,8 +179,8 @@ func pair(_ []string) int {
 	listen := valueFromEnvFile("READER_LISTEN", defaultListen)
 	_, port, _ := strings.Cut(listen, ":")
 
-	banner("Pair with HomeHub", "the code is good for 15 minutes")
-	panel("In HomeHub: Integrations → Connect a Caddy host", [][2]string{
+	banner("Pair with devtracker", "the code is good for 15 minutes")
+	panel("In devtracker: Integrations → Connect a Caddy host", [][2]string{
 		{"Address", fmt.Sprintf("http://%s:%s", primaryAddress(), port)},
 		{"Code   ", spaced(code)},
 	})

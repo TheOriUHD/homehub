@@ -33,12 +33,12 @@ function useChartTheme() {
   return useMemo(() => {
     const style = getComputedStyle(document.documentElement);
     const v = (name: string) => style.getPropertyValue(name).trim();
-    return { key: themeKey, grid: v("--hh-edge"), axisInk: v("--hh-fg-subtle"), resolve: v };
+    return { key: themeKey, grid: `${v("--hh-edge").slice(0, -1)} / 0.6)`, axisInk: v("--hh-fg-subtle"), resolve: v };
   }, [themeKey]);
 }
 
 /**
- * MultiSeriesChart plots several picked metric series as 2px lines with a
+ * MultiSeriesChart plots several picked metric series as thin lines with a
  * shared crosshair tooltip and audit event markers. Series never share a
  * y-axis across units — mixed units render as one stacked plot per unit
  * group. A click-to-toggle legend appears whenever two or more series are
@@ -119,13 +119,13 @@ export function MultiSeriesChart({
                   })
                 }
                 className={cn(
-                  "hover:bg-surface-hover flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors",
+                  "hover:bg-surface-hover flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs transition-colors",
                   off ? "text-fg-subtle" : "text-fg-muted hover:text-fg",
                 )}
               >
                 <span
                   aria-hidden
-                  className={cn("size-2.5 shrink-0 rounded-[3px]", off && "opacity-30")}
+                  className={cn("size-2.5 shrink-0 rounded-xs", off && "opacity-30")}
                   style={{ background: `var(${s.color})` }}
                 />
                 <span className={cn(off && "line-through")}>{s.label}</span>
@@ -260,7 +260,7 @@ function UnitPlot({
       {},
       ...currentSeries.map((s) => ({
         stroke: theme.resolve(s.color),
-        width: 2,
+        width: 1.5,
         spanGaps: true,
         // A line needs two points to draw anything, so a series with only a
         // handful of samples in view renders as blank canvas while the
@@ -295,20 +295,20 @@ function UnitPlot({
           stroke: theme.axisInk,
           grid: { show: false },
           ticks: { show: false },
-          font: "11px Inter Variable, sans-serif",
+          font: "12px Inter Variable, sans-serif",
           space: 80,
         },
         {
           stroke: theme.axisInk,
           grid: { stroke: theme.grid, width: 1 },
           ticks: { show: false },
-          font: "11px Inter Variable, sans-serif",
+          font: "12px Inter Variable, sans-serif",
           // Fixed 52px clipped anything longer than about seven characters —
           // "12.5 Mbps", "1,234 MB", "20.7 GB" all ran out of the frame.
           // Size the gutter to the widest label uPlot is about to draw.
           size: (_u, values) => {
             const widest = (values ?? []).reduce((n, v) => Math.max(n, String(v ?? "").length), 0);
-            return Math.min(96, Math.max(52, widest * 6.5 + 14));
+            return Math.min(96, Math.max(52, widest * 7 + 14));
           },
           // Formatting can collapse distinct ticks onto the same text — a
           // per-minute axis spanning 0..0.07 rounds every tick to "0/min".
@@ -482,7 +482,9 @@ function UnitPlot({
 
   // Marker set changed without a data change (e.g. audit loads later).
   useEffect(() => {
-    plotRef.current?.redraw();
+    // false: repaint only. A full redraw re-applies the x scale, and on a plot
+    // mounted with data that scale is still unset, which blanks the chart.
+    plotRef.current?.redraw(false);
   }, [eventMarkers]);
 
   if (empty) return null;
@@ -490,7 +492,7 @@ function UnitPlot({
   return (
     <div className="relative">
       {showUnitLabel && (
-        <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
+        <p className="text-fg-muted mb-1 text-xs font-medium">
           {unitCaption[unit] ?? unit}
         </p>
       )}
@@ -500,12 +502,12 @@ function UnitPlot({
           ref={tooltipRef}
           // Inside the plot, not above it: -top-1 put the box over the card
           // header and outside the chart's frame.
-          className="bg-overlay text-fg border-edge pointer-events-none absolute top-2 z-10 min-w-32 -translate-x-1/2 space-y-0.5 rounded-md border px-2.5 py-1.5 text-[11px] whitespace-nowrap opacity-0 shadow-2 transition-opacity duration-100"
+          className="bg-overlay text-fg border-edge pointer-events-none absolute top-2 z-10 min-w-32 -translate-x-1/2 space-y-0.5 rounded-md border px-2 py-1 text-xs whitespace-nowrap opacity-0 shadow-overlay transition-opacity duration-100"
         />
         {markerPos.map((m) => (
           <Tooltip key={`${m.ts}-${m.left}`} label={m.label}>
             <span
-              className="bg-fg-subtle border-bg absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 cursor-help rounded-full border"
+              className="bg-fg-subtle border-surface absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 cursor-help rounded-xs border"
               style={{ left: m.left, top: m.top }}
             />
           </Tooltip>

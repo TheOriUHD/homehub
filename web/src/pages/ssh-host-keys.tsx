@@ -146,7 +146,7 @@ export function HostKeyDialog({
 
           {result && (
             <>
-              <p className={cn("flex items-start gap-2 text-[13px] leading-relaxed", tone?.className)}>
+              <p className={cn("flex items-start gap-2 text-sm", tone?.className)}>
                 {Icon && <Icon className="mt-0.5 size-4 shrink-0" />}
                 <span>
                   <span className="font-medium">{t(`ssh.hostKey.status.${result.status}`)}</span>
@@ -169,26 +169,26 @@ export function HostKeyDialog({
               </div>
 
               {result.alsoStale && result.alsoStale.length > 0 && (
-                <p className="text-fg-muted text-[12.5px] leading-relaxed">
+                <p className="text-fg-muted text-xs">
                   {t("ssh.hostKey.alsoStale", { hosts: result.alsoStale.join(", ") })}
                 </p>
               )}
 
               {result.status === "changed" && (
-                <p className="bg-danger-soft text-danger-soft-fg rounded-lg px-3 py-2.5 text-[12.5px] leading-relaxed">
+                <p className="bg-danger-soft text-danger-soft-fg rounded-lg px-3 py-2 text-xs">
                   {t("ssh.hostKey.caution")}
                 </p>
               )}
 
               {result.status === "unreachable" && (
-                <p className="text-fg-muted text-[12.5px] leading-relaxed">{t("ssh.hostKey.unreachableHint")}</p>
+                <p className="text-fg-muted text-xs">{t("ssh.hostKey.unreachableHint")}</p>
               )}
             </>
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button size="sm" variant="secondary" loading={check.isPending} onClick={() => check.mutate()}>
-              <Fingerprint className="size-3.5" />
+              <Fingerprint className="size-4" />
               {t("ssh.hostKey.recheck")}
             </Button>
             {canConfigure && result && result.status !== "unpinned" && (
@@ -197,7 +197,7 @@ export function HostKeyDialog({
               </Button>
             )}
           </div>
-          {canConfigure && <p className="text-fg-subtle text-[12px]">{t("ssh.hostKey.forgetHint")}</p>}
+          {canConfigure && <p className="text-fg-subtle text-xs">{t("ssh.hostKey.forgetHint")}</p>}
         </div>
       </DialogContent>
     </Dialog>
@@ -217,15 +217,15 @@ function Fingerprints({
 }) {
   return (
     <div className="border-edge rounded-lg border px-3 py-2">
-      <p className="text-fg-subtle text-[11px] font-medium tracking-wide uppercase">{label}</p>
+      <p className="text-fg-muted text-xs">{label}</p>
       {value ? (
         // Wraps rather than truncates: a fingerprint is only useful in full,
         // and the whole decision is comparing two of them character by character.
-        <code className={cn("text-fg mt-0.5 block font-mono text-[12px] break-all", stale && "line-through opacity-60")}>
+        <code className={cn("text-fg mt-0.5 block font-mono text-xs break-all", stale && "line-through opacity-60")}>
           {value}
         </code>
       ) : (
-        <p className="text-fg-muted mt-0.5 text-[12.5px]">{empty}</p>
+        <p className="text-fg-muted mt-0.5 text-xs">{empty}</p>
       )}
     </div>
   );
@@ -245,16 +245,15 @@ export function KnownHostsCard() {
 
   return (
     <>
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader title={t("ssh.hostKey.knownTitle")} description={t("ssh.hostKey.knownSubtitle")} />
-        <CardBody className="p-0">
+        <CardBody className="px-0 py-0">
           {known.isLoading ? (
             <PageLoader className="py-8" />
           ) : rows.length === 0 ? (
-            <EmptyState icon={Fingerprint} title={t("ssh.hostKey.knownEmpty")} body={t("ssh.hostKey.knownEmptyBody")} />
+            <EmptyState icon={Fingerprint} title={t("ssh.hostKey.knownEmpty")} />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
+            <Table>
                 <THead>
                   <TR>
                     <TH>{t("ssh.hostKey.cols.address")}</TH>
@@ -267,20 +266,20 @@ export function KnownHostsCard() {
                   {rows.map((row) => (
                     <TR key={`${row.host}:${row.port}`}>
                       <TD>
-                        <code className="font-mono text-[12.5px]">
+                        <code className="font-mono text-xs whitespace-nowrap">
                           {row.host}
                           {row.port !== 22 ? `:${row.port}` : ""}
                         </code>
                       </TD>
                       <TD>
                         {(row.usedBy ?? []).length > 0 ? (
-                          <span className="text-fg-muted text-[12.5px]">{row.usedBy.join(", ")}</span>
+                          <span className="text-fg-muted whitespace-nowrap">{row.usedBy.join(", ")}</span>
                         ) : (
-                          <span className="text-fg-subtle text-[12.5px]">—</span>
+                          <span className="text-fg-subtle">—</span>
                         )}
                       </TD>
                       <TD>
-                        <code className="text-fg-muted font-mono text-[11.5px] break-all">{row.fingerprint}</code>
+                        <code className="text-fg-muted font-mono text-xs whitespace-nowrap">{row.fingerprint}</code>
                       </TD>
                       <TD>
                         <span className="flex justify-end">
@@ -294,7 +293,6 @@ export function KnownHostsCard() {
                   ))}
                 </TBody>
               </Table>
-            </div>
           )}
         </CardBody>
       </Card>

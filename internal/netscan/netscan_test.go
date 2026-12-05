@@ -12,12 +12,12 @@ func TestEnumerateCount(t *testing.T) {
 		start, end string
 		want       int
 	}{
-		{"192.168.10.1", "192.168.10.254", 254},
-		{"192.168.10.1", "192.168.10.1", 1},
+		{"192.168.1.1", "192.168.1.254", 254},
+		{"192.168.1.1", "192.168.1.1", 1},
 		{"10.0.0.0", "10.0.0.255", 256},
-		{"192.168.10.254", "192.168.10.1", 0},   // reversed
+		{"192.168.1.254", "192.168.1.1", 0},   // reversed
 		{"10.0.0.0", "10.1.0.0", 0},             // 65537 > cap
-		{"192.168.10.1", "192.168.10.100", 100}, // partial
+		{"192.168.1.1", "192.168.1.100", 100}, // partial
 	}
 	for _, c := range cases {
 		got := EnumerateCount(net.ParseIP(c.start), net.ParseIP(c.end))
@@ -28,8 +28,8 @@ func TestEnumerateCount(t *testing.T) {
 }
 
 func TestEnumerateInclusive(t *testing.T) {
-	ips := enumerate(net.ParseIP("192.168.10.10"), net.ParseIP("192.168.10.12"))
-	if len(ips) != 3 || ips[0].String() != "192.168.10.10" || ips[2].String() != "192.168.10.12" {
+	ips := enumerate(net.ParseIP("192.168.1.10"), net.ParseIP("192.168.1.12"))
+	if len(ips) != 3 || ips[0].String() != "192.168.1.10" || ips[2].String() != "192.168.1.12" {
 		t.Fatalf("enumerate wrong: %v", ips)
 	}
 }

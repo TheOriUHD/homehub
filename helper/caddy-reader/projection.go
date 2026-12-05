@@ -9,10 +9,10 @@ package main
 //
 // This is an ALLOWLIST of keys, not a denylist of sensitive ones. A denylist
 // silently leaks whatever Caddy adds in its next version; an allowlist silently
-// drops it, and dropping a field HomeHub needed is a visible bug rather than
+// drops it, and dropping a field devtracker needed is a visible bug rather than
 // an invisible disclosure.
 //
-// The nested shape is preserved exactly, so HomeHub's parser is identical
+// The nested shape is preserved exactly, so devtracker's parser is identical
 // whether it is handed one of these or a config pasted by hand. A test on that
 // side runs this code over a real `caddy adapt` fixture and asserts both parse
 // to the same result, because this allowlist and that parser are two halves of
@@ -65,7 +65,7 @@ func projectHandler(v any) object {
 		upstreams := []any{}
 		for _, u := range asArray(raw) {
 			// `dial` only. An upstream can also carry TLS client-certificate
-			// settings, which are none of HomeHub's business.
+			// settings, which are none of devtracker's business.
 			if up, ok := asObject(u); ok {
 				if dial, ok := up["dial"].(string); ok {
 					upstreams = append(upstreams, object{"dial": dial})

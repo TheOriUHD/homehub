@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
   ArrowDownUp,
@@ -17,10 +18,12 @@ import { api, isApiError, unwrap, type ApiSchemas } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
-import { Input } from "@/ui/input";
+import { Input, Textarea } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
+import { EmptyState } from "@/ui/states";
+import { Table, TBody, TD, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
-import { CopyIconButton, ToolCard } from "../kit";
+import { CopyIconButton, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * HTTP request tester — a mini API client (Postman-lite). Builds a request from
@@ -124,27 +127,18 @@ function toCurl(method: string, url: string, headers: Record<string, string>, bo
 
 /** Colour + badge tone for a status code, by class. */
 function statusStyle(status: number): { tone: Parameters<typeof Badge>[0]["tone"]; cls: string } {
-  if (status >= 200 && status < 300) return { tone: "success", cls: "text-emerald-400" };
-  if (status >= 300 && status < 400) return { tone: "warning", cls: "text-amber-400" };
-  if (status >= 400) return { tone: "danger", cls: "text-red-400" };
+  if (status >= 200 && status < 300) return { tone: "success", cls: "text-success" };
+  if (status >= 300 && status < 400) return { tone: "warning", cls: "text-warning" };
+  if (status >= 400) return { tone: "danger", cls: "text-danger" };
   return { tone: "neutral", cls: "text-fg-muted" };
 }
-
-const methodTint: Record<string, string> = {
-  GET: "text-emerald-400",
-  POST: "text-amber-400",
-  PUT: "text-sky-400",
-  PATCH: "text-violet-400",
-  DELETE: "text-red-400",
-  HEAD: "text-fg-muted",
-  OPTIONS: "text-fg-muted",
-};
 
 // ---- component ------------------------------------------------------------
 
 let ROW_SEQ = 1;
 
 export default function Tool() {
+  const { t } = useTranslation();
   const toast = useToast();
   const [method, setMethod] = useState<string>("GET");
   const [url, setUrl] = useState("https://api.github.com/zen");
@@ -166,7 +160,7 @@ export default function Tool() {
     onError: (e) => toast("error", isApiError(e) ? e.message : String(e)),
   });
 
-  const urlError = attempted && !url.trim() ? "Enter a URL to send." : null;
+  const urlError = attempted && !url.trim() ? t("tools.utility.http.urlRequired") : null;
 
   const buildPayload = (over?: Partial<ReqBody>): ReqBody => {
     const finalUrl = normalizeUrl(over?.url ?? url);
@@ -221,7 +215,7 @@ export default function Tool() {
     try {
       setBody(JSON.stringify(JSON.parse(body), null, 2));
     } catch {
-      toast("error", "Body is not valid JSON — nothing to format.");
+      toast("error", t("tools.utility.http.bodyNotJson"));
     }
   };
 
@@ -233,15 +227,15 @@ export default function Tool() {
         title={
           <span className="flex items-center gap-2">
             <Send className="text-fg-muted size-4" />
-            Request
+            {t("tools.utility.http.request")}
           </span>
         }
         right={
           url.trim() ? (
-            <span className="text-fg-subtle flex items-center gap-1 text-[12px]">
-              <Terminal className="size-3.5" />
+            <span className="text-fg-muted flex items-center gap-1 text-xs">
+              <Terminal className="size-4" />
               cURL
-              <CopyIconButton value={curl} label="Copy as cURL" />
+              <CopyIconButton value={curl} label={t("tools.utility.http.copyCurl")} />
             </span>
           ) : null
         }
@@ -256,13 +250,13 @@ export default function Tool() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
             <div className="sm:w-36">
               <Select value={method} onValueChange={setMethod}>
-                <SelectTrigger aria-label="HTTP method">
+                <SelectTrigger aria-label={t("tools.utility.http.method")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {METHODS.map((m) => (
                     <SelectItem key={m} value={m}>
-                      <span className={cn("font-mono font-semibold", methodTint[m])}>{m}</span>
+                      <span className="font-mono font-semibold">{m}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -273,29 +267,29 @@ export default function Tool() {
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://api.example.com/path"
-                aria-label="Request URL"
+                aria-label={t("tools.utility.http.requestUrl")}
                 aria-invalid={urlError ? true : undefined}
                 spellCheck={false}
                 autoComplete="off"
                 autoCapitalize="off"
                 className="font-mono"
               />
-              {urlError && <p className="text-danger mt-1.5 text-[13px]">{urlError}</p>}
+              {urlError && <p className="text-danger mt-1 text-xs">{urlError}</p>}
             </div>
-            <Button type="submit" variant="primary" loading={mutation.isPending} className="h-8.5 shrink-0 px-4">
-              {mutation.isPending ? "Sending…" : "Send"}
+            <Button type="submit" variant="primary" loading={mutation.isPending}>
+              {t(mutation.isPending ? "tools.utility.http.sending" : "tools.utility.http.send")}
             </Button>
           </div>
 
           {/* headers editor ------------------------------------------------ */}
           <div className="mt-4">
             <div className="mb-2 flex items-center gap-2">
-              <span className="text-fg-subtle text-[12.5px] font-medium">Headers</span>
-              {activeHeaders > 0 && <Badge tone="neutral">{activeHeaders}</Badge>}
+              <span className="text-fg-muted text-xs">{t("tools.utility.http.headers")}</span>
+              {activeHeaders > 0 && <Badge>{activeHeaders}</Badge>}
               <span className="flex-1" />
               <Button type="button" size="sm" variant="ghost" onClick={addRow}>
-                <Plus className="size-3.5" />
-                Add
+                <Plus className="size-4" />
+                {t("tools.utility.http.addHeader")}
               </Button>
             </div>
             <datalist id="http-header-names">
@@ -309,32 +303,33 @@ export default function Tool() {
                   <Input
                     value={r.key}
                     onChange={(e) => setRow(r.id, { key: e.target.value })}
-                    placeholder="Header"
+                    placeholder={t("tools.utility.http.headerName")}
                     list="http-header-names"
                     spellCheck={false}
                     autoComplete="off"
                     autoCapitalize="off"
-                    className="font-mono text-[13px] sm:w-64"
+                    className="w-2/5 min-w-0 shrink-0 font-mono sm:w-64"
                   />
                   <span className="text-fg-subtle shrink-0">:</span>
                   <Input
                     value={r.value}
                     onChange={(e) => setRow(r.id, { value: e.target.value })}
-                    placeholder="value"
+                    placeholder={t("tools.utility.http.headerValue")}
                     spellCheck={false}
                     autoComplete="off"
                     autoCapitalize="off"
-                    className="min-w-0 flex-1 font-mono text-[13px]"
+                    className="min-w-0 flex-1 font-mono"
                   />
-                  <button
+                  <Button
                     type="button"
+                    size="icon"
+                    variant="ghost"
                     onClick={() => removeRow(r.id)}
-                    aria-label="Remove header"
-                    title="Remove header"
-                    className="text-fg-subtle hover:text-danger hover:bg-bg-subtle inline-flex shrink-0 items-center justify-center rounded-md p-1.5 transition-colors"
+                    aria-label={t("tools.utility.http.removeHeader")}
+                    title={t("tools.utility.http.removeHeader")}
                   >
-                    <X className="size-4" />
-                  </button>
+                    <X />
+                  </Button>
                 </div>
               ))}
             </div>
@@ -344,43 +339,43 @@ export default function Tool() {
           {bodyAllowed && (
             <div className="mt-4">
               <div className="mb-2 flex items-center gap-2">
-                <span className="text-fg-subtle text-[12.5px] font-medium">Body</span>
+                <span className="text-fg-muted text-xs">{t("tools.utility.http.body")}</span>
                 <span className="flex-1" />
                 <Button type="button" size="sm" variant="ghost" onClick={formatBody} disabled={!body.trim()}>
-                  <Braces className="size-3.5" />
-                  Format JSON
+                  <Braces className="size-4" />
+                  {t("tools.utility.http.formatJson")}
                 </Button>
               </div>
-              <textarea
+              <Textarea
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder={`{\n  "key": "value"\n}`}
                 spellCheck={false}
                 rows={7}
-                className="border-edge bg-bg-subtle w-full rounded-lg border p-2.5 font-mono text-[13px] text-fg"
+                className="font-mono"
               />
             </div>
           )}
 
-          <p className="text-fg-subtle mt-3 flex items-center gap-1.5 text-[12px]">
-            <CornerDownLeft className="size-3.5" />
-            Press Enter in the URL to send.
+          <p className="text-fg-subtle mt-3 flex items-center gap-1.5 text-xs">
+            <CornerDownLeft className="size-4" />
+            {t("tools.utility.http.enterHint")}
           </p>
         </form>
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-fg-subtle mr-1 text-[12px]">Try</span>
+          <span className="text-fg-muted mr-1 text-xs">{t("tools.utility.http.examples")}</span>
           {EXAMPLES.map((ex) => (
             <Button
               key={ex.url + ex.method}
               type="button"
               size="sm"
               variant="ghost"
-              className="font-mono text-[12px]"
+              className="font-mono text-xs"
               disabled={mutation.isPending}
               onClick={() => runExample(ex)}
             >
-              <span className={cn("font-semibold", methodTint[ex.method])}>{ex.method}</span>
+              <span className="font-semibold">{ex.method}</span>
               {ex.label}
             </Button>
           ))}
@@ -389,11 +384,11 @@ export default function Tool() {
 
       {reqError && !mutation.isPending && (
         <ToolCard>
-          <div className="flex items-start gap-2.5 text-[13px]">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-400" />
+          <div className="flex items-start gap-2.5 text-sm">
+            <AlertTriangle className="text-danger mt-0.5 size-4 shrink-0" />
             <div className="min-w-0">
-              <p className="text-fg font-medium">The request could not be completed</p>
-              <p className="text-fg-muted mt-0.5 break-words">{reqError}</p>
+              <p className="text-fg font-medium">{t("tools.utility.http.requestFailed")}</p>
+              <p className="text-fg-muted break-words">{reqError}</p>
             </div>
           </div>
         </ToolCard>
@@ -405,10 +400,7 @@ export default function Tool() {
 
       {(!mutation.data || mutation.isError) && !reqError && !mutation.isPending && (
         <ToolCard>
-          <p className="text-fg-subtle flex items-center gap-2 text-[13px]">
-            <Send className="size-4 shrink-0" />
-            Build a request above and hit Send — the server performs the call and the full response appears here.
-          </p>
+          <EmptyState title={t("tools.utility.http.empty")} />
         </ToolCard>
       )}
     </div>
@@ -418,6 +410,7 @@ export default function Tool() {
 // ---- response -------------------------------------------------------------
 
 function ResponsePanel({ r, sentUrl }: { r: HTTPResult; sentUrl: string }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<"body" | "headers">("body");
   const [view, setView] = useState<"pretty" | "raw">("pretty");
   const [wrap, setWrap] = useState(false);
@@ -438,7 +431,7 @@ function ResponsePanel({ r, sentUrl }: { r: HTTPResult; sentUrl: string }) {
   const redirected = sentUrl && r.finalUrl && r.finalUrl !== sentUrl;
 
   const displayBody = r.binary
-    ? "[binary — not shown]"
+    ? t("tools.utility.http.binaryBody")
     : view === "pretty" && pretty != null
       ? pretty
       : r.body;
@@ -451,41 +444,41 @@ function ResponsePanel({ r, sentUrl }: { r: HTTPResult; sentUrl: string }) {
       <ToolCard>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-baseline gap-3">
-            <span className={cn("font-mono text-[34px] leading-none font-bold tabular-nums", style.cls)}>
+            <span className={cn("font-mono text-base font-semibold tabular-nums", style.cls)}>
               {r.status || "—"}
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={style.tone} className="px-2.5 py-1 text-[13px]">
+                <Badge tone={style.tone}>
                   {r.statusText || `${r.status}`}
                 </Badge>
-                <span className="text-fg-subtle font-mono text-[12.5px]">{r.proto}</span>
+                <span className="text-fg-subtle font-mono text-xs">{r.proto}</span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="text-fg-muted flex items-center gap-1.5">
-              <Timer className="text-fg-subtle size-3.5" />
+              <Timer className="text-fg-subtle size-4" />
               <span className="font-mono tabular-nums">{humanDuration(r.durationMs)}</span>
             </span>
             <span className="text-fg-muted flex items-center gap-1.5">
-              <ArrowDownUp className="text-fg-subtle size-3.5" />
+              <ArrowDownUp className="text-fg-subtle size-4" />
               <span className="font-mono tabular-nums">{humanSize(r.size)}</span>
             </span>
           </div>
         </div>
 
         {redirected && (
-          <p className="text-fg-muted border-edge mt-3 border-t pt-3 text-[12.5px]">
-            <span className="text-fg-subtle">Redirected to </span>
+          <p className="text-fg-muted border-edge mt-3 border-t pt-3 text-xs">
+            <span className="text-fg-subtle">{t("tools.utility.http.redirectedTo")} </span>
             <span className="font-mono break-all">{r.finalUrl}</span>
           </p>
         )}
         {r.truncated && (
-          <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12.5px]">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-400" />
-            <span className="text-fg-muted">Response body was truncated at 5 MiB — only the first 5 MiB is shown.</span>
+          <p className="bg-warning-soft mt-3 flex items-start gap-2 rounded-md px-3 py-2 text-sm">
+            <AlertTriangle className="text-warning mt-0.5 size-4 shrink-0" />
+            <span className="text-fg-muted">{t("tools.utility.http.truncated")}</span>
           </p>
         )}
       </ToolCard>
@@ -493,29 +486,15 @@ function ResponsePanel({ r, sentUrl }: { r: HTTPResult; sentUrl: string }) {
       {/* body / headers --------------------------------------------------- */}
       <ToolCard
         title={
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setTab("body")}
-              className={cn(
-                "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors",
-                tab === "body" ? "bg-accent-soft text-accent-soft-fg" : "text-fg-muted hover:text-fg hover:bg-bg-subtle",
-              )}
-            >
-              <ListTree className="size-3.5" />
-              Body
+          <div className={SEGMENTS}>
+            <button type="button" aria-pressed={tab === "body"} onClick={() => setTab("body")} className={segment(tab === "body")}>
+              <ListTree className="size-4" />
+              {t("tools.utility.http.body")}
             </button>
-            <button
-              type="button"
-              onClick={() => setTab("headers")}
-              className={cn(
-                "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors",
-                tab === "headers" ? "bg-accent-soft text-accent-soft-fg" : "text-fg-muted hover:text-fg hover:bg-bg-subtle",
-              )}
-            >
-              <ListTree className="size-3.5" />
-              Headers
-              <span className="text-fg-subtle text-[11px]">{r.headerKeys.length}</span>
+            <button type="button" aria-pressed={tab === "headers"} onClick={() => setTab("headers")} className={segment(tab === "headers")}>
+              <ListTree className="size-4" />
+              {t("tools.utility.http.headers")}
+              <span className="text-fg-subtle text-xs">{r.headerKeys.length}</span>
             </button>
           </div>
         }
@@ -523,18 +502,10 @@ function ResponsePanel({ r, sentUrl }: { r: HTTPResult; sentUrl: string }) {
           tab === "body" ? (
             <div className="flex items-center gap-1.5">
               {pretty != null && (
-                <div className="border-edge flex overflow-hidden rounded-md border text-[12px]">
+                <div className={SEGMENTS}>
                   {(["pretty", "raw"] as const).map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setView(v)}
-                      className={cn(
-                        "px-2 py-1 capitalize transition-colors",
-                        view === v ? "bg-accent-soft text-accent-soft-fg" : "text-fg-muted hover:text-fg hover:bg-bg-subtle",
-                      )}
-                    >
-                      {v}
+                    <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={segment(view === v)}>
+                      {t(`tools.utility.http.view.${v}`)}
                     </button>
                   ))}
                 </div>
@@ -542,19 +513,20 @@ function ResponsePanel({ r, sentUrl }: { r: HTTPResult; sentUrl: string }) {
               <button
                 type="button"
                 onClick={() => setWrap((w) => !w)}
-                aria-label="Toggle line wrap"
-                title="Toggle line wrap"
+                aria-label={t("tools.utility.http.toggleWrap")}
+                title={t("tools.utility.http.toggleWrap")}
+                aria-pressed={wrap}
                 className={cn(
-                  "inline-flex items-center justify-center rounded-md p-1.5 transition-colors",
+                  "inline-flex size-7 items-center justify-center rounded-md transition-colors",
                   wrap ? "bg-accent-soft text-accent-soft-fg" : "text-fg-subtle hover:text-fg hover:bg-bg-subtle",
                 )}
               >
-                <WrapText className="size-3.5" />
+                <WrapText className="size-4" />
               </button>
-              {!r.binary && r.body !== "" && <CopyIconButton value={displayBody} label="Copy response body" />}
+              {!r.binary && r.body !== "" && <CopyIconButton value={displayBody} label={t("tools.utility.http.copyBody")} />}
             </div>
           ) : (
-            <CopyIconButton value={headersText} label="Copy all headers" />
+            <CopyIconButton value={headersText} label={t("tools.utility.http.copyHeaders")} />
           )
         }
       >
@@ -569,13 +541,14 @@ function ResponsePanel({ r, sentUrl }: { r: HTTPResult; sentUrl: string }) {
 }
 
 function BodyView({ displayBody, empty, wrap }: { displayBody: string; empty: boolean; wrap: boolean }) {
+  const { t } = useTranslation();
   if (empty) {
-    return <p className="text-fg-subtle text-[13px]">The response had an empty body.</p>;
+    return <EmptyState title={t("tools.utility.http.emptyBody")} />;
   }
   return (
     <pre
       className={cn(
-        "border-edge bg-bg-subtle text-fg max-h-[30rem] overflow-auto rounded-lg border p-3 font-mono text-[12.5px] leading-relaxed",
+        "border-edge bg-bg-subtle text-fg max-h-[30rem] overflow-auto rounded-md border p-3 font-mono text-xs leading-relaxed",
         wrap ? "break-words whitespace-pre-wrap" : "whitespace-pre",
       )}
     >
@@ -585,21 +558,26 @@ function BodyView({ displayBody, empty, wrap }: { displayBody: string; empty: bo
 }
 
 function HeadersView({ r }: { r: HTTPResult }) {
+  const { t } = useTranslation();
   if (r.headerKeys.length === 0) {
-    return <p className="text-fg-subtle text-[13px]">The response carried no headers.</p>;
+    return <EmptyState title={t("tools.utility.http.noHeaders")} />;
   }
   return (
-    <div className="divide-edge divide-y">
-      {r.headerKeys.map((k, i) => {
-        const value = r.headers[k] ?? "";
-        return (
-          <div key={`${k}-${i}`} className="flex items-start gap-3 py-1.5">
-            <span className="text-fg-muted w-40 shrink-0 font-mono text-[12.5px] break-words">{k}</span>
-            <span className="text-fg min-w-0 flex-1 font-mono text-[12.5px] break-words">{value || "—"}</span>
-            {value && <CopyIconButton value={value} label={`Copy ${k}`} className="p-1" />}
-          </div>
-        );
-      })}
-    </div>
+    <Table>
+      <TBody>
+        {r.headerKeys.map((k, i) => {
+          const value = r.headers[k] ?? "";
+          return (
+            <TR key={`${k}-${i}`}>
+              <TD className="text-fg-muted w-48 pl-0 font-mono text-xs break-words">{k}</TD>
+              <TD className="text-fg font-mono text-xs break-all">{value || "—"}</TD>
+              <TD className="w-8 pr-0 text-right">
+                {value && <CopyIconButton value={value} label={t("tools.utility.http.copyHeader", { name: k })} />}
+              </TD>
+            </TR>
+          );
+        })}
+      </TBody>
+    </Table>
   );
 }

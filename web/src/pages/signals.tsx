@@ -16,11 +16,12 @@ import { api, isApiError, unwrap, type Signal } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { live } from "@/lib/ws";
 import { cn, formatRelative } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
+import { StatusDot, type Tone } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { useToast } from "@/ui/toast";
 
@@ -36,14 +37,14 @@ export type Severity = "info" | "warning" | "critical" | "recovered";
 
 export const SEV_ORDER: Severity[] = ["critical", "warning", "info", "recovered"];
 
-export const sevTone: Record<Severity, { dot: string; text: string; ring: string; label: string }> = {
-  critical: { dot: "bg-danger", text: "text-danger", ring: "border-danger/40", label: "critical" },
-  warning: { dot: "bg-warning", text: "text-warning-soft-fg", ring: "border-warning/40", label: "warning" },
-  info: { dot: "bg-accent", text: "text-accent", ring: "border-accent/30", label: "info" },
-  recovered: { dot: "bg-success", text: "text-success-soft-fg", ring: "border-success/40", label: "recovered" },
+export const sevTone: Record<Severity, Tone> = {
+  critical: "danger",
+  warning: "warning",
+  info: "info",
+  recovered: "success",
 };
 
-type SignalGroup = { key: string; label: string; dot: string; worst?: number; signals: Signal[] };
+type SignalGroup = { key: string; label: string; tone: Tone; worst?: number; signals: Signal[] };
 
 export function useSignals(limit = 200) {
   const qc = useQueryClient();
@@ -129,7 +130,7 @@ export function SignalsPage() {
     if (groupBy === "severity") {
       return SEV_ORDER.map((sev) => {
         const sigs = sortSignals(visible.filter((s) => s.severity === sev));
-        return { key: sev, label: t(`signals.sev.${sev}`), dot: sevTone[sev].dot, signals: sigs };
+        return { key: sev, label: t(`signals.sev.${sev}`), tone: sevTone[sev], signals: sigs };
       }).filter((g) => g.signals.length > 0);
     }
 
@@ -144,13 +145,13 @@ export function SignalsPage() {
       .map(([label, sigs]) => {
         const sorted = sortSignals(sigs);
         const worst = Math.min(...sorted.map(sevRank));
-        return { key: label, label, dot: sevTone[SEV_ORDER[worst]].dot, worst, signals: sorted };
+        return { key: label, label, tone: sevTone[SEV_ORDER[worst]], worst, signals: sorted };
       })
       .sort((a, b) => (a.worst ?? 3) - (b.worst ?? 3) || b.signals.length - a.signals.length);
   }, [visible, groupBy, sortBy, t]);
 
   // Signals are hidden for this account (per-user or by role) — send them home.
-  if (me?.signalsHidden) return <Navigate to="/" replace />;
+  if (me?.signalsHidden) return <Navigate to="/overview" replace />;
   if (signals.isLoading) return <PageLoader />;
   if (signals.isError) {
     return (
@@ -162,21 +163,21 @@ export function SignalsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("signals.title")}</h1>
-          <p className="text-fg-muted mt-0.5 text-sm">{t("signals.subtitle")}</p>
-        </div>
-        {selected.size > 0 && (
-          <Button size="sm" variant="secondary" onClick={() => requestDismiss([...selected])}>
-            <CheckCheck className="size-3.5" />
-            {t("signals.dismissSelected", { count: selected.size })}
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title={t("signals.title")}
+        context={t("signals.subtitle")}
+        actions={
+          selected.size > 0 ? (
+            <Button size="sm" variant="secondary" onClick={() => requestDismiss([...selected])}>
+              <CheckCheck className="size-4" />
+              {t("signals.dismissSelected", { count: selected.size })}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* severity filter chips */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         <FilterChip
           active={filter === "all"}
           onClick={() => setFilter("all")}
@@ -188,15 +189,15 @@ export function SignalsPage() {
             active={filter === sev}
             onClick={() => setFilter(filter === sev ? "all" : sev)}
             label={`${counts?.[sev] ?? 0} ${t(`signals.sev.${sev}`)}`}
-            dotClass={sevTone[sev].dot}
+            tone={sevTone[sev]}
           />
         ))}
       </div>
 
       {/* organize: group + sort */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2">
-          <Layers className="text-fg-subtle size-3.5" />
+          <Layers className="text-fg-subtle size-4" />
           <Segmented
             value={groupBy}
             onChange={setGroupBy}
@@ -207,7 +208,7 @@ export function SignalsPage() {
           />
         </div>
         <div className="flex items-center gap-2">
-          <ArrowDownUp className="text-fg-subtle size-3.5" />
+          <ArrowDownUp className="text-fg-subtle size-4" />
           <Segmented
             value={sortBy}
             onChange={setSortBy}
@@ -224,7 +225,7 @@ export function SignalsPage() {
             onClick={() =>
               setSelected(allVisibleSelected ? new Set() : new Set(visible.map((s) => s.id)))
             }
-            className="text-fg-subtle hover:text-fg text-[12.5px]"
+            className="text-fg-muted hover:text-fg cursor-pointer text-xs"
           >
             {allVisibleSelected ? t("signals.selectNone") : t("signals.selectAll")}
           </button>
@@ -236,7 +237,6 @@ export function SignalsPage() {
           <EmptyState
             icon={Radio}
             title={t("signals.empty.title")}
-            body={t("signals.empty.body")}
           />
         </Card>
       ) : (
@@ -246,10 +246,10 @@ export function SignalsPage() {
             const allSel = ids.every((id) => selected.has(id));
             return (
               <section key={g.key}>
-                <div className="mb-1.5 flex items-center gap-2 px-1">
-                  <span className={cn("size-2 shrink-0 rounded-full", g.dot)} />
-                  <h2 className="text-fg text-[13px] font-semibold">{g.label}</h2>
-                  <span className="text-fg-subtle text-[12px]">{g.signals.length}</span>
+                <div className="mb-1 flex items-center gap-2 px-1">
+                  <StatusDot tone={g.tone} />
+                  <h2 className="text-fg text-sm font-medium">{g.label}</h2>
+                  <span className="text-fg-muted text-xs tabular-nums">{g.signals.length}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -260,7 +260,7 @@ export function SignalsPage() {
                         return next;
                       })
                     }
-                    className="text-fg-subtle hover:text-fg ml-1.5 text-[11.5px]"
+                    className="text-fg-muted hover:text-fg ml-1 cursor-pointer text-xs"
                   >
                     {allSel ? t("signals.selectNone") : t("signals.selectGroup")}
                   </button>
@@ -316,15 +316,15 @@ function Segmented<T extends string>({
   options: { value: T; label: string }[];
 }) {
   return (
-    <div className="border-edge bg-bg-subtle inline-flex rounded-lg border p-0.5">
+    <div className="border-edge bg-bg-subtle inline-flex rounded-md border p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
-            value === o.value ? "bg-bg text-fg shadow-sm" : "text-fg-subtle hover:text-fg",
+            "cursor-pointer rounded-sm px-2 py-1 text-xs font-medium transition-colors",
+            value === o.value ? "bg-surface text-fg" : "text-fg-muted hover:text-fg",
           )}
         >
           {o.label}
@@ -338,25 +338,25 @@ function FilterChip({
   active,
   onClick,
   label,
-  dotClass,
+  tone,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
-  dotClass?: string;
+  tone?: Tone;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] transition-colors",
+        "flex h-7.5 cursor-pointer items-center gap-2 rounded-md border px-2 text-xs transition-colors",
         active
           ? "border-accent bg-accent-soft text-accent-soft-fg font-medium"
-          : "border-edge text-fg-muted hover:text-fg hover:bg-bg-subtle",
+          : "border-edge text-fg-muted hover:text-fg hover:bg-surface-hover",
       )}
     >
-      {dotClass && <span className={cn("size-2 rounded-full", dotClass)} />}
+      {tone && <StatusDot tone={tone} />}
       {label}
     </button>
   );
@@ -384,28 +384,26 @@ function SignalRow({
 
   return (
     <div className={cn("group", selected && "bg-accent-soft/20")}>
-      <div className="flex items-start gap-3 px-4 py-3">
+      <div className="flex items-start gap-3 px-3 py-2">
         <input
           type="checkbox"
           checked={selected}
           onChange={onSelect}
-          className="accent-(--hh-accent) mt-1 size-3.5 shrink-0 cursor-pointer"
+          className="accent-(--hh-accent) mt-1 size-4 shrink-0 cursor-pointer"
           aria-label={t("signals.select")}
         />
-        <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", tone.dot)} />
+        <StatusDot tone={tone} className="mt-1.5" />
         <button
           type="button"
           onClick={hasDetail ? onExpand : undefined}
           className={cn("min-w-0 flex-1 text-left", hasDetail && "cursor-pointer")}
         >
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-fg text-[13.5px] font-medium">{s.title}</span>
-            {s.count > 1 && (
-              <Badge tone="neutral">{t("signals.times", { count: s.count })}</Badge>
-            )}
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-fg text-sm font-medium">{s.title}</span>
+            {s.count > 1 && <span className="text-fg-muted text-xs tabular-nums">{t("signals.times", { count: s.count })}</span>}
           </div>
-          {s.body && <p className="text-fg-muted mt-0.5 text-[12.5px]">{s.body}</p>}
-          <p className="text-fg-subtle mt-1 text-[11.5px]">
+          {s.body && <p className="text-fg-muted text-xs">{s.body}</p>}
+          <p className="text-fg-subtle text-xs">
             {s.sourceName || s.sourceType}
             {" · "}
             {formatRelative(s.lastSeen)}
@@ -419,7 +417,7 @@ function SignalRow({
             <button
               type="button"
               onClick={onExpand}
-              className="text-fg-subtle hover:text-fg rounded-md p-1.5"
+              className="text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer rounded-md p-1"
               aria-label={t("signals.detail")}
             >
               <ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} />
@@ -428,15 +426,16 @@ function SignalRow({
           <button
             type="button"
             onClick={onDismiss}
-            className="text-fg-subtle hover:text-fg rounded-md p-1.5 opacity-0 transition-opacity group-hover:opacity-100"
+            className="text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer rounded-md p-1 transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
             title={t("signals.dismiss")}
+            aria-label={t("signals.dismiss")}
           >
             {sev === "recovered" || sev === "info" ? <Check className="size-4" /> : <X className="size-4" />}
           </button>
         </div>
       </div>
       {expanded && hasDetail && (
-        <div className="border-edge bg-bg-subtle/50 border-t px-4 py-3 pl-12">
+        <div className="border-edge bg-bg-subtle border-t px-3 py-2 sm:pl-12">
           <DetailView value={s.detail} />
         </div>
       )}
@@ -449,13 +448,13 @@ function SignalRow({
  * key/value rows, "log" arrays as a console block, arrays of objects (e.g.
  * per-host failures) as nested blocks.
  */
-function DetailView({ value, depth = 0 }: { value: unknown; depth?: number }) {
+export function DetailView({ value, depth = 0 }: { value: unknown; depth?: number }) {
   if (value === null || value === undefined) return null;
   if (Array.isArray(value)) {
     // Array of strings → log/console block.
     if (value.every((v) => typeof v === "string")) {
       return (
-        <pre className="border-edge bg-bg text-fg max-h-72 overflow-auto rounded-lg border px-3 py-2 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap">
+        <pre className="border-edge bg-surface text-fg max-h-72 overflow-auto rounded-md border px-3 py-2 font-mono text-xs whitespace-pre-wrap">
           {(value as string[]).join("\n")}
         </pre>
       );
@@ -463,7 +462,7 @@ function DetailView({ value, depth = 0 }: { value: unknown; depth?: number }) {
     return (
       <div className="space-y-2">
         {value.map((v, i) => (
-          <div key={i} className="border-edge rounded-lg border p-2.5">
+          <div key={i} className="border-edge rounded-md border p-2">
             <DetailView value={v} depth={depth + 1} />
           </div>
         ))}
@@ -475,14 +474,18 @@ function DetailView({ value, depth = 0 }: { value: unknown; depth?: number }) {
       ([, v]) => v !== null && v !== undefined && v !== "",
     );
     return (
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         {entries.map(([k, v]) => (
-          <div key={k} className="text-[12.5px]">
-            <span className="text-fg-subtle mr-2 font-medium">{k}</span>
+          <div key={k} className="text-xs">
+            <span className="text-fg-muted mr-2">{k}</span>
             {typeof v === "object" ? (
               <div className="mt-1">
                 <DetailView value={v} depth={depth + 1} />
               </div>
+            ) : k === "href" && typeof v === "string" && v.startsWith("/") ? (
+              <a href={v} className="text-accent underline">
+                {v}
+              </a>
             ) : (
               <span className="text-fg break-all">{String(v)}</span>
             )}
@@ -491,7 +494,7 @@ function DetailView({ value, depth = 0 }: { value: unknown; depth?: number }) {
       </div>
     );
   }
-  return <span className="text-fg text-[12.5px]">{String(value)}</span>;
+  return <span className="text-fg text-xs">{String(value)}</span>;
 }
 
 /* ---- overview panel --------------------------------------------------------- */
@@ -513,14 +516,13 @@ export function SignalsPanel() {
 
   return (
     <Card className="p-0">
-      <div className="flex items-center gap-2 px-4 pt-3 pb-1.5">
-        <Radio className="text-accent size-4" />
-        <span className="text-fg text-[13.5px] font-semibold">{t("signals.title")}</span>
-        <span className="flex items-center gap-1.5 pl-1">
+      <div className="flex items-center gap-2 px-4 pt-3 pb-1">
+        <span className="text-fg text-base font-semibold">{t("signals.title")}</span>
+        <span className="flex items-center gap-2 pl-1">
           {SEV_ORDER.map((sev) =>
             (counts?.[sev] ?? 0) > 0 ? (
-              <span key={sev} className="flex items-center gap-1 text-[11.5px]">
-                <span className={cn("size-2 rounded-full", sevTone[sev].dot)} />
+              <span key={sev} className="flex items-center gap-1 text-xs">
+                <StatusDot tone={sevTone[sev]} />
                 <span className="text-fg-muted tabular-nums">{counts?.[sev]}</span>
               </span>
             ) : null,
@@ -529,14 +531,15 @@ export function SignalsPanel() {
         <span className="flex-1" />
         <Link
           to="/signals"
-          className="text-fg-subtle hover:text-fg hover:bg-bg-subtle rounded-md p-1.5"
+          className="text-fg-muted hover:text-fg hover:bg-surface-hover rounded-md p-1"
           title={t("signals.openAll")}
+          aria-label={t("signals.openAll")}
         >
           <ArrowRight className="size-4" />
         </Link>
       </div>
       {top.length === 0 ? (
-        <p className="text-fg-subtle px-4 pt-1 pb-3.5 text-[12.5px]">{t("signals.empty.title")}</p>
+        <p className="text-fg-muted px-4 pt-1 pb-3 text-sm">{t("signals.empty.title")}</p>
       ) : (
         <div className="divide-edge divide-y">
           {top.map((s) => {
@@ -545,11 +548,11 @@ export function SignalsPanel() {
               <Link
                 key={s.id}
                 to="/signals"
-                className="hover:bg-bg-subtle/60 flex items-center gap-2.5 px-4 py-2 transition-colors"
+                className="hover:bg-surface-hover flex h-8 items-center gap-2 px-4 transition-colors"
               >
-                <span className={cn("size-2 shrink-0 rounded-full", tone.dot)} />
-                <span className="text-fg min-w-0 flex-1 truncate text-[12.5px]">{s.title}</span>
-                <span className="text-fg-subtle shrink-0 text-[11px]">
+                <StatusDot tone={tone} />
+                <span className="text-fg min-w-0 flex-1 truncate text-sm">{s.title}</span>
+                <span className="text-fg-muted shrink-0 text-xs">
                   {s.sourceName} · {formatRelative(s.lastSeen)}
                 </span>
               </Link>

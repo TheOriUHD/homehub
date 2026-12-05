@@ -11,7 +11,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime, formatRelative } from "@/lib/utils";
-import { Card, CardBody, CardHeader } from "@/ui/card";
+import { Card, CardHeader } from "@/ui/card";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Field } from "@/ui/field";
@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/ui/confirm";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { BACKUPS_RES } from "./shared";
 import { buildCron, describeCron, looksLikeCron, weekdayName, type CronPreset } from "./cron";
@@ -71,70 +72,79 @@ export function SchedulesSection({ targets }: { targets: BackupTarget[] }) {
         description={t("backups.schedules.intro")}
         actions={
           canConfigure ? (
-            <Button size="sm" variant="primary" disabled={targets.length === 0} onClick={() => setAddOpen(true)}>
+            <Button size="sm" variant="secondary" disabled={targets.length === 0} onClick={() => setAddOpen(true)}>
               {t("backups.schedules.add")}
             </Button>
           ) : undefined
         }
       />
-      <CardBody className="px-0 py-0">
         {schedules.isLoading ? (
-          <SkeletonRows rows={2} className="p-5" />
+          <SkeletonRows rows={2} className="p-4" />
         ) : schedules.isError ? (
           <ErrorState error={schedules.error} onRetry={() => void schedules.refetch()} />
         ) : (schedules.data ?? []).length === 0 ? (
           <EmptyState
             icon={CalendarClock}
             title={t("backups.schedules.empty.title")}
-            body={t("backups.schedules.empty.body")}
           />
         ) : (
-          <ul>
-            {schedules.data!.map((schedule) => {
-              const description = describeCron(schedule.cron, t);
-              return (
-                <li key={schedule.id} className="border-edge border-b px-5 py-3 last:border-b-0">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <CalendarClock className="text-fg-subtle size-4 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-fg truncate text-sm font-medium">{schedule.targetName}</p>
-                      <p className="text-fg-subtle mt-0.5 text-xs">
-                        <code className="font-mono">{schedule.cron}</code>
-                        {description && <> · {description}</>}
-                      </p>
-                      <p className="text-fg-subtle mt-0.5 text-xs">
-                        {schedule.enabled && schedule.nextRunAt
-                          ? t("backups.schedules.nextRun", { time: formatDateTime(schedule.nextRunAt) })
-                          : t("backups.schedules.paused")}
-                        {" · "}
-                        {schedule.lastRunAt
-                          ? t("backups.schedules.lastRun", { time: formatRelative(schedule.lastRunAt) })
-                          : t("backups.schedules.lastNever")}
-                      </p>
-                    </div>
-                    <Switch
-                      checked={schedule.enabled}
-                      disabled={!canConfigure || toggle.isPending}
-                      aria-label={t("backups.schedules.toggleAria", { name: schedule.targetName })}
-                      onCheckedChange={(enabled) => toggle.mutate({ schedule, enabled })}
-                    />
-                    {canConfigure && (
-                      <Button
-                        size="icon"
-                        variant="danger-ghost"
-                        aria-label={t("common.delete")}
-                        onClick={() => setDeleting(schedule)}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("backups.schedules.target")}</TH>
+                <TH>{t("backups.schedules.cadence")}</TH>
+                <TH>{t("backups.schedules.nextRunCol")}</TH>
+                <TH>{t("backups.schedules.lastRunCol")}</TH>
+                <TH>{t("common.enabled")}</TH>
+                <TH aria-label={t("common.actions")} />
+              </TR>
+            </THead>
+            <TBody>
+              {schedules.data!.map((schedule) => {
+                const description = describeCron(schedule.cron, t);
+                return (
+                  <TR key={schedule.id}>
+                    <TD className="text-fg font-medium whitespace-nowrap">{schedule.targetName}</TD>
+                    <TD className="whitespace-nowrap">
+                      <code className="text-fg-muted font-mono text-xs">{schedule.cron}</code>
+                      {description && <span className="text-fg-muted ml-2">{description}</span>}
+                    </TD>
+                    <TD className="text-fg-muted whitespace-nowrap">
+                      {schedule.enabled && schedule.nextRunAt
+                        ? formatDateTime(schedule.nextRunAt)
+                        : t("backups.schedules.paused")}
+                    </TD>
+                    <TD className="text-fg-muted whitespace-nowrap">
+                      {schedule.lastRunAt ? formatRelative(schedule.lastRunAt) : t("backups.schedules.lastNever")}
+                    </TD>
+                    <TD>
+                      <Switch
+                        checked={schedule.enabled}
+                        disabled={!canConfigure || toggle.isPending}
+                        aria-label={t("backups.schedules.toggleAria", { name: schedule.targetName })}
+                        onCheckedChange={(enabled) => toggle.mutate({ schedule, enabled })}
+                      />
+                    </TD>
+                    <TD>
+                      {canConfigure && (
+                        <div className="flex justify-end">
+                          <Button
+                            size="sm"
+                            variant="danger-ghost"
+                            aria-label={t("common.delete")}
+                            onClick={() => setDeleting(schedule)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
         )}
-      </CardBody>
 
       <AddScheduleDialog open={addOpen} onOpenChange={setAddOpen} targets={targets} />
 
@@ -291,7 +301,7 @@ function AddScheduleDialog({
               {(p) => (
                 <Input
                   {...p}
-                  className="font-mono text-[13px]"
+                  className="font-mono text-sm"
                   placeholder="30 3 * * *"
                   value={customCron}
                   onChange={(e) => setCustomCron(e.target.value)}
@@ -301,9 +311,9 @@ function AddScheduleDialog({
           )}
 
           {cronValid && (
-            <div className="bg-bg-subtle rounded-md px-3.5 py-2.5">
-              <code className="text-fg font-mono text-[13px]">{cron}</code>
-              <p className="text-fg-subtle mt-0.5 text-[13px]">
+            <div className="bg-bg-subtle rounded-md px-3 py-2">
+              <code className="text-fg font-mono text-xs">{cron}</code>
+              <p className="text-fg-muted text-xs">
                 {description
                   ? t("backups.schedules.preview", { text: description })
                   : t("backups.schedules.previewCustom")}

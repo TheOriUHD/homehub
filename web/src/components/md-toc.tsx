@@ -85,8 +85,8 @@ export function TocNav({
 }) {
   return (
     <nav className={className}>
-      <p className="text-fg-subtle mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide uppercase">
-        <AlignLeft className="size-3.5" />
+      <p className="text-fg-muted mb-2 flex items-center gap-1.5 text-xs font-medium">
+        <AlignLeft className="size-4" />
         {title}
       </p>
       <div className="space-y-0.5">
@@ -99,7 +99,7 @@ export function TocNav({
               scrollToHeading(h.id);
             }}
             className={cn(
-              "block truncate rounded px-2 py-1 text-[12.5px] transition-colors",
+              "block truncate rounded-md px-2 py-1 text-sm transition-colors",
               h.level === 2 && "pl-4",
               h.level === 3 && "pl-6",
               active === h.id

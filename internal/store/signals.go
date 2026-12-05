@@ -201,6 +201,30 @@ func (s *Store) ResolveSignal(ctx context.Context, key, title, body string) (*Si
 		returning `+signalCols, key, title, body))
 }
 
+// OpenCriticalSignalTitles returns the titles of critical signals still open,
+// leaving out one source type. Dismissed rows are the operator having seen it,
+// so they do not count.
+func (s *Store) OpenCriticalSignalTitles(ctx context.Context, exceptSourceType string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `
+		select title from signals
+		where dismissed_at is null and resolved_at is null and severity = 'critical'
+			and source_type <> $1 and collector <> $1
+		order by first_seen`, exceptSourceType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var titles []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		titles = append(titles, t)
+	}
+	return titles, rows.Err()
+}
+
 // ListSignals returns the live (undismissed) stream newest-activity-first.
 func (s *Store) ListSignals(ctx context.Context, limit int) ([]Signal, error) {
 	return scanMany[Signal](s.pool.Query(ctx,

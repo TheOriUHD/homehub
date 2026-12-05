@@ -1,22 +1,27 @@
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useState, type AnchorHTMLAttributes } from "react";
+import { Glass, TabBar } from "glisse";
 import { Link, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Activity, BellRing, Boxes, CalendarDays, Cctv, ChartSpline, Container, Database, DatabaseBackup, Eye, FileClock, Gamepad2, HardDrive, Home, House, KeyRound, LogOut, Menu, Moon, Network, Pickaxe, Printer, Radio, Search, Server, ServerCog, Settings, Shield, ShieldCheck, Sparkles, Sun, Users, Waypoints, Wrench, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { GLASS } from "@/lib/look";
+import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
 import { useAgentLive } from "@/lib/live";
+import { loginPath } from "@/lib/next";
 import { RES } from "@/lib/perms";
 import { AssistantWidget } from "./assistant-widget";
 import { api, unwrap } from "@/lib/api";
-import { SYSTEMS_RES, useIntegrations, worstStatus } from "@/lib/systems";
-import { useTheme } from "@/lib/theme";
+import { MONITOR_TYPES, SYSTEMS_RES, monitorHome, systemTypeIcon, systemTypeLabel, useIntegrations, worstStatus } from "@/lib/systems";
 import { useBackupsVisible } from "@/pages/backups/shared";
 import { LogoMark, Wordmark } from "./logo";
 import { NotificationsBell } from "./notifications";
 import { LanguagePrompt, languagePromptPending } from "./language";
 import { CommandPalette } from "./command-palette";
 import { unlockBodyScrollHard } from "@/ui/dialog";
+import { Avatar } from "@/ui/avatar";
+import { StatusDot } from "@/ui/badge";
 import { Kbd, PageLoader } from "@/ui/misc";
 import { Button } from "@/ui/button";
 import {
@@ -93,7 +98,7 @@ export function AppShell() {
       </div>
     );
   }
-  if (!me) return <Navigate to="/login" />;
+  if (!me) return <LoginBounce />;
   if (me.user.mustChangePassword) return <Navigate to="/change-password" />;
   if (langPrompt) {
     return (
@@ -104,7 +109,7 @@ export function AppShell() {
   }
 
   const mainNav: NavItem[] = [
-    { to: "/", label: t("nav.overview"), icon: Home },
+    { to: "/overview", label: t("nav.overview"), icon: Home },
     // The assistant entry appears when it's enabled, or for admins who
     // could enable it.
     ...(assistantVisible ? [{ to: "/assistant", label: t("nav.assistant"), icon: Sparkles }] : []),
@@ -271,6 +276,17 @@ export function AppShell() {
           prefix: "/patchpilot",
         }]
       : []),
+    ...MONITOR_TYPES.flatMap((type) => {
+      const list = rows.filter((row) => row.type === type);
+      if (list.length === 0) return [];
+      return [{
+        to: monitorHome(type, list),
+        label: systemTypeLabel(t, type),
+        icon: systemTypeIcon(type),
+        status: worstStatus(list),
+        prefix: `/${type}`,
+      }];
+    }),
   ];
 
   const initials = me.user.displayName
@@ -282,29 +298,27 @@ export function AppShell() {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center gap-2.5 px-4">
+      <Link to="/" className="flex h-12 items-center gap-2 px-4">
         <LogoMark />
         <Wordmark />
-      </div>
+      </Link>
 
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-3">
-        <div className="space-y-0.5">
+      <nav className="flex-1 space-y-4 overflow-y-auto px-2 py-2">
+        <div className="space-y-px">
           {visible(mainNav).map((item) => (
             <SidebarLink
               key={item.to}
               item={item}
               // Stay highlighted on sub-routes too (e.g. /tools/subnet keeps
-              // Utilities lit) — but never let "/" match everything.
-              active={pathname === item.to || (item.to !== "/" && pathname.startsWith(item.to + "/"))}
+              // Utilities lit).
+              active={pathname === item.to || pathname.startsWith(item.to + "/")}
             />
           ))}
         </div>
         {typeEntries.length > 0 && (
           <div>
-            <p className="text-fg-subtle mb-1.5 px-2.5 text-[11px] font-semibold tracking-wider uppercase">
-              {t("nav.systems")}
-            </p>
-            <div className="space-y-0.5">
+            <p className="text-fg-subtle mb-1 px-2 text-xs">{t("nav.systems")}</p>
+            <div className="space-y-px">
               {typeEntries.map((entry) => (
                 <SidebarLink
                   key={entry.prefix}
@@ -318,10 +332,8 @@ export function AppShell() {
         )}
         {(adminVisible.length > 0 || systemsVisible) && (
           <div>
-            <p className="text-fg-subtle mb-1.5 px-2.5 text-[11px] font-semibold tracking-wider uppercase">
-              {t("nav.administration")}
-            </p>
-            <div className="space-y-0.5">
+            <p className="text-fg-subtle mb-1 px-2 text-xs">{t("nav.administration")}</p>
+            <div className="space-y-px">
               {systemsVisible && (
                 <SidebarLink
                   item={{ to: "/systems", label: t("nav.systems"), icon: Boxes }}
@@ -342,15 +354,13 @@ export function AppShell() {
         )}
       </nav>
 
-      <div className="border-edge border-t p-3">
+      <div className="border-edge border-t p-2">
         <Dropdown>
           <DropdownTrigger asChild>
-            <button className="hover:bg-surface-hover flex w-full cursor-pointer items-center gap-2.5 rounded-lg p-2 text-left transition-colors">
-              <span className="bg-accent-soft text-accent-soft-fg flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-                {initials || "?"}
-              </span>
+            <button className="hover:bg-surface-hover flex w-full cursor-pointer items-center gap-2 rounded-md p-1 text-left transition-colors">
+              <Avatar initials={initials || "?"} />
               <span className="min-w-0 flex-1">
-                <span className="text-fg block truncate text-[13px] font-medium">{me.user.displayName}</span>
+                <span className="text-fg block truncate text-sm font-medium">{me.user.displayName}</span>
                 <span className="text-fg-subtle block truncate text-xs">{me.user.username}</span>
               </span>
             </button>
@@ -362,10 +372,13 @@ export function AppShell() {
                 {t("nav.account")}
               </Link>
             </DropdownItem>
-            <DropdownItem onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>
-              {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              {theme === "dark" ? t("theme.light") : t("theme.dark")}
-            </DropdownItem>
+            {/* Liquid Glass is dark only. */}
+            {!GLASS && (
+              <DropdownItem onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>
+                {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                {theme === "dark" ? t("theme.light") : t("theme.dark")}
+              </DropdownItem>
+            )}
             <DropdownSeparator />
             <DropdownItem destructive onSelect={() => void signOut()}>
               <LogOut className="size-4" />
@@ -380,68 +393,122 @@ export function AppShell() {
   return (
     <div className="bg-bg flex h-full">
       {/* Desktop sidebar */}
-      <aside className="border-edge bg-surface fixed inset-y-0 left-0 z-30 hidden w-60 border-r lg:block">
-        {sidebar}
-      </aside>
+      {GLASS ? (
+        <Glass role="complementary" className="hh-sidebar fixed inset-y-0 left-0 z-30 hidden w-56 lg:block">
+          {sidebar}
+        </Glass>
+      ) : (
+        <aside className="border-edge bg-surface fixed inset-y-0 left-0 z-30 hidden w-56 border-r lg:block">{sidebar}</aside>
+      )}
 
       {/* Mobile drawer */}
       {mobileNav && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div
-            className="absolute inset-0 bg-black/45 animate-[hh-fade-in_150ms_var(--ease-out-quick)]"
+            className="bg-scrim absolute inset-0 animate-[hh-fade-in_120ms_var(--ease-out-quick)]"
             onClick={() => setMobileNav(false)}
           />
-          <aside className="bg-surface absolute inset-y-0 left-0 w-64 shadow-3 animate-[hh-slide-up_180ms_var(--ease-out-quick)]">
+          <Pane
+            role="complementary"
+            className={cn(
+              GLASS ? "hh-drawer" : "bg-surface",
+              "shadow-overlay absolute inset-y-0 left-0 w-64 animate-[hh-slide-up_120ms_var(--ease-out-quick)]",
+            )}
+          >
             <button
-              className="interactive-muted absolute top-4 right-3 flex size-7 cursor-pointer items-center justify-center"
+              className="interactive-muted absolute top-2.5 right-2 flex size-7 cursor-pointer items-center justify-center"
               onClick={() => setMobileNav(false)}
               aria-label={t("common.close")}
             >
               <X className="size-4" />
             </button>
             {sidebar}
-          </aside>
+          </Pane>
         </div>
       )}
 
-      <div className="flex h-full min-h-0 w-full flex-col lg:pl-60">
+      <div className="flex h-full min-h-0 w-full flex-col lg:pl-56">
         {me.viewAsRoleId && <ViewAsBanner roleId={me.viewAsRoleId} />}
 
-        <header className="border-edge bg-bg/85 sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 backdrop-blur-sm">
+        <Pane
+          role="banner"
+          className={cn(
+            GLASS ? "hh-topbar" : "border-edge bg-bg border-b",
+            "sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 px-4",
+          )}
+        >
           <button
             className="interactive-muted flex size-8 cursor-pointer items-center justify-center lg:hidden"
             onClick={() => setMobileNav(true)}
             aria-label={t("nav.menu")}
           >
-            <Menu className="size-4.5" />
+            <Menu className="size-4" />
           </button>
 
           <button
             onClick={() => setPaletteOpen(true)}
-            className="border-edge bg-surface text-fg-subtle hover:border-edge-strong hover:text-fg-muted ml-auto flex h-8.5 w-full max-w-64 cursor-pointer items-center gap-2 rounded-md border px-3 text-[13px] shadow-1 transition-colors"
+            className="hh-field border-edge bg-surface text-fg-subtle hover:border-edge-strong hover:text-fg-muted ml-auto flex h-8 w-full max-w-64 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm transition-colors"
           >
-            <Search className="size-3.5" />
+            <Search className="size-4" />
             <span className="flex-1 text-left">{t("common.search")}</span>
             <Kbd>⌘K</Kbd>
           </button>
 
           <NotificationsBell />
-        </header>
+        </Pane>
 
         {/* The app owns its scroll container instead of relying on document
             scroll: that kept breaking in ways that survived a reload, and a
             dedicated container is deterministic (and lets dialogs freeze the
             background by locking exactly this element). */}
-        <main data-app-scroll className="w-full min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-
+        <main data-app-scroll className={cn("min-h-0 w-full flex-1 overflow-y-auto p-4 sm:px-6", GLASS && "pb-24 lg:pb-4")}>
           <Outlet />
           <AssistantWidget />
         </main>
       </div>
 
+      {GLASS && <MobileTabs />}
+
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
   );
+}
+
+/** A Glisse pane in the glass look; a plain box in the classic one. */
+const Pane = GLASS ? Glass : "div";
+
+// TabBar links by href; the router links by `to`.
+const RouterLink = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement>>(({ href, ...props }, ref) => (
+  <Link ref={ref} to={href ?? "/"} {...props} />
+));
+RouterLink.displayName = "RouterLink";
+
+/** On a phone the four places people go most sit in an iOS tab bar. */
+function MobileTabs() {
+  const { t } = useTranslation();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const tabs = [
+    { value: "/overview", label: t("nav.overview"), icon: <Home className="size-5" /> },
+    { value: "/systems", label: t("nav.systems"), icon: <Boxes className="size-5" /> },
+    { value: "/signals", label: t("nav.signals"), icon: <Radio className="size-5" /> },
+    { value: "/tools", label: t("nav.tools"), icon: <Wrench className="size-5" /> },
+  ];
+  const current = tabs.find((tab) => pathname === tab.value || pathname.startsWith(`${tab.value}/`))?.value ?? null;
+  return (
+    <nav aria-label={t("nav.menu")} className="hh-tabs fixed inset-x-0 bottom-3 z-30 flex justify-center lg:hidden">
+      <TabBar aria-label={t("nav.menu")} value={current} link={RouterLink} items={tabs.map((tab) => ({ ...tab, href: tab.value }))} />
+    </nav>
+  );
+}
+
+/**
+ * Sends a signed-out visitor to sign in and back. The address is read once: the
+ * location moves to /login while the shell is still mounted, and reading it
+ * again would wrap the login page in its own next, without end.
+ */
+export function LoginBounce() {
+  const [target] = useState(() => loginPath(window.location.pathname + window.location.search));
+  return <Navigate to="/login" href={target} replace />;
 }
 
 function SidebarLink({
@@ -458,28 +525,23 @@ function SidebarLink({
     <Link
       to={item.to}
       className={cn(
-        "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-100",
+        "flex h-8 items-center gap-2 rounded-md px-2 text-sm transition-colors",
         active
-          ? "bg-accent-soft text-accent-soft-fg"
+          ? "bg-accent-soft text-accent-soft-fg font-medium"
           : "text-fg-muted hover:bg-surface-hover hover:text-fg",
       )}
     >
       <Icon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {status && status !== "connected" && (
-        <span
-          className={cn(
-            "size-1.5 shrink-0 rounded-full",
-            status === "degraded" || status === "connecting" ? "bg-warning" : "bg-danger",
-          )}
-        />
+        <StatusDot size="sm" tone={status === "degraded" || status === "connecting" ? "warning" : "danger"} />
       )}
     </Link>
   );
 }
 
 /** Banner shown while an admin previews the app as a role. */
-function ViewAsBanner({ roleId }: { roleId: string }) {
+export function ViewAsBanner({ roleId }: { roleId: string }) {
   const { t } = useTranslation();
   const { refresh } = useAuth();
   const queryClient = useQueryClient();
@@ -498,8 +560,8 @@ function ViewAsBanner({ roleId }: { roleId: string }) {
   const roleName = cachedRoles?.find((r) => r.id === roleId)?.name ?? roleId.slice(0, 8);
 
   return (
-    <div className="bg-warning-soft text-warning-soft-fg flex items-center justify-center gap-3 px-4 py-1.5 text-[13px] font-medium">
-      <Eye className="size-3.5" />
+    <div className="bg-warning-soft text-warning-soft-fg flex items-center justify-center gap-3 px-4 py-1 text-sm font-medium">
+      <Eye className="size-4" />
       {t("viewAs.banner", { role: roleName })}
       <Button size="sm" variant="secondary" loading={exit.isPending} onClick={() => exit.mutate()}>
         {t("viewAs.exit")}

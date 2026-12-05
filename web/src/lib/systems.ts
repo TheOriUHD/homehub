@@ -1,7 +1,7 @@
 // Shared helpers for connected systems (integrations): status presentation,
 // per-type icons/labels, and the instance list every systems surface reads.
 import { useQuery } from "@tanstack/react-query";
-import { Boxes, Cctv, Container, Database, Gamepad2, HardDrive, House, Network, Pickaxe, Printer, Server, ShieldCheck, ServerCog, Waypoints, type LucideIcon } from "lucide-react";
+import { Activity, Archive, Bell, Boxes, Cctv, ChartLine, Cloud, Container, Database, EthernetPort, Flame, Gamepad2, GitBranch, HardDrive, House, KeyRound, Network, Pickaxe, Printer, Server, ShieldCheck, ServerCog, Waypoints, type LucideIcon } from "lucide-react";
 import { api, unwrap, type Integration } from "./api";
 
 /** RBAC resource guarding add/edit/remove/toggle of systems. */
@@ -17,8 +17,29 @@ export const statusTone = {
   disabled: "neutral",
 } as const;
 
+/** The read-only monitoring types. Each has one module at /<type>/<id>. */
+export const MONITOR_TYPES = ["pbs", "postgresql", "unraid", "forgejo", "prometheus", "grafana", "uptimekuma", "ntfy", "pocketid", "cloudflared"] as const;
+export type MonitorType = (typeof MONITOR_TYPES)[number];
+
+export function isMonitorType(type: string): type is MonitorType {
+  return (MONITOR_TYPES as readonly string[]).includes(type);
+}
+
+/** monitorPath is one instance's page. A plain string: the router cannot check a built path. */
+export function monitorPath(row: Pick<Integration, "type" | "id">): string {
+  return `/${row.type}/${row.id}`;
+}
+
+/**
+ * monitorHome is where a type's nav entry goes: straight to a lone instance,
+ * else its landing. Tunnel connectors always land together.
+ */
+export function monitorHome(type: MonitorType, rows: Integration[]): string {
+  return rows.length === 1 && type !== "cloudflared" ? monitorPath(rows[0]) : `/${type}`;
+}
+
 /** Known system types, in display order. */
-export const SYSTEM_TYPES = ["proxmox", "docker", "pihole", "adguard", "homeassistant", "minecraft", "amp", "tailscale", "caddy", "aperture", "moonraker", "mysql", "mongodb", "truenas", "patchpilot"] as const;
+export const SYSTEM_TYPES = ["proxmox", "docker", "pihole", "adguard", "homeassistant", "minecraft", "amp", "tailscale", "caddy", "aperture", "moonraker", "mysql", "mongodb", "truenas", "patchpilot", "switchui", ...MONITOR_TYPES] as const;
 
 const typeIcons: Record<string, LucideIcon> = {
   proxmox: Server,
@@ -36,6 +57,17 @@ const typeIcons: Record<string, LucideIcon> = {
   mongodb: Database,
   truenas: HardDrive,
   patchpilot: ServerCog,
+  switchui: EthernetPort,
+  pbs: Archive,
+  postgresql: Database,
+  unraid: HardDrive,
+  forgejo: GitBranch,
+  prometheus: Flame,
+  grafana: ChartLine,
+  uptimekuma: Activity,
+  ntfy: Bell,
+  pocketid: KeyRound,
+  cloudflared: Cloud,
 };
 
 export function systemTypeIcon(type: string): LucideIcon {

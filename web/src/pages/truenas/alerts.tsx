@@ -1,21 +1,22 @@
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { BellOff, Check, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { TruenasAlert } from "@/lib/api";
-import { formatRelative } from "@/lib/utils";
+import { cn, formatRelative } from "@/lib/utils";
 import { useToast } from "@/ui/toast";
-import { Badge, StatusDot } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
-import { Card } from "@/ui/card";
+import { Card, CardHeader } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
+import { Table, TBody, TD, TR } from "@/ui/table";
 import { alertTone, useDismissTruenasAlert, useTruenasAlerts } from "./shared";
 
 /**
  * TruenasAlertsPage is the full alert center behind the bell: every active
  * alert worst-first with per-row dismiss and a clear-all, then the already
- * dismissed ones muted below — acknowledged, not erased, exactly like the
- * NAS itself treats them.
+ * dismissed ones muted below. They are acknowledged, not erased, exactly like
+ * the NAS itself treats them.
  */
 export function TruenasAlertsPage() {
   const { t } = useTranslation();
@@ -35,9 +36,7 @@ export function TruenasAlertsPage() {
   }
 
   const rank = { danger: 0, warning: 1, info: 2, neutral: 3 } as const;
-  const sorted = [...(alerts.data ?? [])].sort(
-    (a, b) => rank[alertTone(a.level)] - rank[alertTone(b.level)],
-  );
+  const sorted = [...(alerts.data ?? [])].sort((a, b) => rank[alertTone(a.level)] - rank[alertTone(b.level)]);
   const active = sorted.filter((a) => !a.dismissed);
   const dismissed = sorted.filter((a) => a.dismissed);
 
@@ -49,64 +48,62 @@ export function TruenasAlertsPage() {
   if (active.length === 0 && dismissed.length === 0) {
     return (
       <Card>
-        <EmptyState
-          icon={BellOff}
-          title={t("truenas.alerts.empty.title")}
-          body={t("truenas.alerts.empty.body")}
-        />
+        <EmptyState title={t("truenas.alerts.empty.title")} body={t("truenas.alerts.empty.body")} />
       </Card>
     );
   }
 
   return (
     <div className="space-y-4">
-      <Card>
-        <div className="divide-edge/70 divide-y">
-          <div className="flex items-center gap-2 px-4 py-2.5">
-            <span className="text-fg text-[13.5px] font-semibold">
-              {t("truenas.alerts.activeCount", { count: active.length })}
-            </span>
-            {active.some((a) => a.uuid) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto"
-                disabled={dismiss.isPending}
-                onClick={() => onDismiss({ all: true })}
-              >
-                <Check className="size-3.5" />
+      <Card className="overflow-hidden">
+        <CardHeader
+          title={t("truenas.alerts.activeCount", { count: active.length })}
+          actions={
+            active.some((a) => a.uuid) ? (
+              <Button variant="ghost" size="sm" disabled={dismiss.isPending} onClick={() => onDismiss({ all: true })}>
+                <Check className="size-4" />
                 {t("truenas.alerts.clearAll")}
               </Button>
-            )}
-          </div>
-          {active.length === 0 && (
-            <p className="text-fg-subtle px-4 py-3 text-[13px]">{t("truenas.alerts.noneActive")}</p>
-          )}
-          {active.map((alert, i) => (
-            <AlertRow
-              key={alert.uuid ?? i}
-              alert={alert}
-              onDismiss={alert.uuid ? () => onDismiss({ uuid: alert.uuid }) : undefined}
-              dismissing={dismiss.isPending}
-            />
-          ))}
-        </div>
+            ) : undefined
+          }
+        />
+        {active.length === 0 ? (
+          <p className="text-fg-muted px-4 py-3 text-sm">{t("truenas.alerts.noneActive")}</p>
+        ) : (
+          <Table>
+            <TBody>
+              {active.map((alert, i) => (
+                <AlertRow
+                  key={alert.uuid ?? i}
+                  alert={alert}
+                  onDismiss={alert.uuid ? () => onDismiss({ uuid: alert.uuid }) : undefined}
+                  dismissing={dismiss.isPending}
+                />
+              ))}
+            </TBody>
+          </Table>
+        )}
       </Card>
 
       {dismissed.length > 0 && (
-        <Card>
-          <div className="divide-edge/70 divide-y">
-            <p className="text-fg-subtle px-4 py-2.5 text-[13px] font-semibold">
-              {t("truenas.alerts.dismissedCount", { count: dismissed.length })}
-            </p>
-            {dismissed.map((alert, i) => (
-              <AlertRow key={alert.uuid ?? `d-${i}`} alert={alert} muted />
-            ))}
-          </div>
+        <Card className="overflow-hidden">
+          <CardHeader title={t("truenas.alerts.dismissedCount", { count: dismissed.length })} />
+          <Table>
+            <TBody>
+              {dismissed.map((alert, i) => (
+                <AlertRow key={alert.uuid ?? `d-${i}`} alert={alert} muted />
+              ))}
+            </TBody>
+          </Table>
         </Card>
       )}
     </div>
   );
+}
+
+/** Levels arrive upper-cased from the NAS; show them in sentence case. */
+function levelLabel(level: string): string {
+  return level.charAt(0).toUpperCase() + level.slice(1).toLowerCase();
 }
 
 function AlertRow({
@@ -123,27 +120,30 @@ function AlertRow({
   const { t } = useTranslation();
   const tone = alertTone(alert.level);
   return (
-    <div className={`flex items-start gap-2.5 px-4 py-2.5 text-[13px] ${muted ? "opacity-55" : ""}`}>
-      <span className="mt-1"><StatusDot tone={tone === "neutral" ? "info" : tone} /></span>
-      <div className="min-w-0 flex-1">
-        <p className="text-fg">{alert.message}</p>
-        <p className="text-fg-subtle mt-0.5 flex items-center gap-2 text-xs">
-          <Badge tone={tone === "neutral" ? "info" : tone}>{alert.level}</Badge>
-          {alert.createdAt && formatRelative(alert.createdAt)}
-        </p>
-      </div>
-      {onDismiss && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0"
-          disabled={dismissing}
-          onClick={onDismiss}
-          aria-label={t("truenas.alerts.dismiss")}
-        >
-          <X className="size-3.5" />
-        </Button>
-      )}
-    </div>
+    <TR>
+      <TD className="w-28 py-2 align-top">
+        <StatusText tone={muted ? "neutral" : tone === "neutral" ? "info" : tone} className={cn(muted && "text-fg-muted")}>
+          {levelLabel(alert.level)}
+        </StatusText>
+      </TD>
+      <TD className={cn("min-w-56 py-2 align-top", muted ? "text-fg-muted" : "text-fg")}>{alert.message}</TD>
+      <TD className="text-fg-muted w-32 py-2 text-right align-top whitespace-nowrap">
+        {alert.createdAt && formatRelative(alert.createdAt)}
+      </TD>
+      <TD className="w-10 px-1 py-1 align-top">
+        {onDismiss && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="px-1.5"
+            disabled={dismissing}
+            onClick={onDismiss}
+            aria-label={t("truenas.alerts.dismiss")}
+          >
+            <X className="size-4" />
+          </Button>
+        )}
+      </TD>
+    </TR>
   );
 }

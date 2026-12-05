@@ -115,3 +115,74 @@ func TestLastRunChangedReadsLiveAndAcknowledgedRows(t *testing.T) {
 		t.Fatal("a different run than the acknowledged row is a change")
 	}
 }
+
+// A clean run of other hosts does not end the signal about a host still
+// waiting for a decision.
+func TestLastRunSignalStaysOnAHostAwaitingADecision(t *testing.T) {
+	st := dbStore(t)
+	ctx := context.Background()
+	fleet, err := st.CreateIntegration(ctx, "patchpilot", "Fleet "+uuid.NewString(), map[string]any{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.DeleteIntegration(context.Background(), fleet.ID) })
+	host, err := st.CreatePatchpilotHost(ctx, store.PatchpilotHost{
+		IntegrationID: fleet.ID, Name: "web", Hostname: "10.0.0.7", SSHPort: 22, SSHUser: "patchpilot",
+		HostType: "standard", PackageManager: "apt", Enabled: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The failed run first, then a clean one.
+	failed, err := st.CreatePatchpilotRun(ctx, store.PatchpilotRun{IntegrationID: fleet.ID, Trigger: "manual", Status: "running"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hr, err := st.CreatePatchpilotHostRun(ctx, store.PatchpilotHostRun{RunID: failed.ID, HostID: &host.ID, HostName: host.Name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetPatchpilotHostRunSnapshot(ctx, hr.ID, "pre_patch", "created", &failed.StartedAt); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetPatchpilotHostRunHealth(ctx, hr.ID, "failed", "New failed units: nginx.service"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.FinishPatchpilotHostRun(ctx, hr.ID, "failed", nil, 0, false, "Health check failed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.FinishPatchpilotRun(ctx, failed.ID, "failed", "0 succeeded, 1 failed, 0 skipped"); err != nil {
+		t.Fatal(err)
+	}
+	clean, err := st.CreatePatchpilotRun(ctx, store.PatchpilotRun{IntegrationID: fleet.ID, Trigger: "manual", Status: "running"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.FinishPatchpilotRun(ctx, clean.ID, "success", "1 succeeded, 0 failed, 0 skipped"); err != nil {
+		t.Fatal(err)
+	}
+
+	c := &patchpilotCollector{Deps{Store: st}}
+	observed := func() *Observation {
+		obs, err := c.Collect(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range obs {
+			if obs[i].Key == "pp:"+fleet.ID.String()+":lastrun" {
+				return &obs[i]
+			}
+		}
+		return nil
+	}
+	if o := observed(); o == nil || o.Severity != SevCritical {
+		t.Fatalf("expected the critical signal to stand, got %+v", o)
+	}
+	if _, err := st.Pool().Exec(ctx, `update patchpilot_host_runs set resolved_at = now() where id = $1`, hr.ID); err != nil {
+		t.Fatal(err)
+	}
+	if o := observed(); o != nil {
+		t.Fatalf("once decided it ends, got %+v", o)
+	}
+}

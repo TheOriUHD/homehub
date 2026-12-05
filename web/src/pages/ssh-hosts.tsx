@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Fingerprint, KeyRound, Pencil, Plus, ServerCog, SquareTerminal, TerminalSquare, Trash2, Zap } from "lucide-react";
 import { api, isApiError, unwrap, type SSHHost, type TermSession, type TestConnectionResult } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Badge } from "@/ui/badge";
+import { SHELL } from "@/lib/perms";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm";
@@ -13,6 +13,7 @@ import { Field } from "@/ui/field";
 import { Input, PasswordInput, Textarea } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
@@ -90,122 +91,121 @@ export function SSHHostsPage() {
   const list = hosts.data ?? [];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <ServerCog className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("ssh.title")}</h1>
-          <p className="text-fg-muted text-sm">{t("ssh.subtitle")}</p>
-        </div>
-        {canConfigure && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            <Plus className="size-4" />
-            {t("ssh.add")}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={t("ssh.title")}
+        context={t("ssh.subtitle")}
+        actions={
+          canConfigure && list.length > 0 ? (
+            <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+              <Plus className="size-4" />
+              {t("ssh.add")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {list.length === 0 ? (
         <Card>
-          <EmptyState icon={ServerCog} title={t("ssh.empty.title")} body={t("ssh.empty.body")} />
+          <EmptyState
+            icon={ServerCog}
+            title={t("ssh.empty.title")}
+            action={
+              canConfigure ? (
+                <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+                  <Plus className="size-4" />
+                  {t("ssh.add")}
+                </Button>
+              ) : undefined
+            }
+          />
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>{t("ssh.cols.name")}</TH>
-                  <TH>{t("ssh.cols.target")}</TH>
-                  <TH>{t("ssh.cols.auth")}</TH>
-                  <TH>{t("ssh.cols.usedBy")}</TH>
-                  <TH aria-label={t("common.actions")} />
-                </TR>
-              </THead>
-              <TBody>
-                {list.map((host) => {
-                  const result = tested[host.id];
-                  return (
-                    <TR key={host.id}>
-                      <TD>
-                        <p className="text-fg font-medium">{host.name}</p>
-                        {host.notes && <p className="text-fg-subtle truncate text-[12px]">{host.notes}</p>}
-                        {result && (
-                          <p className={result.ok ? "text-success text-[12px]" : "text-danger text-[12px]"}>
-                            {result.message}
-                          </p>
-                        )}
-                        {result && !result.ok && hostKeyChanged(result.message) && (
-                          <button
-                            type="button"
-                            onClick={() => setHostKeyFor(host)}
-                            className="text-accent mt-0.5 cursor-pointer text-[12px] font-medium hover:underline"
-                          >
-                            {t("ssh.hostKey.fixIt")}
-                          </button>
-                        )}
-                      </TD>
-                      <TD>
-                        <code className="font-mono text-[12.5px]">
-                          {host.username}@{host.hostname}
-                          {host.port !== 22 ? `:${host.port}` : ""}
-                        </code>
-                      </TD>
-                      <TD>
-                        <Badge tone={host.authType === "key" ? "success" : "neutral"}>
-                          {host.authType === "key" ? (
-                            <KeyRound className="size-3" />
-                          ) : null}
-                          {t(`ssh.auth.${host.authType}`)}
-                        </Badge>
-                      </TD>
-                      <TD>
-                        {host.inUse > 0 ? (
-                          <span className="text-fg-muted text-[12.5px]" title={(host.boundResources ?? []).join("\n")}>
-                            {t("ssh.boundCount", { count: host.inUse })}
-                          </span>
-                        ) : (
-                          <span className="text-fg-subtle text-[12.5px]">—</span>
-                        )}
-                      </TD>
-                      <TD>
-                        <span className="flex justify-end gap-1">
-                          <Button size="sm" variant="ghost" aria-label={t("ssh.test")} title={t("ssh.test")}
-                            loading={test.isPending && test.variables?.id === host.id}
-                            onClick={() => test.mutate(host)}>
-                            <Zap className="size-4" />
-                          </Button>
-                          <Button size="sm" variant="ghost" aria-label={t("ssh.hostKey.title")} title={t("ssh.hostKey.title")}
-                            onClick={() => setHostKeyFor(host)}>
-                            <Fingerprint className="size-4" />
-                          </Button>
-                          {can(`ssh/${host.id}`, "control") || can(SSH_RES, "control") ? (
-                            <Button size="sm" variant="ghost" aria-label={t("ssh.terminal")} title={t("ssh.terminal")}
-                              loading={openTerminal.isPending && openTerminal.variables?.id === host.id}
-                              onClick={() => openTerminal.mutate(host)}>
-                              <SquareTerminal className="size-4" />
-                            </Button>
-                          ) : null}
-                          {canConfigure && (
-                            <>
-                              <Button size="sm" variant="ghost" aria-label={t("common.edit")} onClick={() => setEditing(host)}>
-                                <Pencil className="size-4" />
-                              </Button>
-                              <Button size="sm" variant="ghost" aria-label={t("common.delete")} onClick={() => setDeleting(host)}>
-                                <Trash2 className="text-danger size-4" />
-                              </Button>
-                            </>
-                          )}
+        <Card className="overflow-hidden">
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("ssh.cols.name")}</TH>
+                <TH>{t("ssh.cols.target")}</TH>
+                <TH>{t("ssh.cols.auth")}</TH>
+                <TH>{t("ssh.cols.usedBy")}</TH>
+                <TH aria-label={t("common.actions")} />
+              </TR>
+            </THead>
+            <TBody>
+              {list.map((host) => {
+                const result = tested[host.id];
+                return (
+                  <TR key={host.id}>
+                    <TD>
+                      <p className="text-fg font-medium whitespace-nowrap">{host.name}</p>
+                      {host.notes && <p className="text-fg-muted max-w-80 truncate text-xs">{host.notes}</p>}
+                      {result && (
+                        <p className={result.ok ? "text-success-soft-fg text-xs" : "text-danger-soft-fg text-xs"}>
+                          {result.message}
+                        </p>
+                      )}
+                      {result && !result.ok && hostKeyChanged(result.message) && (
+                        <button
+                          type="button"
+                          onClick={() => setHostKeyFor(host)}
+                          className="text-accent cursor-pointer text-xs font-medium hover:underline"
+                        >
+                          {t("ssh.hostKey.fixIt")}
+                        </button>
+                      )}
+                    </TD>
+                    <TD>
+                      <code className="text-fg-muted font-mono text-xs whitespace-nowrap">
+                        {host.username}@{host.hostname}
+                        {host.port !== 22 ? `:${host.port}` : ""}
+                      </code>
+                    </TD>
+                    <TD className="text-fg-muted whitespace-nowrap">{t(`ssh.auth.${host.authType}`)}</TD>
+                    <TD>
+                      {host.inUse > 0 ? (
+                        <span className="text-fg-muted whitespace-nowrap" title={(host.boundResources ?? []).join("\n")}>
+                          {t("ssh.boundCount", { count: host.inUse })}
                         </span>
-                      </TD>
-                    </TR>
-                  );
-                })}
-              </TBody>
-            </Table>
-          </div>
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </TD>
+                    <TD>
+                      <span className="flex justify-end gap-1">
+                        <Button size="sm" variant="ghost" aria-label={t("ssh.test")} title={t("ssh.test")}
+                          loading={test.isPending && test.variables?.id === host.id}
+                          onClick={() => test.mutate(host)}>
+                          <Zap className="size-4" />
+                        </Button>
+                        <Button size="sm" variant="ghost" aria-label={t("ssh.hostKey.title")} title={t("ssh.hostKey.title")}
+                          onClick={() => setHostKeyFor(host)}>
+                          <Fingerprint className="size-4" />
+                        </Button>
+                        {can(`ssh/${host.id}`, SHELL) || can(SSH_RES, SHELL) ? (
+                          <Button size="sm" variant="ghost" aria-label={t("ssh.terminal")} title={t("ssh.terminal")}
+                            loading={openTerminal.isPending && openTerminal.variables?.id === host.id}
+                            onClick={() => openTerminal.mutate(host)}>
+                            <SquareTerminal className="size-4" />
+                          </Button>
+                        ) : null}
+                        {canConfigure && (
+                          <>
+                            <Button size="sm" variant="ghost" aria-label={t("common.edit")} onClick={() => setEditing(host)}>
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button size="sm" variant="danger-ghost" aria-label={t("common.delete")} onClick={() => setDeleting(host)}>
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </>
+                        )}
+                      </span>
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
         </Card>
       )}
 
@@ -340,7 +340,7 @@ function SSHHostDialog({ host, onClose }: { host: SSHHost | null; onClose: () =>
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("ssh.form.name")} hint={t("ssh.form.nameHint")}>
-              {(p) => <Input {...p} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Proxmox host" />}
+              {(p) => <Input {...p} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("ssh.form.namePlaceholder")} />}
             </Field>
             <Field label={t("ssh.form.notes")}>
               {(p) => <Input {...p} value={notes} onChange={(e) => setNotes(e.target.value)} />}
@@ -348,7 +348,7 @@ function SSHHostDialog({ host, onClose }: { host: SSHHost | null; onClose: () =>
           </div>
           <div className="grid grid-cols-[1fr_110px] gap-2">
             <Field label={t("ssh.form.hostname")}>
-              {(p) => <Input {...p} value={hostname} onChange={(e) => setHostname(e.target.value)} placeholder="192.168.10.10" />}
+              {(p) => <Input {...p} value={hostname} onChange={(e) => setHostname(e.target.value)} placeholder="192.168.1.10" />}
             </Field>
             <Field label={t("ssh.form.port")}>
               {(p) => <Input {...p} type="number" value={port} onChange={(e) => setPort(e.target.value)} />}
@@ -399,7 +399,7 @@ function SSHHostDialog({ host, onClose }: { host: SSHHost | null; onClose: () =>
           >
             {(p) =>
               mode === "key" ? (
-                <Textarea {...p} rows={5} className="font-mono text-[12px]" value={secret}
+                <Textarea {...p} rows={5} className="font-mono text-xs" value={secret}
                   onChange={(e) => setSecret(e.target.value)} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" />
               ) : (
                 <PasswordInput {...p} value={secret} onChange={(e) => setSecret(e.target.value)} />
@@ -407,8 +407,7 @@ function SSHHostDialog({ host, onClose }: { host: SSHHost | null; onClose: () =>
             }
           </Field>
           {mode === "generate" && (
-            <p className="text-fg-subtle flex items-start gap-1.5 text-[12px]">
-              <KeyRound className="mt-0.5 size-3.5 shrink-0" />
+            <p className="text-fg-muted text-xs">
               {t("ssh.form.generateExplainer")}
             </p>
           )}
@@ -459,9 +458,9 @@ export function SSHHostPicker({
         {list.map((h) => (
           <SelectItem key={h.id} value={h.id}>
             <span className="flex items-center gap-1.5">
-              <TerminalSquare className="size-3.5" />
+              <TerminalSquare className="size-4" />
               {h.name}
-              <span className="text-fg-subtle">
+              <span className="text-fg-subtle font-mono text-xs">
                 {h.username}@{h.hostname}
               </span>
             </span>

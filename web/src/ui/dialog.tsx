@@ -1,9 +1,14 @@
+import { Glass } from "glisse";
+import { GLASS } from "@/lib/look";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect } from "react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+
+/** The glass look puts a dialog on a Glisse pane; the classic one on its own box. */
+const Pane = GLASS ? Glass : Fragment;
 
 /**
  * Dialog runs Radix in NON-modal mode on purpose. A modal dialog sets
@@ -117,22 +122,26 @@ export function DialogContent({
           widget (which floats above, outside this overlay) pass through to it. */}
       <DialogPrimitive.Overlay
         onClick={() => close?.()}
-        className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] animate-[hh-fade-in_150ms_var(--ease-out-quick)]"
+        className="bg-scrim fixed inset-0 z-40 animate-[hh-fade-in_120ms_var(--ease-out-quick)]"
       />
       <DialogPrimitive.Content
+        asChild={GLASS}
         // Dismissal is driven by the overlay click above; ignore Radix's own
         // outside-interaction events so a click on the assistant widget (or
         // any other floating surface) can never close the dialog.
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
         className={cn(
-          "bg-overlay border-edge fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border shadow-3",
-          "animate-[hh-pop-in_170ms_var(--ease-out-quick)] focus:outline-none",
+          GLASS ? "hh-dialog" : "bg-overlay border-edge border",
+          "fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl shadow-overlay",
+          "animate-[hh-pop-in_120ms_var(--ease-out-quick)] focus:outline-none",
           "max-h-[85vh] overflow-y-auto",
           wide ? "max-w-2xl" : "max-w-md",
           className,
         )}
       >
+        {/* Radix puts its props on the glass itself: one element, one pane. */}
+        <Pane>
         {centered ? (
           <>
             {/* Out of the flow so the title stays optically centred. */}
@@ -142,26 +151,26 @@ export function DialogContent({
             >
               <X className="size-4" />
             </DialogPrimitive.Close>
-            <div className="flex flex-col items-center gap-2 px-6 pt-7 text-center">
+            <div className="flex flex-col items-center gap-2 px-4 pt-6 text-center">
               {icon}
               <DialogPrimitive.Title className="text-fg text-base font-semibold">
                 {title}
               </DialogPrimitive.Title>
               {description && (
-                <DialogPrimitive.Description className="text-fg-muted max-w-xs text-[13px] leading-relaxed">
+                <DialogPrimitive.Description className="text-fg-muted max-w-xs text-sm">
                   {description}
                 </DialogPrimitive.Description>
               )}
             </div>
           </>
         ) : (
-          <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-1">
+          <div className="flex items-start justify-between gap-4 px-4 pt-3 pb-1">
             <div>
-              <DialogPrimitive.Title className="text-fg text-[15px] font-semibold">
+              <DialogPrimitive.Title className="text-fg text-base font-semibold">
                 {title}
               </DialogPrimitive.Title>
               {description && (
-                <DialogPrimitive.Description className="text-fg-muted mt-1 text-[13px]">
+                <DialogPrimitive.Description className="text-fg-muted mt-0.5 text-sm">
                   {description}
                 </DialogPrimitive.Description>
               )}
@@ -174,19 +183,20 @@ export function DialogContent({
             </DialogPrimitive.Close>
           </div>
         )}
-        {children && <div className={cn("px-5 py-4", centered && "px-6 pt-4 pb-0")}>{children}</div>}
+        {children && <div className={cn("px-4 py-3", centered && "pt-4 pb-0")}>{children}</div>}
         {footer && (
           <div
             className={cn(
-              "border-edge flex justify-end gap-2 border-t px-5 py-3.5",
+              "border-edge flex justify-end gap-2 border-t px-4 py-3",
               // No divider: the centered layout reads as one card, and the
               // buttons split the width so neither is the obvious default.
-              centered && "grid grid-cols-2 border-t-0 px-6 pt-4 pb-5 [&>*]:w-full",
+              centered && "grid grid-cols-2 border-t-0 pt-4 pb-4 [&>*]:w-full",
             )}
           >
             {footer}
           </div>
         )}
+        </Pane>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

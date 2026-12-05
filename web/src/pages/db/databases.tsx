@@ -61,7 +61,7 @@ export function DbDatabasesPage() {
 
   if (databases.isLoading) {
     return (
-      <Card className="p-5">
+      <Card className="p-3">
         <SkeletonRows rows={3} />
       </Card>
     );
@@ -82,11 +82,10 @@ export function DbDatabasesPage() {
           <EmptyState
             icon={Database}
             title={t("db.databases.empty.title")}
-            body={t("db.databases.empty.body")}
             action={
               canCreateDatabase ? (
-                <Button variant="secondary" size="sm" onClick={() => setCreating({ kind: "database" })}>
-                  <Plus className="size-3.5" aria-hidden />
+                <Button variant="primary" onClick={() => setCreating({ kind: "database" })}>
+                  <Plus className="size-4" aria-hidden />
                   {t("db.create.database.button")}
                 </Button>
               ) : undefined
@@ -116,10 +115,10 @@ export function DbDatabasesPage() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-fg-muted text-[13px]">{t("db.databases.count", { count: list.length })}</p>
+        <p className="text-fg-muted text-sm">{t("db.databases.count", { count: list.length })}</p>
         {canCreateDatabase && (
-          <Button variant="secondary" size="sm" onClick={() => setCreating({ kind: "database" })}>
-            <Plus className="size-3.5" aria-hidden />
+          <Button variant="primary" onClick={() => setCreating({ kind: "database" })}>
+            <Plus className="size-4" aria-hidden />
             {t("db.create.database.button")}
           </Button>
         )}
@@ -130,9 +129,9 @@ export function DbDatabasesPage() {
           <THead>
             <TR>
               <TH>{t("db.databases.columns.name")}</TH>
-              <TH>{t("db.databases.columns.size")}</TH>
-              <TH>{t("db.databases.columns.objects")}</TH>
-              <TH className="text-right">{t("common.actions")}</TH>
+              <TH className="text-right">{t("db.databases.columns.size")}</TH>
+              <TH className="text-right">{t("db.databases.columns.objects")}</TH>
+              <TH aria-label={t("common.actions")} />
             </TR>
           </THead>
           <TBody>
@@ -223,13 +222,13 @@ function DatabaseRow({
     <>
       <TR interactive onClick={onToggle}>
         <TD>
-          <span className="text-fg flex items-center gap-2 font-mono text-[13px] font-medium">
+          <span className="text-fg flex items-center gap-2 font-mono text-xs">
             <Chevron className="text-fg-subtle size-4 shrink-0" aria-hidden />
             {db.name}
           </span>
         </TD>
-        <TD className="text-fg-muted whitespace-nowrap">{formatBytes(db.sizeBytes)}</TD>
-        <TD className="text-fg-muted">{db.objectCount.toLocaleString()}</TD>
+        <TD className="text-fg-muted text-right whitespace-nowrap">{formatBytes(db.sizeBytes)}</TD>
+        <TD className="text-fg-muted text-right">{db.objectCount.toLocaleString()}</TD>
         <TD className="text-right">
           <div
             className="flex items-center justify-end gap-1"
@@ -240,7 +239,7 @@ function DatabaseRow({
             </Button>
             {dumpVisible && canControlDb && (
               <Button size="sm" variant="ghost" onClick={onDump}>
-                <HardDriveDownload className="size-3.5" aria-hidden />
+                <HardDriveDownload className="size-4" aria-hidden />
                 {t("db.databases.dump")}
               </Button>
             )}
@@ -291,7 +290,7 @@ function ObjectsView({
 
   const createButton = canControlDb ? (
     <Button size="sm" variant="ghost" onClick={onCreateObject}>
-      <Plus className="size-3.5" aria-hidden />
+      <Plus className="size-4" aria-hidden />
       {t(isSql ? "db.create.table.button" : "db.create.collection.button")}
     </Button>
   ) : null;
@@ -316,7 +315,7 @@ function ObjectsView({
   if (rows.length === 0) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 py-1">
-        <p className="text-fg-subtle text-[13px]">{t("db.databases.objects.empty")}</p>
+        <p className="text-fg-muted text-sm">{t("db.databases.objects.empty")}</p>
         {createButton}
       </div>
     );
@@ -330,8 +329,8 @@ function ObjectsView({
             <TH className="pl-2">{t("db.databases.objects.columns.name")}</TH>
             <TH>{t("db.databases.objects.columns.kind")}</TH>
             {isSql && <TH>{t("db.databases.objects.columns.engine")}</TH>}
-            <TH>{t("db.databases.objects.columns.rows")}</TH>
-            <TH>{t("db.databases.objects.columns.size")}</TH>
+            <TH className="text-right">{t("db.databases.objects.columns.rows")}</TH>
+            <TH className="text-right">{t("db.databases.objects.columns.size")}</TH>
             {peekVisible && <TH />}
           </TR>
         </THead>
@@ -354,16 +353,16 @@ function ObjectsView({
                     to="/db/$instanceId/browse/$database/$object"
                     params={{ instanceId: instance.id, database, object: obj.name }}
                     onClick={(e) => e.stopPropagation()}
-                    className="text-fg hover:text-accent flex items-center gap-2 font-mono text-[13px] transition-colors"
+                    className="text-fg hover:text-accent flex items-center gap-2 font-mono text-xs transition-colors"
                   >
-                    <KindIcon className="text-fg-subtle size-3.5 shrink-0" aria-hidden />
+                    <KindIcon className="text-fg-subtle size-4 shrink-0" aria-hidden />
                     {obj.name}
                   </Link>
                 </TD>
                 <TD className="text-fg-muted">{t(`db.databases.objects.kind.${obj.kind}`)}</TD>
                 {isSql && <TD className="text-fg-muted">{obj.engine ?? "—"}</TD>}
-                <TD className="text-fg-muted">{obj.rows.toLocaleString()}</TD>
-                <TD className="text-fg-muted whitespace-nowrap">{formatBytes(obj.sizeBytes)}</TD>
+                <TD className="text-fg-muted text-right">{obj.rows.toLocaleString()}</TD>
+                <TD className="text-fg-muted text-right whitespace-nowrap">{formatBytes(obj.sizeBytes)}</TD>
                 {peekVisible && (
                   <TD className="text-right">
                     {obj.kind === "collection" && (
@@ -375,7 +374,7 @@ function ObjectsView({
                           onPeek(obj.name);
                         }}
                       >
-                        <Eye className="size-3.5" aria-hidden />
+                        <Eye className="size-4" aria-hidden />
                         {t("db.databases.objects.peek")}
                       </Button>
                     )}
@@ -513,7 +512,7 @@ function PeekDialog({
       >
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <label htmlFor="db-peek-limit" className="text-fg text-[13px] font-medium">
+            <label htmlFor="db-peek-limit" className="text-fg text-sm font-medium">
               {t("db.peek.limit")}
             </label>
             <Select value={limit} onValueChange={setLimit}>
@@ -537,13 +536,13 @@ function PeekDialog({
               <ErrorState className="py-6" error={peek.error} onRetry={() => void peek.refetch()} />
             )
           ) : peek.data!.documents.length === 0 ? (
-            <p className="text-fg-subtle py-4 text-center text-[13px]">{t("db.peek.empty")}</p>
+            <p className="text-fg-muted py-4 text-center text-sm">{t("db.peek.empty")}</p>
           ) : (
             <div className="max-h-[55vh] space-y-2 overflow-y-auto">
               {peek.data!.documents.map((doc, i) => (
                 <pre
                   key={i}
-                  className="bg-bg-subtle border-edge text-fg overflow-x-auto rounded-md border p-3 font-mono text-xs leading-relaxed"
+                  className="bg-bg-subtle border-edge text-fg overflow-x-auto rounded-md border px-3 py-2 font-mono text-xs leading-5"
                 >
                   {prettyDocument(doc)}
                 </pre>

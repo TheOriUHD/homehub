@@ -1,0 +1,196 @@
+{
+  "live": "LIVE",
+  "loading": "Wird geladen",
+  "ongoing": "Live",
+  "apply": "Übernehmen",
+  "cancel": "Abbrechen",
+  "clearFilters": "Filter zurücksetzen",
+  "status": {
+    "pending": "Ausstehend",
+    "connecting": "Verbindet",
+    "connected": "Läuft",
+    "degraded": "Eingeschränkt",
+    "unreachable": "Nicht erreichbar",
+    "disabled": "Deaktiviert"
+  },
+  "modes": {
+    "continuous": "Durchgehend",
+    "scheduled": "Nach Zeitplan",
+    "motion": "Bei Bewegung",
+    "never": "Nur live"
+  },
+  "kind": {
+    "person": "Person",
+    "vehicle": "Fahrzeug",
+    "animal": "Tier",
+    "package": "Paket",
+    "motion": "Bewegung",
+    "audio": "Audio",
+    "allTypes": "Alle Arten"
+  },
+  "time": {
+    "minutesAgo_one": "Vor {{count}} Minute",
+    "minutesAgo_other": "Vor {{count}} Minuten",
+    "today": "Heute, {{time}}",
+    "yesterday": "Gestern, {{time}}"
+  },
+  "errors": {
+    "generic": "Aperture hat nicht geantwortet. Versuche es gleich noch einmal.",
+    "overview": "Aperture ist nicht erreichbar"
+  },
+  "noNvr": {
+    "title": "Kein NVR verbunden",
+    "body": "Verbinde Aperture als System, um deine Kameras hier zu sehen.",
+    "link": "Systeme öffnen"
+  },
+  "tile": {
+    "connecting": "Verbindet",
+    "disabled": "Deaktiviert",
+    "offline": "Offline",
+    "noSignal": "Kein Signal"
+  },
+  "overview": {
+    "oldest": "Älteste Daueraufnahme",
+    "aperture": "Aperture",
+    "version": "Aperture {{version}}",
+    "devices": "Geräte ({{count}})",
+    "online_one": "{{count}} online",
+    "online_other": "{{count}} online",
+    "recording": "Aufnahme",
+    "notRecording_one": "{{count}} Kamera nimmt nicht auf",
+    "notRecording_other": "{{count}} Kameras nehmen nicht auf",
+    "bitrate": "Bitrate in Echtzeit",
+    "currentBitrate": "Aktuelle Bitrate",
+    "bitrateHint": "Was alle Kameras zusammen an Aperture senden, pro Minute über die letzten 30 Minuten.",
+    "gathering": "Daten werden gesammelt",
+    "recent": "Letzte Erkennungen",
+    "noDetections": "Keine Erkennungen in den letzten zwei Tagen."
+  },
+  "wall": {
+    "allCameras": "Alle Kameras",
+    "customView": "Eigene Ansicht",
+    "chooseCameras": "Kameras auswählen",
+    "noCameras": "Noch keine Kameras in Aperture",
+    "hideOverview": "Übersicht ausblenden",
+    "showOverview": "Übersicht einblenden",
+    "fullscreen": "Vollbild",
+    "exitFullscreen": "Vollbild beenden",
+    "quality": "Streamqualität: {{quality}}",
+    "qualityAuto": "Auto (Stream mit niedriger Auflösung)",
+    "qualityHigh": "Hoch (volle Auflösung)",
+    "playback": "Wiedergabe",
+    "snapshot": "Standbild",
+    "recording": "Nimmt auf",
+    "notRecording": "Keine Aufnahme",
+    "notRecordingHint": "Diese Kamera sollte aufnehmen, tut es aber nicht."
+  },
+  "detections": {
+    "camera": "Kamera",
+    "allCameras": "Alle Kameras",
+    "grade": {
+      "smart": "Smart",
+      "basic": "Einfach",
+      "all": "Alle"
+    },
+    "threshold": "Mindestsicherheit",
+    "results_one": "{{count}} Ergebnis",
+    "results_other": "{{count}} Ergebnisse",
+    "resultsMore": "{{count}}+ Ergebnisse",
+    "overlay": "Beschriftungen",
+    "overlays": {
+      "camera": "Kamera",
+      "time": "Zeit",
+      "type": "Art",
+      "confidence": "Sicherheit"
+    },
+    "emptyTitle": "Keine Erkennungen",
+    "emptyBody": "In diesem Zeitraum passt nichts zu diesen Filtern."
+  },
+  "devices": {
+    "type": "Geräteart",
+    "status": "Status",
+    "mode": "Aufnahmemodus",
+    "kinds": {
+      "console": "NVR",
+      "camera": "Kamera"
+    },
+    "statuses": {
+      "online": "Online",
+      "offline": "Offline",
+      "disabled": "Deaktiviert"
+    },
+    "cols": {
+      "type": "Art",
+      "name": "Name",
+      "status": "Status",
+      "model": "Modell",
+      "lastEvent": "Letztes Ereignis",
+      "resolution": "Aufnahmeauflösung",
+      "mode": "Aufnahmemodus"
+    },
+    "native": "Nativ",
+    "noEvents": "Keins in 30 Tagen",
+    "empty": "Keine Geräte passen zu diesen Filtern"
+  },
+  "timeline": {
+    "jumpToEvent": "Zu diesem Ereignis springen"
+  },
+  "player": {
+    "noHls": "Dieser Browser kann keine Aufnahmen abspielen.",
+    "forbidden": "Aperture hat die Aufnahme verweigert. HomeHubs Token braucht den Scope media:read.",
+    "failed": "Wiedergabe fehlgeschlagen: {{detail}}",
+    "unplayable": "Der Browser kann diese Aufnahme nicht abspielen: Die Kamera nutzt ein Format, das Browser ablehnen ({{codec}})."
+  },
+  "playback": {
+    "goLive": "Live",
+    "showEvents": "Ereignisleiste einblenden",
+    "hideEvents": "Ereignisleiste ausblenden",
+    "zoom": "Zeitleisten-Zoom",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "pickDay": "Tag wählen",
+    "speed": "Geschwindigkeit",
+    "prevEvent": "Vorheriges Ereignis",
+    "nextEvent": "Nächstes Ereignis",
+    "back10": "10 Sekunden zurück",
+    "forward10": "10 Sekunden vor",
+    "play": "Abspielen",
+    "pause": "Pause",
+    "mute": "Stumm",
+    "unmute": "Ton an",
+    "fullscreen": "Vollbild",
+    "liveOnly": "Diese Kamera ist nur live: Aperture zeichnet sie nicht auf, daher gibt es nichts wiederzugeben.",
+    "liveOnlyShort": "Nur live",
+    "noFootageDay": "Keine Aufnahmen dieser Kamera an diesem Tag.",
+    "noMatch": "Keine Kamera passt",
+    "eventKind": "Ereignisart",
+    "objectType": "Objektart",
+    "eventCount_one": "{{count}} Ereignis",
+    "eventCount_other": "{{count}} Ereignisse",
+    "noEvents": "Für diesen Tag passt nichts zu diesem Filter."
+  },
+  "panel": {
+    "overview": "Übersicht",
+    "yes": "Ja",
+    "no": "Nein",
+    "connection": "Verbindung",
+    "recordingNow": "Nimmt gerade auf",
+    "fps": "FPS",
+    "retention": "Aufbewahrung",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "motion": "Bewegungserkennung",
+    "audio": "Geräuscherkennung",
+    "lastMotion": "Letzte Bewegung",
+    "manage": "In Aperture verwalten",
+    "watchLive": "Live ansehen",
+    "connectedTo": "Verbunden mit {{name}}",
+    "playback": "Wiedergabe",
+    "detections": "Erkennungen",
+    "version": "Version",
+    "storage": "Speicher",
+    "cameras": "Kameras",
+    "camerasOnline": "{{online}} von {{total}} online",
+    "openAperture": "Aperture öffnen"
+  }
+}

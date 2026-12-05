@@ -22,14 +22,17 @@ import (
 	backuppkg "github.com/TheOriUHD/homehub/internal/backup"
 	"github.com/TheOriUHD/homehub/internal/calendar"
 	"github.com/TheOriUHD/homehub/internal/convert"
+	"github.com/TheOriUHD/homehub/internal/grab"
 	"github.com/TheOriUHD/homehub/internal/httpctx"
 	"github.com/TheOriUHD/homehub/internal/integration"
 	"github.com/TheOriUHD/homehub/internal/integrations/minecraft"
 	"github.com/TheOriUHD/homehub/internal/integrations/patchpilot"
 	"github.com/TheOriUHD/homehub/internal/jobs"
+	"github.com/TheOriUHD/homehub/internal/landing"
 	"github.com/TheOriUHD/homehub/internal/metrics"
 	"github.com/TheOriUHD/homehub/internal/rbac"
 	"github.com/TheOriUHD/homehub/internal/settings"
+	"github.com/TheOriUHD/homehub/internal/sftpbrowser"
 	"github.com/TheOriUHD/homehub/internal/store"
 	"github.com/TheOriUHD/homehub/internal/telegram"
 	"github.com/TheOriUHD/homehub/internal/term"
@@ -57,6 +60,9 @@ const (
 	// At LevelControl this admits Owner + Operator and excludes read-only
 	// Viewer — the intent, since these drive the server's outbound network.
 	ResTools = "tools"
+	// ResCalendar is the household calendar collection; each calendar is
+	// "calendar/<id>" beneath it. Top-level for the same reason as ResTools.
+	ResCalendar = "calendar"
 )
 
 type Server struct {
@@ -75,15 +81,25 @@ type Server struct {
 	metrics         *metrics.Service
 	telegram        *telegram.Bot
 	term            *term.Manager
+	sftp            *sftpbrowser.Manager
 	backups         *backuppkg.Service
 	mc              *minecraft.Registry
 	patchpilot      *patchpilot.Registry
 	convert         *convert.Service
+	grab            *grab.Service
 	calendar        *calendar.Service
 	companion       fs.FS
 	dataDir         string
 	logger          *slog.Logger
 	started         time.Time
+
+	// The landing page: the public answer's short cache, its rate limit and
+	// the status of tiles the server probes.
+	landingMu       sync.Mutex
+	landingCached   *PublicLanding
+	landingCachedAt time.Time
+	landingLimiter  *auth.Limiter
+	landingProbes   *landing.Prober
 
 	// self is the lazily built in-process API handler for SelfCall.
 	selfOnce sync.Once
@@ -96,6 +112,7 @@ func NewServer(st *store.Store, authSvc *auth.Service, engine *rbac.Engine, aud 
 	set *settings.Service, jobEngine *jobs.Engine, hub *ws.Hub, v *vault.Vault,
 	integrations *integration.Manager, metricsSvc *metrics.Service, termMgr *term.Manager,
 	backups *backuppkg.Service, mc *minecraft.Registry, pp *patchpilot.Registry, convertSvc *convert.Service, companionFS fs.FS, dataDir string, logger *slog.Logger) *Server {
+	logger = logger.With("component", "api")
 	return &Server{
 		store:        st,
 		auth:         authSvc,
@@ -108,14 +125,18 @@ func NewServer(st *store.Store, authSvc *auth.Service, engine *rbac.Engine, aud 
 		integrations: integrations,
 		metrics:      metricsSvc,
 		term:         termMgr,
+		sftp:         sftpbrowser.NewManager(),
 		backups:      backups,
 		mc:           mc,
 		patchpilot:   pp,
 		convert:      convertSvc,
 		companion:    companionFS,
 		dataDir:      dataDir,
-		logger:       logger.With("component", "api"),
+		logger:       logger,
 		started:      time.Now(),
+
+		landingLimiter: auth.NewLimiter(publicLandingPerMinute, publicLandingBurst),
+		landingProbes:  landing.NewProber(logger),
 	}
 }
 
@@ -165,11 +186,19 @@ var trustedProxies []*net.IPNet
 func SetTrustedProxies(nets []*net.IPNet) { trustedProxies = nets }
 
 // ClientIP extracts the caller address. Reverse-proxy headers
-// (X-Real-Ip / X-Forwarded-For) are honored ONLY when the direct socket peer
+// (X-Forwarded-For / X-Real-Ip) are honored ONLY when the direct socket peer
 // is a configured trusted proxy — otherwise a direct LAN caller could forge
 // its source IP, defeating the login rate-limiter and poisoning audit/session
 // records. With no trusted proxies configured (the default), the client IP is
 // always the real socket peer.
+//
+// X-Forwarded-For is walked from the RIGHT: each proxy appends the address it
+// received the connection from, so the rightmost entries are the ones our own
+// proxies wrote and the leftmost are whatever the client chose to send. The
+// first address that is not itself a trusted proxy is the real client. Taking
+// the leftmost entry (as a naive parser does) lets any caller pick its IP.
+// X-Real-Ip is a single-hop header many proxies pass through untouched, so it
+// is only a fallback when the proxy sent no X-Forwarded-For at all.
 func ClientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -178,15 +207,45 @@ func ClientIP(r *http.Request) string {
 	if !peerIsTrustedProxy(host) {
 		return host
 	}
-	if ip := strings.TrimSpace(r.Header.Get("X-Real-Ip")); ip != "" {
-		return ip
-	}
-	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-		if first, _, _ := strings.Cut(fwd, ","); strings.TrimSpace(first) != "" {
-			return strings.TrimSpace(first)
+	if fwd := r.Header.Values("X-Forwarded-For"); len(fwd) > 0 {
+		// Multiple header lines are one logical list, in order.
+		hops := strings.Split(strings.Join(fwd, ","), ",")
+		for i := len(hops) - 1; i >= 0; i-- {
+			hop := strings.TrimSpace(hops[i])
+			ip := net.ParseIP(hop)
+			if ip == nil {
+				// Garbage in the chain: everything left of it is unverifiable,
+				// so stop at the last proxy we do trust.
+				return host
+			}
+			if !peerIsTrustedProxy(hop) {
+				return ip.String()
+			}
+			host = ip.String()
 		}
+		// Every hop was a trusted proxy — the leftmost one is the client.
+		return host
+	}
+	if ip := net.ParseIP(strings.TrimSpace(r.Header.Get("X-Real-Ip"))); ip != nil {
+		return ip.String()
 	}
 	return host
+}
+
+// RequestIsHTTPS reports whether the browser reached us over HTTPS: TLS
+// terminated here, or X-Forwarded-Proto: https from a trusted proxy. The
+// header alone is not enough — any client can send it — and what this gates
+// (HSTS) would otherwise let a plain-http LAN visitor pin an installation to
+// an HTTPS it doesn't serve.
+func RequestIsHTTPS(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	return peerIsTrustedProxy(host) && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
 }
 
 func peerIsTrustedProxy(host string) bool {

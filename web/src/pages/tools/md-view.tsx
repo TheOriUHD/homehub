@@ -6,10 +6,11 @@ import { ArrowLeft, BookOpenText, Code2, ExternalLink, SquarePen } from "lucide-
 import { api, unwrap } from "@/lib/api";
 import { extractHeadings } from "@/components/markdown-doc";
 import { TocNav, useScrollSpy } from "@/components/md-toc";
-import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { ErrorState } from "@/ui/states";
+import { SEGMENTS, segment } from "./kit";
 
 const MarkdownDoc = lazy(() => import("@/components/markdown-doc"));
 
@@ -44,45 +45,52 @@ export function ToolsMdViewPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      {/* reader chrome */}
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Link
-          to="/tools/files"
-          className="text-fg-subtle hover:text-fg inline-flex items-center gap-1.5 text-[13px]"
-        >
-          <ArrowLeft className="size-3.5" />
-          {t("tools.files.title")}
-        </Link>
-        <span className="text-edge-strong">/</span>
-        <span className="text-fg min-w-0 flex-1 truncate font-mono text-[13px]">{file.data.name}</span>
-        {isMd && (
-          <div className="border-edge flex overflow-hidden rounded-lg border">
-            <ModeButton active={!plain} onClick={() => setPlain(false)} icon={BookOpenText} label={t("tools.mdView.rendered")} />
-            <ModeButton active={plain} onClick={() => setPlain(true)} icon={Code2} label={t("tools.mdView.plain")} />
-          </div>
-        )}
-        <Link to="/tools/editor" search={{ file: fileId }}>
-          <Button size="sm" variant="secondary">
-            <SquarePen className="size-3.5" />
-            {t("tools.files.open")}
-          </Button>
-        </Link>
-        <a href={`/md/${fileId}`} target="_blank" rel="noreferrer" title={t("tools.editor.fullPage")}>
-          <Button size="sm" variant="ghost">
-            <ExternalLink className="size-3.5" />
-          </Button>
-        </a>
-      </div>
+      <PageHeader
+        leading={
+          <Link to="/tools/files" className="text-fg-muted hover:text-fg inline-flex items-center gap-1.5 text-sm">
+            <ArrowLeft className="size-4" />
+            {t("tools.files.title")}
+          </Link>
+        }
+        title={<span className="min-w-0 truncate font-mono">{file.data.name}</span>}
+        actions={
+          <>
+            {isMd && (
+              <div className={SEGMENTS}>
+                <button type="button" onClick={() => setPlain(false)} className={segment(!plain)}>
+                  <BookOpenText className="size-4" />
+                  {t("tools.mdView.rendered")}
+                </button>
+                <button type="button" onClick={() => setPlain(true)} className={segment(plain)}>
+                  <Code2 className="size-4" />
+                  {t("tools.mdView.plain")}
+                </button>
+              </div>
+            )}
+            <Link to="/tools/editor" search={{ file: fileId }}>
+              <Button size="sm" variant="secondary">
+                <SquarePen className="size-4" />
+                {t("tools.files.open")}
+              </Button>
+            </Link>
+            <a href={`/md/${fileId}`} target="_blank" rel="noreferrer" title={t("tools.editor.fullPage")}>
+              <Button size="sm" variant="ghost" aria-label={t("tools.editor.fullPage")}>
+                <ExternalLink className="size-4" />
+              </Button>
+            </a>
+          </>
+        }
+      />
 
-      <div className="flex items-start gap-8">
+      <div className="flex items-start gap-6">
         {/* the document */}
-        <div className="border-edge bg-surface min-w-0 flex-1 rounded-xl border px-8 py-8 sm:px-12 sm:py-10">
+        <div className="border-edge bg-surface min-w-0 flex-1 rounded-lg border px-4 py-4 sm:px-8 sm:py-6">
           {rendered ? (
             <Suspense fallback={<PageLoader className="py-16" />}>
               <MarkdownDoc content={content} />
             </Suspense>
           ) : (
-            <pre className="text-fg overflow-x-auto font-mono text-[13px] leading-relaxed whitespace-pre-wrap">
+            <pre className="text-fg overflow-x-auto font-mono text-xs leading-relaxed whitespace-pre-wrap">
               {content}
             </pre>
           )}
@@ -99,31 +107,5 @@ export function ToolsMdViewPage() {
         )}
       </div>
     </div>
-  );
-}
-
-function ModeButton({
-  active,
-  onClick,
-  icon: Icon,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1.5 px-2.5 py-1.5 text-[12.5px] transition-colors",
-        active ? "bg-accent-soft text-accent-soft-fg font-medium" : "text-fg-muted hover:text-fg hover:bg-bg-subtle",
-      )}
-    >
-      <Icon className="size-3.5" />
-      {label}
-    </button>
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, Check, LayoutList, Lightbulb } from "lucide-react";
+import { ArrowDown, ArrowUp, Check } from "lucide-react";
 import type { HaDashboardCard, HaEntity } from "@/lib/api";
 import { cn, randomId } from "@/lib/utils";
 import { Button } from "@/ui/button";
@@ -11,7 +11,7 @@ import { PageLoader } from "@/ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { stateLabel } from "./entity-card";
 import { cardLabels, withCardLabels, type CardLabels } from "./card-labels";
-import { useHaEntities } from "./shared";
+import { sentenceCase, useHaEntities } from "./shared";
 
 /** Server-enforced per-card limit, mirrored for instant feedback. */
 const MAX_GROUP_ENTITIES = 50;
@@ -171,13 +171,11 @@ export function CardEditorDialog({
         {step === "type" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <TypeOption
-              icon={Lightbulb}
               title={t("ha.board.dialog.entityType")}
               body={t("ha.board.dialog.entityTypeBody")}
               onClick={() => pickType("entity")}
             />
             <TypeOption
-              icon={LayoutList}
               title={t("ha.board.dialog.groupType")}
               body={t("ha.board.dialog.groupTypeBody")}
               onClick={() => pickType("group")}
@@ -191,7 +189,6 @@ export function CardEditorDialog({
               <Field
                 label={t("ha.board.dialog.groupTitle")}
                 optional={t("common.optional")}
-                hint={t("ha.board.dialog.titleHint")}
               >
                 {(fieldProps) => (
                   <Input
@@ -228,7 +225,7 @@ export function CardEditorDialog({
 
             {type === "group" && selected.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-fg text-[13px] font-medium">
+                <p className="text-fg text-sm font-medium">
                   {t("ha.board.dialog.selectedCount", { count: selected.length })}
                 </p>
                 <ul className="border-edge divide-edge max-h-56 divide-y overflow-y-auto rounded-lg border">
@@ -236,34 +233,34 @@ export function CardEditorDialog({
                     const entity = byId.get(id);
                     const name = entity?.name ?? id;
                     return (
-                      <li key={id} className="flex items-center gap-1.5 py-1.5 pr-2.5 pl-1.5">
+                      <li key={id} className="flex items-center gap-1 py-0.5 pr-1 pl-0.5">
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="size-6 shrink-0"
+                          className="size-7 shrink-0"
                           disabled={index === 0}
                           aria-label={t("ha.board.dialog.moveUp", { name })}
                           onClick={() => moveSelected(index, -1)}
                         >
-                          <ArrowUp className="size-3.5" aria-hidden />
+                          <ArrowUp aria-hidden />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="size-6 shrink-0"
+                          className="size-7 shrink-0"
                           disabled={index === selected.length - 1}
                           aria-label={t("ha.board.dialog.moveDown", { name })}
                           onClick={() => moveSelected(index, 1)}
                         >
-                          <ArrowDown className="size-3.5" aria-hidden />
+                          <ArrowDown aria-hidden />
                         </Button>
                         <span className="min-w-0 flex-1">
                           {entity ? (
                             <>
-                              <span className="text-fg block truncate text-[13px] font-medium">
+                              <span className="text-fg block truncate text-sm">
                                 {entity.name}
                               </span>
-                              <span className="text-fg-subtle block truncate font-mono text-[11px]">
+                              <span className="text-fg-subtle block truncate font-mono text-xs">
                                 {entity.entityId}
                               </span>
                             </>
@@ -278,13 +275,13 @@ export function CardEditorDialog({
                           aria-label={t("ha.board.dialog.renameRow", { name })}
                           maxLength={80}
                           autoComplete="off"
-                          className="h-7 w-36 shrink-0 text-[13px] sm:w-44"
+                          className="w-28 shrink-0 sm:w-44"
                         />
                       </li>
                     );
                   })}
                 </ul>
-                <p className="text-fg-subtle text-[13px]">{t("ha.board.dialog.selectedHint")}</p>
+                <p className="text-fg-muted text-xs">{t("ha.board.dialog.selectedHint")}</p>
               </div>
             )}
 
@@ -315,7 +312,7 @@ export function CardEditorDialog({
             </div>
 
             {domains.length > 1 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1">
                 {domains.map((domain) => {
                   const active = domainFilter.has(domain);
                   return (
@@ -325,13 +322,13 @@ export function CardEditorDialog({
                       onClick={() => toggleDomain(domain)}
                       aria-pressed={active}
                       className={cn(
-                        "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                        "h-7.5 cursor-pointer rounded-md border px-2 text-xs font-medium transition-colors",
                         active
                           ? "bg-accent-soft text-accent-soft-fg border-transparent"
                           : "border-edge text-fg-muted hover:bg-surface-hover hover:text-fg bg-surface",
                       )}
                     >
-                      {domain.replace(/_/g, " ")}
+                      {sentenceCase(domain)}
                     </button>
                   );
                 })}
@@ -361,7 +358,7 @@ export function CardEditorDialog({
                 ))}
               </ul>
               {filtered.length === 0 && missingSelected.length === 0 && (
-                <p className="text-fg-subtle px-4 py-8 text-center text-[13px]">
+                <p className="text-fg-muted px-4 py-8 text-center text-sm">
                   {t("ha.noMatches.title")}
                 </p>
               )}
@@ -379,14 +376,12 @@ export function CardEditorDialog({
   );
 }
 
-/** One of the two step-1 choices: icon tile, name, one-line description. */
+/** One of the two step-1 choices: name and a one-line description. */
 function TypeOption({
-  icon: Icon,
   title,
   body,
   onClick,
 }: {
-  icon: typeof Lightbulb;
   title: string;
   body: string;
   onClick: () => void;
@@ -395,13 +390,10 @@ function TypeOption({
     <button
       type="button"
       onClick={onClick}
-      className="border-edge bg-surface hover:border-accent flex cursor-pointer flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors"
+      className="border-edge bg-surface hover:border-accent flex cursor-pointer flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors"
     >
-      <span className="bg-accent-soft text-accent-soft-fg flex size-9 items-center justify-center rounded-lg">
-        <Icon className="size-4.5" aria-hidden />
-      </span>
-      <span className="text-fg text-sm font-semibold">{title}</span>
-      <span className="text-fg-muted text-[13px]">{body}</span>
+      <span className="text-fg text-sm font-medium">{title}</span>
+      <span className="text-fg-muted text-xs">{body}</span>
     </button>
   );
 }
@@ -427,24 +419,24 @@ function PickerRow({
         onClick={onToggle}
         aria-pressed={checked}
         className={cn(
-          "flex w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left transition-colors",
+          "flex min-h-9 w-full cursor-pointer items-center gap-3 px-3 py-1 text-left transition-colors",
           checked ? "bg-accent-soft/40" : "hover:bg-surface-hover",
         )}
       >
         <span
           aria-hidden
           className={cn(
-            "flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
+            "flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors",
             checked ? "bg-accent border-accent" : "border-edge-strong bg-surface",
           )}
         >
           {checked && <Check className="text-accent-fg size-3" strokeWidth={3} />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="text-fg block truncate text-[13px] font-medium">{name}</span>
-          {sub && <span className="text-fg-subtle block truncate font-mono text-[11px]">{sub}</span>}
+          <span className="text-fg block truncate text-sm">{name}</span>
+          {sub && <span className="text-fg-subtle block truncate font-mono text-xs">{sub}</span>}
         </span>
-        {meta && <span className="text-fg-subtle shrink-0 text-xs">{meta}</span>}
+        {meta && <span className="text-fg-muted shrink-0 text-xs">{meta}</span>}
       </button>
     </li>
   );

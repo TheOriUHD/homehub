@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useLayoutEffect, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDownToLine, ArrowUpFromLine, Network } from "lucide-react";
-import { Badge, StatusDot } from "@/ui/badge";
+import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
+import { StatusText } from "@/ui/badge";
 import { Card } from "@/ui/card";
 import type { TruenasInterfaceTraffic, TruenasTrafficPoint } from "@/lib/api";
 import { formatBps } from "./shared";
@@ -37,7 +37,7 @@ export function TrafficChart({
     return () => ro.disconnect();
   }, []);
 
-  const pad = { left: 8, right: 56, top: 6, bottom: 18 };
+  const pad = { left: 8, right: 64, top: 6, bottom: 18 };
   const plotW = Math.max(width - pad.left - pad.right, 40);
   const plotH = Math.max(height - pad.top - pad.bottom, 60);
 
@@ -124,7 +124,7 @@ export function TrafficChart({
             <text
               x={pad.left + plotW + 6}
               y={tick.y + 3.5}
-              fontSize={10.5}
+              fontSize={12}
               fill="var(--hh-fg-subtle)"
             >
               {tick.label}
@@ -132,8 +132,8 @@ export function TrafficChart({
           </g>
         ))}
 
-        <path d={model.inPath} fill="var(--hh-series-1)" fillOpacity={0.75} />
-        <path d={model.outPath} fill="var(--hh-series-3)" fillOpacity={0.8} />
+        <path d={model.inPath} fill="var(--hh-series-1)" fillOpacity={0.25} stroke="var(--hh-series-1)" strokeWidth={1} />
+        <path d={model.outPath} fill="var(--hh-series-3)" fillOpacity={0.25} stroke="var(--hh-series-3)" strokeWidth={1} />
 
         {/* time axis */}
         {timeTicksOf(model).map((tick, i) => (
@@ -141,7 +141,7 @@ export function TrafficChart({
             key={i}
             x={tick.x}
             y={height - 4}
-            fontSize={10.5}
+            fontSize={12}
             fill="var(--hh-fg-subtle)"
             textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}
           >
@@ -163,23 +163,23 @@ export function TrafficChart({
 
       {hoverPoint && (
         <div
-          className="bg-surface-raised border-edge text-fg pointer-events-none absolute top-1 z-10 rounded-md border px-2.5 py-1.5 text-[11.5px] shadow-sm"
+          className="bg-surface-raised border-edge text-fg shadow-overlay pointer-events-none absolute top-1 z-10 rounded-md border px-2 py-1 text-xs tabular-nums"
           style={{
             left: Math.min(Math.max(model.x(hoverPoint.ts) - 60, 0), width - 150),
           }}
         >
-          <p className="text-fg-subtle">
+          <p className="text-fg-muted">
             {new Date(hoverPoint.ts * 1000).toLocaleTimeString(undefined, {
               hour: "2-digit",
               minute: "2-digit",
             })}
           </p>
           <p>
-            <span className="mr-1 inline-block size-2 rounded-full" style={{ background: "var(--hh-series-1)" }} />
+            <span className="mr-1 inline-block size-2 rounded-sm" style={{ background: "var(--hh-series-1)" }} />
             {inLabel} {formatBps(hoverPoint.inBps)}
           </p>
           <p>
-            <span className="mr-1 inline-block size-2 rounded-full" style={{ background: "var(--hh-series-3)" }} />
+            <span className="mr-1 inline-block size-2 rounded-sm" style={{ background: "var(--hh-series-3)" }} />
             {outLabel} {formatBps(hoverPoint.outBps)}
           </p>
         </div>
@@ -219,40 +219,36 @@ export function TrafficCard({ iface }: { iface: TruenasInterfaceTraffic }) {
   return (
     <Card className="p-4">
       <div className="flex flex-col gap-4 sm:flex-row">
-        <div className="w-full shrink-0 space-y-2.5 sm:w-52">
+        <div className="w-full shrink-0 space-y-2 sm:w-52">
           <div className="flex items-center gap-2">
-            <Network className="text-fg-subtle size-4" />
-            <p className="text-fg text-lg font-semibold tracking-tight">{iface.name}</p>
-            {iface.type !== "PHYSICAL" && (
-              <Badge tone="neutral">{iface.type.toLowerCase()}</Badge>
-            )}
+            <p className="text-fg font-mono text-sm font-medium">{iface.name}</p>
+            {iface.type !== "PHYSICAL" && <span className="text-fg-muted text-xs">{iface.type.toLowerCase()}</span>}
           </div>
 
           {last && (
-            <div className="space-y-1 text-[13px]">
+            <div className="space-y-1 text-sm">
               <p className="flex items-center gap-1.5">
-                <ArrowDownToLine className="size-3.5" style={{ color: "var(--hh-series-1)" }} />
+                <ArrowDownToLine className="size-4" style={{ color: "var(--hh-series-1)" }} />
                 <span className="text-fg-muted">{t("truenas.traffic.in")}</span>
-                <span className="text-fg font-semibold tabular-nums">{formatBps(last.inBps)}</span>
+                <span className="text-fg font-medium tabular-nums">{formatBps(last.inBps)}</span>
               </p>
               <p className="flex items-center gap-1.5">
-                <ArrowUpFromLine className="size-3.5" style={{ color: "var(--hh-series-3)" }} />
+                <ArrowUpFromLine className="size-4" style={{ color: "var(--hh-series-3)" }} />
                 <span className="text-fg-muted">{t("truenas.traffic.out")}</span>
-                <span className="text-fg font-semibold tabular-nums">{formatBps(last.outBps)}</span>
+                <span className="text-fg font-medium tabular-nums">{formatBps(last.outBps)}</span>
               </p>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide">
-            <StatusDot tone={iface.up ? "success" : "danger"} />
-            <span className={iface.up ? "text-success" : "text-danger"}>
-              {iface.up ? t("truenas.traffic.linkUp") : t("truenas.traffic.linkDown")}
-            </span>
-          </div>
+          <StatusText tone={iface.up ? "success" : "danger"} className="text-sm">
+            {iface.up ? t("truenas.traffic.linkUp") : t("truenas.traffic.linkDown")}
+          </StatusText>
 
           {(iface.media || (iface.addresses?.length ?? 0) > 0) && (
-            <p className="text-fg-subtle text-[12px]">
-              {[iface.media, ...(iface.addresses ?? [])].filter(Boolean).join(" · ")}
+            <p className="text-fg-muted flex flex-wrap gap-x-3 font-mono text-xs">
+              {[iface.media, ...(iface.addresses ?? [])].filter(Boolean).map((part) => (
+                <span key={part}>{part}</span>
+              ))}
             </p>
           )}
         </div>
@@ -265,7 +261,7 @@ export function TrafficCard({ iface }: { iface: TruenasInterfaceTraffic }) {
               outLabel={t("truenas.traffic.out")}
             />
           ) : (
-            <div className="text-fg-subtle flex h-[150px] items-center justify-center text-[13px]">
+            <div className="text-fg-muted flex h-[150px] items-center justify-center text-sm">
               {t("truenas.performance.collecting")}
             </div>
           )}

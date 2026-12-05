@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, KeyRound, Laptop } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import {
   api,
   unwrap,
@@ -15,13 +15,15 @@ import { RES } from "@/lib/perms";
 import { formatDateTime, formatRelative } from "@/lib/utils";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge } from "@/ui/badge";
+import { Badge, StatusText } from "@/ui/badge";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { PageHeader } from "@/ui/page-header";
 import { Checkbox, PageLoader, Secret } from "@/ui/misc";
-import { ErrorState } from "@/ui/states";
+import { EmptyState, ErrorState } from "@/ui/states";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { GrantEditor } from "@/components/grant-editor";
 import { useToast } from "@/ui/toast";
 
@@ -97,7 +99,7 @@ export function UserDetailPage() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast("success", t("common.save"), undefined);
+      toast("success", t("users.detail.saved"));
     },
     onError: (err) => toast("error", isApiError(err) ? err.message : t("common.unknownError")),
   });
@@ -165,35 +167,36 @@ export function UserDetailPage() {
   const u = user.data!;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link to="/admin/users" className="text-fg-subtle hover:text-fg mb-3 inline-flex items-center gap-1.5 text-[13px] transition-colors">
-          <ArrowLeft className="size-3.5" />
-          {t("users.title")}
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="bg-accent-soft text-accent-soft-fg flex size-11 items-center justify-center rounded-full text-base font-semibold">
-            {u.displayName.slice(0, 1).toUpperCase()}
-          </span>
-          <div>
-            <h1 className="text-fg flex items-center gap-2 text-xl font-semibold tracking-tight">
-              {u.displayName}
-              {isSelf && <Badge tone="accent">{t("common.you")}</Badge>}
-              <Badge tone={u.status === "active" ? "success" : "neutral"}>
-                {u.status === "active" ? t("users.statusActive") : t("users.statusDisabled")}
-              </Badge>
-            </h1>
-            <p className="text-fg-muted text-sm">
-              {u.username} · {t("users.columns.lastLogin")}: {formatRelative(u.lastLoginAt)}
-            </p>
-          </div>
-          {canConfigure && dirty && (
-            <Button variant="primary" className="ml-auto" loading={save.isPending} onClick={() => save.mutate()}>
-              {t("common.save")}
+    <div className="space-y-4">
+      <PageHeader
+        leading={
+          <Link
+            to="/admin/users"
+            aria-label={t("users.title")}
+            className="interactive-muted flex size-8 shrink-0 items-center justify-center"
+          >
+            <ArrowLeft className="size-4" />
+          </Link>
+        }
+        title={
+          <>
+            {u.displayName}
+            {isSelf && <Badge>{t("common.you")}</Badge>}
+            <StatusText tone={u.status === "active" ? "success" : "neutral"} className="text-sm font-normal">
+              {u.status === "active" ? t("users.statusActive") : t("users.statusDisabled")}
+            </StatusText>
+          </>
+        }
+        context={`${u.username} · ${t("users.columns.lastLogin")}: ${formatRelative(u.lastLoginAt)}`}
+        actions={
+          canConfigure &&
+          dirty && (
+            <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
+              {t("users.detail.saveChanges")}
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
@@ -258,15 +261,7 @@ export function UserDetailPage() {
         <div className="space-y-4">
           {canConfigure && (
             <Card>
-              <CardHeader
-                title={
-                  <span className="flex items-center gap-2">
-                    <KeyRound className="text-fg-subtle size-4" />
-                    {t("users.detail.resetAccess")}
-                  </span>
-                }
-                description={t("users.detail.resetIntro")}
-              />
+              <CardHeader title={t("users.detail.resetAccess")} description={t("users.detail.resetIntro")} />
               <CardBody className="space-y-3">
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -297,12 +292,7 @@ export function UserDetailPage() {
 
           <Card>
             <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  <Laptop className="text-fg-subtle size-4" />
-                  {t("users.detail.sessions")}
-                </span>
-              }
+              title={t("users.detail.sessions")}
               actions={
                 canConfigure && (sessions.data?.length ?? 0) > 0 ? (
                   <Button size="sm" variant="danger-ghost" loading={revokeSessions.isPending} onClick={() => revokeSessions.mutate()}>
@@ -311,21 +301,32 @@ export function UserDetailPage() {
                 ) : undefined
               }
             />
-            <CardBody className="px-0 py-0">
-              {(sessions.data ?? []).length === 0 ? (
-                <p className="text-fg-subtle px-5 py-6 text-center text-[13px]">{t("common.none")}</p>
-              ) : (
-                <ul>
+            {(sessions.data ?? []).length === 0 ? (
+              <EmptyState title={t("users.detail.noSessions")} />
+            ) : (
+              <Table className="table-fixed">
+                <THead>
+                  <TR>
+                    <TH className="w-36">{t("audit.columns.ip")}</TH>
+                    <TH className="hidden sm:table-cell">{t("users.detail.client")}</TH>
+                    <TH className="w-32 text-right">{t("users.detail.lastActive")}</TH>
+                  </TR>
+                </THead>
+                <TBody>
                   {(sessions.data ?? []).map((sess) => (
-                    <li key={sess.id} className="border-edge border-b px-5 py-3 text-[13px] last:border-b-0">
-                      <p className="text-fg font-medium">{sess.ip || "—"}</p>
-                      <p className="text-fg-subtle truncate text-xs">{sess.userAgent || "—"}</p>
-                      <p className="text-fg-subtle text-xs">{t("account.sessionSeen", { when: formatRelative(sess.lastSeenAt) })}</p>
-                    </li>
+                    <TR key={sess.id}>
+                      <TD className="truncate font-mono text-xs">{sess.ip || "-"}</TD>
+                      <TD className="text-fg-muted hidden truncate text-xs sm:table-cell" title={sess.userAgent}>
+                        {sess.userAgent || "-"}
+                      </TD>
+                      <TD className="text-fg-muted text-right text-xs whitespace-nowrap">
+                        {formatRelative(sess.lastSeenAt)}
+                      </TD>
+                    </TR>
                   ))}
-                </ul>
-              )}
-            </CardBody>
+                </TBody>
+              </Table>
+            )}
           </Card>
 
           {(canConfigure || canDelete) && !isSelf && (
@@ -380,7 +381,7 @@ export function UserDetailPage() {
         onOpenChange={setDeleteOpen}
         title={t("users.detail.deleteConfirmTitle", { username: u.username })}
         body={t("users.detail.deleteConfirmBody")}
-        confirmLabel={t("common.delete")}
+        confirmLabel={t("users.detail.deleteUser")}
         loading={remove.isPending}
         onConfirm={() => remove.mutate()}
       />

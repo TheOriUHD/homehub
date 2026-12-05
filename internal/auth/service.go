@@ -64,10 +64,21 @@ type Service struct {
 	state       *stateStore
 	ipLimiter   *keyedLimiter
 	userLimiter *keyedLimiter
+	throttle    *loginThrottle
+	conns       *liveConns
 
 	// dummyHash equalizes timing between "unknown user" and "wrong password".
 	dummyHash string
+
+	setup *SetupGate
 }
+
+// UseSetupGate installs the first-run setup token gate. Called once during
+// wiring.
+func (s *Service) UseSetupGate(g *SetupGate) { s.setup = g }
+
+// SetupGate returns the first-run setup token gate.
+func (s *Service) SetupGate() *SetupGate { return s.setup }
 
 func New(st *store.Store, v *vault.Vault, aud *audit.Service, set *settings.Service, logger *slog.Logger) *Service {
 	dummy, err := HashPassword(uuid.NewString())
@@ -83,6 +94,8 @@ func New(st *store.Store, v *vault.Vault, aud *audit.Service, set *settings.Serv
 		state:       newStateStore(),
 		ipLimiter:   newKeyedLimiter(30, 15),
 		userLimiter: newKeyedLimiter(10, 5),
+		throttle:    newLoginThrottle(),
+		conns:       &liveConns{bySession: map[uuid.UUID]map[uint64]trackedConn{}},
 		dummyHash:   dummy,
 	}
 }
@@ -108,16 +121,36 @@ type pendingMFA struct {
 
 // PasswordLogin verifies the first factor and either issues a session or
 // opens a pending MFA challenge.
+//
+// Brute-force protection never refuses one client because of another: the
+// per-username token bucket and the lockout are keyed on username AND client
+// IP, the per-IP bucket on the IP alone, and failures from everywhere only
+// slow attempts for a username down (see loginThrottle).
 func (s *Service) PasswordLogin(ctx context.Context, username, password, ip, userAgent string) (*LoginOutcome, error) {
-	if !s.ipLimiter.Allow("ip:"+ip) || !s.userLimiter.Allow("user:"+username) {
+	if !s.ipLimiter.Allow("ip:"+ip) || !s.userLimiter.Allow("user:"+pairKey(username, ip)) {
 		return nil, ErrRateLimited
 	}
-
 	actor := audit.Actor{Kind: "user", Name: username, IP: ip}
+	lockedUntil, delay := s.throttle.check(username, ip)
+	if !lockedUntil.IsZero() {
+		s.audit.Log(ctx, actor, "auth.login", "", audit.OutcomeFailure, map[string]any{"reason": "locked"})
+		return nil, &LockedError{Until: lockedUntil}
+	}
+	if delay > 0 {
+		select {
+		case <-time.After(delay):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+
 	user, err := s.store.GetUserByUsername(ctx, username)
 	if err != nil {
 		if err == store.ErrNotFound {
 			_, _ = VerifyPassword(password, s.dummyHash)
+			// Throttled like a real account, so the lock/delay behaviour
+			// doesn't reveal which usernames exist.
+			s.throttle.fail(username, ip)
 			s.audit.Log(ctx, actor, "auth.login", "", audit.OutcomeFailure, map[string]any{"reason": "unknown_user"})
 			return nil, ErrInvalidCredentials
 		}
@@ -128,12 +161,9 @@ func (s *Service) PasswordLogin(ctx context.Context, username, password, ip, use
 
 	if user.Status != "active" || user.PasswordHash == nil {
 		_, _ = VerifyPassword(password, s.dummyHash)
+		s.throttle.fail(username, ip)
 		s.audit.Log(ctx, actor, "auth.login", "", audit.OutcomeFailure, map[string]any{"reason": "inactive"})
 		return nil, ErrInvalidCredentials
-	}
-	if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
-		s.audit.Log(ctx, actor, "auth.login", "", audit.OutcomeFailure, map[string]any{"reason": "locked"})
-		return nil, &LockedError{Until: *user.LockedUntil}
 	}
 
 	ok, err := VerifyPassword(password, *user.PasswordHash)
@@ -141,16 +171,19 @@ func (s *Service) PasswordLogin(ctx context.Context, username, password, ip, use
 		return nil, err
 	}
 	if !ok {
-		count, lockedUntil, ferr := s.store.RecordLoginFailure(ctx, user.ID, lockoutThreshold, lockoutBase, lockoutMax)
+		// The account-wide counter is kept for visibility only; it no longer
+		// locks the account (that was the remote lock-out lever).
+		count, ferr := s.store.CountLoginFailure(ctx, user.ID)
 		if ferr != nil {
 			s.logger.Error("record login failure", "error", ferr)
 		}
 		s.audit.Log(ctx, actor, "auth.login", "", audit.OutcomeFailure, map[string]any{"reason": "bad_password", "failures": count})
-		if lockedUntil != nil && lockedUntil.After(time.Now()) {
-			return nil, &LockedError{Until: *lockedUntil}
+		if until := s.throttle.fail(username, ip); until.After(time.Now()) {
+			return nil, &LockedError{Until: until}
 		}
 		return nil, ErrInvalidCredentials
 	}
+	s.throttle.succeed(username, ip)
 
 	methods, mfaRequired, err := s.mfaMethods(ctx, user.ID)
 	if err != nil {
@@ -267,7 +300,7 @@ func (s *Service) CompleteRecovery(ctx context.Context, mfaToken, code, ip, user
 	if err != nil {
 		return nil, ErrMFAExpired
 	}
-	used, err := s.store.ConsumeRecoveryCode(ctx, user.ID, HashToken(normalizeRecoveryCode(code)))
+	used, err := s.consumeRecoveryCode(ctx, user.ID, code)
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +337,8 @@ func (s *Service) IssueSession(ctx context.Context, userID uuid.UUID, ip, userAg
 	if err != nil {
 		return "", nil, err
 	}
-	sess, err := s.store.CreateSession(ctx, userID, hash, time.Now().Add(s.settings.SessionTTL(ctx)), ip, userAgent)
+	now := time.Now()
+	sess, err := s.store.CreateSession(ctx, userID, hash, sessionExpiry(now, now, s.settings.SessionTTL(ctx)), ip, userAgent)
 	if err != nil {
 		return "", nil, err
 	}
@@ -312,23 +346,33 @@ func (s *Service) IssueSession(ctx context.Context, userID uuid.UUID, ip, userAg
 }
 
 // ValidateSession resolves a presented token to a live session and user,
-// refreshing the rolling expiry at most once a minute.
+// refreshing the rolling expiry at most once a minute but never past the
+// absolute lifetime cap.
 func (s *Service) ValidateSession(ctx context.Context, token, ip string) (*store.Session, *store.User, error) {
 	sess, user, err := s.store.SessionByTokenHash(ctx, HashToken(token))
 	if err != nil {
 		return nil, nil, err
 	}
-	if time.Since(sess.LastSeenAt) > time.Minute {
-		if terr := s.store.TouchSession(ctx, sess.ID, ip, time.Now().Add(s.settings.SessionTTL(ctx))); terr != nil {
+	now := time.Now()
+	if now.Sub(sess.CreatedAt) > sessionMaxLifetime {
+		// Sessions issued before the cap existed can carry a later
+		// expires_at; end them here rather than trusting the column.
+		if rerr := s.RevokeSession(ctx, sess.ID); rerr != nil && rerr != store.ErrNotFound {
+			s.logger.Warn("revoke over-age session", "error", rerr)
+		}
+		return nil, nil, store.ErrNotFound
+	}
+	if now.Sub(sess.LastSeenAt) > time.Minute {
+		if terr := s.store.TouchSession(ctx, sess.ID, ip, sessionExpiry(sess.CreatedAt, now, s.settings.SessionTTL(ctx))); terr != nil {
 			s.logger.Warn("touch session", "error", terr)
 		}
 	}
 	return sess, user, nil
 }
 
-// Logout revokes the current session.
+// Logout revokes the current session and closes the sockets it opened.
 func (s *Service) Logout(ctx context.Context, sessionID uuid.UUID, actor audit.Actor) {
-	if err := s.store.RevokeSession(ctx, sessionID); err != nil && err != store.ErrNotFound {
+	if err := s.RevokeSession(ctx, sessionID); err != nil && err != store.ErrNotFound {
 		s.logger.Error("revoke session", "error", err)
 	}
 	s.audit.Log(ctx, actor, "auth.logout", "", audit.OutcomeSuccess, nil)
@@ -358,7 +402,7 @@ func (s *Service) ChangePassword(ctx context.Context, user *store.User, currentS
 	if err := s.store.SetUserPassword(ctx, user.ID, hash, false); err != nil {
 		return err
 	}
-	if _, err := s.store.RevokeUserSessions(ctx, user.ID, &currentSessionID); err != nil {
+	if _, err := s.RevokeUserSessions(ctx, user.ID, &currentSessionID); err != nil {
 		s.logger.Error("revoke other sessions after password change", "error", err)
 	}
 	s.audit.Log(ctx, actor, "auth.password_change", "", audit.OutcomeSuccess, nil)
@@ -456,13 +500,32 @@ func (s *Service) issueRecoveryCodes(ctx context.Context, userID uuid.UUID) ([]s
 		if err != nil {
 			return nil, err
 		}
+		hash, err := hashRecoveryCode(code)
+		if err != nil {
+			return nil, err
+		}
 		codes = append(codes, code)
-		hashes = append(hashes, HashToken(normalizeRecoveryCode(code)))
+		hashes = append(hashes, hash)
 	}
 	if err := s.store.ReplaceRecoveryCodes(ctx, userID, hashes); err != nil {
 		return nil, err
 	}
 	return codes, nil
+}
+
+// consumeRecoveryCode finds the unused code matching the presented one (new
+// salted or legacy format) and claims it.
+func (s *Service) consumeRecoveryCode(ctx context.Context, userID uuid.UUID, code string) (bool, error) {
+	unused, err := s.store.ListUnusedRecoveryCodes(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	for _, c := range unused {
+		if recoveryCodeMatches(c.CodeHash, code) {
+			return s.store.ClaimRecoveryCode(ctx, userID, c.ID)
+		}
+	}
+	return false, nil
 }
 
 // confirmPassword re-authenticates a sensitive action with the account
@@ -482,16 +545,6 @@ func (s *Service) confirmPassword(user *store.User, password string) error {
 		return ErrInvalidCredentials
 	}
 	return nil
-}
-
-func normalizeRecoveryCode(code string) string {
-	out := make([]byte, 0, len(code))
-	for _, c := range code {
-		if c >= '0' && c <= '9' {
-			out = append(out, byte(c))
-		}
-	}
-	return string(out)
 }
 
 // TOTPEnabled reports whether a user has confirmed TOTP.

@@ -1,0 +1,43 @@
+{
+  "apps": {
+    "label": "Apps",
+    "systems": "Systems",
+    "protect": "Protect",
+    "home": "Home",
+    "network": "Network"
+  },
+  "rail": {
+    "label": "Pages",
+    "dashboard": "Dashboard",
+    "devices": "Devices",
+    "workloads": "Workloads",
+    "health": "Health",
+    "updates": "Updates",
+    "history": "History",
+    "tools": "Utilities",
+    "backups": "Backups",
+    "assistant": "Assistant",
+    "liveView": "Live View",
+    "detections": "Detections",
+    "cameras": "Cameras",
+    "playback": "Playback",
+    "timeline": "Timeline",
+    "homeAssistant": "Home Assistant",
+    "calendar": "Calendar",
+    "printer": "3D Printer",
+    "minecraft": "Minecraft",
+    "gameServers": "Game Servers",
+    "settings": "Settings",
+    "logs": "Logs",
+    "alarms": "Alarm Manager",
+    "integrations": "Integrations",
+    "admins": "Admins",
+    "topology": "Topology",
+    "ports": "Ports",
+    "clients": "Client Devices",
+    "networks": "Networks",
+    "events": "Events",
+    "more": "More",
+    "console": "Console"
+  }
+}

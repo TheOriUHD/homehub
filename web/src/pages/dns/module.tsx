@@ -8,6 +8,7 @@ import { useLiveInvalidate } from "@/lib/live";
 import { cn } from "@/lib/utils";
 import { Card } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState, ErrorState } from "@/ui/states";
 
 /** Product names are not translated, matching "Proxmox VE" / "Docker". */
@@ -57,11 +58,10 @@ export function DnsModulePage() {
         <EmptyState
           icon={ShieldCheck}
           title={t("dns.empty.title")}
-          body={t("dns.empty.body")}
           action={
             can("system/integrations", "configure") ? (
-              <Link to="/systems" className="text-accent text-[13px] font-medium hover:underline">
-                {t("dns.empty.action")} →
+              <Link to="/systems" className="text-accent text-sm hover:underline">
+                {t("dns.empty.action")}
               </Link>
             ) : undefined
           }
@@ -82,18 +82,8 @@ export function DnsModulePage() {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <ShieldCheck className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("dns.title")}</h1>
-          <p className="text-fg-muted text-sm">
-            {t("dns.instancesSummary", { online, total: list.length })}
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title={t("dns.title")} context={t("dns.instancesSummary", { online, total: list.length })} />
 
       <nav className="border-edge no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b">
         {tabs.map((tab) => {
@@ -103,7 +93,7 @@ export function DnsModulePage() {
               key={tab.to}
               to={tab.to}
               className={cn(
-                "-mb-px shrink-0 border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
+                "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 active
                   ? "border-accent text-fg"
                   : "text-fg-muted hover:text-fg border-transparent",

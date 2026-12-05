@@ -83,7 +83,7 @@ func TestProjectionKeepsWhatItIsFor(t *testing.T) {
 		"[fd00::1]:9000", // IPv6 survives verbatim; splitting it is the parser's job
 	} {
 		if !strings.Contains(got, want) {
-			t.Errorf("projection dropped %q, which HomeHub needs", want)
+			t.Errorf("projection dropped %q, which devtracker needs", want)
 		}
 	}
 }
@@ -107,7 +107,7 @@ func TestProjectionReducesDynamicUpstreamsToPresence(t *testing.T) {
 	if strings.Contains(got, "do-not-send") {
 		t.Error("dynamic_upstreams contents were sent")
 	}
-	// Presence must survive, so HomeHub can still say "cannot be resolved".
+	// Presence must survive, so devtracker can still say "cannot be resolved".
 	if !strings.Contains(got, "dynamic_upstreams") {
 		t.Error("dynamic_upstreams presence was lost")
 	}

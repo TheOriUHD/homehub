@@ -1,23 +1,14 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  CalendarClock,
-  Fingerprint,
-  Globe,
-  Link2,
-  Lock,
-  ScrollText,
-  ShieldAlert,
-  ShieldCheck,
-  ShieldX,
-} from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { AlertTriangle, CalendarClock, Fingerprint, Globe } from "lucide-react";
 import { api, isApiError, unwrap, type ApiSchemas } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { CopyIconButton, ResultRow, ToolCard } from "../kit";
 
@@ -56,14 +47,15 @@ function commonName(dn: string): string {
 
 /** Colour for the big counter and its accents, per the <14 / <30 thresholds. */
 function daysAccent(days: number, expired: boolean): string {
-  if (expired || days < 0 || days < 14) return "text-red-400";
-  if (days < 30) return "text-amber-400";
-  return "text-emerald-400";
+  if (expired || days < 0 || days < 14) return "text-danger";
+  if (days < 30) return "text-warning";
+  return "text-success";
 }
 
 // ---- component ------------------------------------------------------------
 
 export default function Tool() {
+  const { t } = useTranslation();
   const [host, setHost] = useState("");
   const [port, setPort] = useState("");
   const [touched, setTouched] = useState(false);
@@ -71,11 +63,11 @@ export default function Tool() {
   const portError = useMemo(() => {
     const raw = port.trim();
     if (raw === "") return null;
-    if (!/^\d+$/.test(raw)) return "Port must be a whole number.";
+    if (!/^\d+$/.test(raw)) return t("tools.utility.ssl.errorPortNumber");
     const n = Number(raw);
-    if (n < 1 || n > 65535) return "Port must be between 1 and 65535.";
+    if (n < 1 || n > 65535) return t("tools.utility.ssl.errorPortRange");
     return null;
-  }, [port]);
+  }, [port, t]);
 
   const toast = useToast();
 
@@ -105,25 +97,19 @@ export default function Tool() {
   return (
     <div className="space-y-4">
       <ToolCard
-        title={
-          <span className="flex items-center gap-2">
-            <Lock className="text-fg-muted size-4" />
-            Host
-          </span>
-        }
+        title={t("tools.utility.ssl.host")}
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
-          className="flex flex-col gap-3 sm:flex-row sm:items-end"
+          className="flex flex-col gap-3 sm:flex-row sm:items-start"
         >
           <div className="min-w-0 flex-1">
             <Field
-              label="Hostname or IP"
-              error={touched && !host.trim() ? "Enter a host to check." : null}
-              hint="A domain or address that speaks TLS, e.g. github.com."
+              label={t("tools.utility.ssl.hostLabel")}
+              error={touched && !host.trim() ? t("tools.utility.ssl.errorHost") : null}
             >
               {(p) => (
                 <Input
@@ -141,7 +127,7 @@ export default function Tool() {
             </Field>
           </div>
           <div className="sm:w-32">
-            <Field label="Port" optional="443" error={touched ? portError : null}>
+            <Field label={t("tools.utility.ssl.port")} optional="443" error={touched ? portError : null}>
               {(p) => (
                 <Input
                   {...p}
@@ -156,19 +142,19 @@ export default function Tool() {
               )}
             </Field>
           </div>
-          <Button type="submit" variant="primary" loading={mutation.isPending} className="h-8.5 shrink-0 px-4">
-            {mutation.isPending ? "Checking…" : "Check"}
+          <Button type="submit" variant="primary" loading={mutation.isPending} className="sm:mt-6">
+            {mutation.isPending ? t("tools.utility.ssl.checking") : t("tools.utility.ssl.check")}
           </Button>
         </form>
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-fg-subtle mr-1 text-[12px]">Try</span>
+          <span className="text-fg-muted mr-1 text-xs">{t("tools.utility.ssl.examples")}</span>
           {EXAMPLES.map((h) => (
             <Button
               key={h}
               size="sm"
               variant="ghost"
-              className="font-mono text-[12px]"
+              className="font-mono text-xs"
               disabled={mutation.isPending}
               onClick={() => runExample(h)}
             >
@@ -180,10 +166,10 @@ export default function Tool() {
 
       {connectError && !mutation.isPending && (
         <ToolCard>
-          <div className="flex items-start gap-2.5 text-[13px]">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-400" />
+          <div className="flex items-start gap-2.5 text-sm">
+            <AlertTriangle className="text-danger mt-0.5 size-4 shrink-0" />
             <div className="min-w-0">
-              <p className="text-fg font-medium">Could not complete the TLS check</p>
+              <p className="text-fg font-medium">{t("tools.utility.ssl.connectFailed")}</p>
               <p className="text-fg-muted mt-0.5">{connectError}</p>
             </div>
           </div>
@@ -198,22 +184,26 @@ export default function Tool() {
 // ---- results --------------------------------------------------------------
 
 function Results({ r }: { r: SSLResult }) {
+  const { t } = useTranslation();
   const expired = r.expired || r.daysRemaining < 0;
   const ok = r.valid && !expired;
 
   const status = ok
-    ? { label: "Valid", tone: "success" as const, Icon: ShieldCheck, cls: "text-emerald-400" }
+    ? { id: "valid", label: "Valid", tone: "success" as const }
     : expired
-      ? { label: "Expired", tone: "danger" as const, Icon: ShieldAlert, cls: "text-red-400" }
-      : { label: "Invalid", tone: "danger" as const, Icon: ShieldX, cls: "text-red-400" };
+      ? { id: "expired", label: "Expired", tone: "danger" as const }
+      : { id: "invalid", label: "Invalid", tone: "danger" as const };
 
   const counterCls = daysAccent(r.daysRemaining, expired);
   const daysLabel =
-    r.daysRemaining < 0 ? `expired ${Math.abs(r.daysRemaining)} day${Math.abs(r.daysRemaining) === 1 ? "" : "s"} ago` : "days remaining";
+    r.daysRemaining < 0
+      ? t("tools.utility.ssl.expiredAgo", { count: Math.abs(r.daysRemaining) })
+      : t("tools.utility.ssl.daysRemaining");
 
   const leaf = r.leaf;
   const sans = leaf.dnsNames ?? [];
 
+  // The copied summary stays in fixed English, like a config snippet.
   const summary = [
     ["Host", `${r.host}:${r.port}`],
     ["Status", status.label],
@@ -236,41 +226,36 @@ function Results({ r }: { r: SSLResult }) {
       {/* Status header ---------------------------------------------------- */}
       <ToolCard>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <status.Icon className={cn("size-9 shrink-0", status.cls)} />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={status.tone} className="px-2.5 py-1 text-[13px]">
-                  {status.label}
-                </Badge>
-                <span className="text-fg flex items-center gap-1.5 font-mono text-[15px] font-semibold">
-                  <Globe className="text-fg-subtle size-4" />
-                  {r.host}
-                  <span className="text-fg-subtle">:{r.port}</span>
-                </span>
-              </div>
-              <p className="text-fg-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px]">
-                <span>{r.tlsVersion}</span>
-                <span className="text-fg-subtle">·</span>
-                <span className="font-mono">{r.cipher}</span>
-              </p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={status.tone}>{t(`tools.utility.ssl.status.${status.id}`)}</Badge>
+              <span className="text-fg flex items-center gap-1.5 font-mono text-sm font-semibold">
+                <Globe className="text-fg-subtle size-4" />
+                {r.host}
+                <span className="text-fg-subtle">:{r.port}</span>
+              </span>
             </div>
+            <p className="text-fg-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+              <span>{r.tlsVersion}</span>
+              <span className="text-fg-subtle">·</span>
+              <span className="font-mono">{r.cipher}</span>
+            </p>
           </div>
 
           <div className="text-right">
-            <div className={cn("font-mono text-[34px] leading-none font-bold tabular-nums", counterCls)}>
+            <div className={cn("text-base font-semibold tabular-nums", counterCls)}>
               {r.daysRemaining}
             </div>
-            <div className="text-fg-subtle mt-1 text-[12px]">{daysLabel}</div>
+            <div className="text-fg-muted text-xs">{daysLabel}</div>
           </div>
         </div>
 
         {!r.valid && r.validationError && (
-          <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-[13px]">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-400" />
+          <div className="bg-danger-soft mt-3 flex items-start gap-2 rounded-md px-3 py-2 text-sm">
+            <AlertTriangle className="text-danger mt-0.5 size-4 shrink-0" />
             <div className="min-w-0">
-              <p className="text-fg font-medium">Validation failed</p>
-              <p className="text-fg-muted mt-0.5 break-words">{r.validationError}</p>
+              <p className="text-fg font-medium">{t("tools.utility.ssl.validationFailed")}</p>
+              <p className="text-fg-muted break-words">{r.validationError}</p>
             </div>
           </div>
         )}
@@ -278,47 +263,41 @@ function Results({ r }: { r: SSLResult }) {
 
       {/* Leaf certificate ------------------------------------------------- */}
       <ToolCard
-        title={
-          <span className="flex items-center gap-2">
-            <ScrollText className="text-fg-muted size-4" />
-            Certificate
-          </span>
-        }
-        right={<CopyIconButton value={summary} label="Copy all details" />}
+        title={t("tools.utility.ssl.certificate")}
+        right={<CopyIconButton value={summary} label={t("tools.utility.ssl.copyDetails")} />}
       >
         <div className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
-          <ResultRow label="Subject" value={leaf.subject} />
-          <ResultRow label="Issuer" value={leaf.issuer} />
-          <ResultRow label="Valid from" value={fmtDate(leaf.notBefore)} />
-          <ResultRow label="Valid until" value={fmtDate(leaf.notAfter)} />
-          <ResultRow label="Days remaining" value={String(r.daysRemaining)} />
-          <ResultRow label="Serial" value={leaf.serial} />
-          <ResultRow label="Signature algorithm" value={leaf.sigAlgo} />
-          <ResultRow label="TLS version" value={r.tlsVersion} />
-          <ResultRow label="Cipher" value={r.cipher} />
+          <ResultRow label={t("tools.utility.ssl.subject")} value={leaf.subject} />
+          <ResultRow label={t("tools.utility.ssl.issuer")} value={leaf.issuer} />
+          <ResultRow label={t("tools.utility.ssl.validFrom")} value={fmtDate(leaf.notBefore)} />
+          <ResultRow label={t("tools.utility.ssl.validUntil")} value={fmtDate(leaf.notAfter)} />
+          <ResultRow label={t("tools.utility.ssl.daysRemainingLabel")} value={String(r.daysRemaining)} />
+          <ResultRow label={t("tools.utility.ssl.serial")} value={leaf.serial} />
+          <ResultRow label={t("tools.utility.ssl.sigAlgo")} value={leaf.sigAlgo} />
+          <ResultRow label={t("tools.utility.ssl.tlsVersion")} value={r.tlsVersion} />
+          <ResultRow label={t("tools.utility.ssl.cipher")} value={r.cipher} />
         </div>
 
         <div className="border-edge mt-3 border-t pt-3">
           <div className="mb-2 flex items-center gap-2">
-            <span className="text-fg-subtle flex items-center gap-1.5 text-[12.5px]">
-              <Fingerprint className="size-3.5" />
-              Subject alternative names
+            <span className="text-fg-muted flex items-center gap-1.5 text-xs">
+              <Fingerprint className="size-4" />
+              {t("tools.utility.ssl.sans")} ({sans.length})
             </span>
-            <span className="text-fg-subtle text-[12px]">({sans.length})</span>
             <span className="flex-1" />
-            {sans.length > 0 && <CopyIconButton value={sans.join("\n")} label="Copy all SANs" />}
+            {sans.length > 0 && <CopyIconButton value={sans.join("\n")} label={t("tools.utility.ssl.copySans")} />}
           </div>
           {sans.length === 0 ? (
-            <p className="text-fg-subtle text-[12.5px]">No subject alternative names presented.</p>
+            <p className="text-fg-muted text-xs">{t("tools.utility.ssl.noSans")}</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {sans.map((name) => (
                 <span
                   key={name}
-                  className="border-edge bg-bg-subtle text-fg inline-flex items-center gap-1 rounded-md border py-0.5 pr-1 pl-2 font-mono text-[12px]"
+                  className="border-edge bg-bg-subtle text-fg inline-flex h-6 items-center gap-1 rounded-sm border pr-0.5 pl-1.5 font-mono text-xs"
                 >
                   {name}
-                  <CopyIconButton value={name} label={`Copy ${name}`} className="p-0.5" />
+                  <CopyIconButton value={name} label={t("tools.utility.ssl.copyName", { name })} className="size-5" />
                 </span>
               ))}
             </div>
@@ -328,22 +307,31 @@ function Results({ r }: { r: SSLResult }) {
 
       {/* Chain ------------------------------------------------------------ */}
       <ToolCard
-        title={
-          <span className="flex items-center gap-2">
-            <Link2 className="text-fg-muted size-4" />
-            Chain
-          </span>
-        }
-        right={<span className="text-fg-subtle text-[12px]">{r.chain.length} certificate{r.chain.length === 1 ? "" : "s"}</span>}
+        title={t("tools.utility.ssl.chain")}
+        right={<span className="text-fg-muted text-xs">{t("tools.utility.ssl.certCount", { count: r.chain.length })}</span>}
+        className="overflow-hidden"
       >
         {r.chain.length === 0 ? (
-          <p className="text-fg-subtle text-[12.5px]">The server presented no chain certificates.</p>
+          <p className="text-fg-muted text-xs">{t("tools.utility.ssl.noChain")}</p>
         ) : (
-          <ol className="space-y-2">
-            {r.chain.map((cert, i) => (
-              <ChainRow key={`${cert.serial}-${i}`} cert={cert} index={i} last={i === r.chain.length - 1} total={r.chain.length} />
-            ))}
-          </ol>
+          <div className="border-edge -mx-4 -mb-4 border-t">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>#</TH>
+                  <TH>{t("tools.utility.ssl.role")}</TH>
+                  <TH>{t("tools.utility.ssl.subject")}</TH>
+                  <TH>{t("tools.utility.ssl.issuer")}</TH>
+                  <TH>{t("tools.utility.ssl.validUntil")}</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {r.chain.map((cert, i) => (
+                  <ChainRow key={`${cert.serial}-${i}`} cert={cert} index={i} last={i === r.chain.length - 1} total={r.chain.length} />
+                ))}
+              </TBody>
+            </Table>
+          </div>
         )}
       </ToolCard>
     </>
@@ -351,43 +339,48 @@ function Results({ r }: { r: SSLResult }) {
 }
 
 function ChainRow({ cert, index, last, total }: { cert: CertInfo; index: number; last: boolean; total: number }) {
-  const role: { label: string; tone: Parameters<typeof Badge>[0]["tone"] } =
+  const { t } = useTranslation();
+  const role: { id: string; tone: "warning" | "neutral" } =
     total === 1
-      ? { label: "Leaf · self-signed", tone: "warning" }
+      ? { id: "selfSigned", tone: "warning" }
       : index === 0
-        ? { label: "Leaf", tone: "accent" }
+        ? { id: "leaf", tone: "neutral" }
         : last
-          ? { label: "Root", tone: "neutral" }
-          : { label: "Intermediate", tone: "info" };
+          ? { id: "root", tone: "neutral" }
+          : { id: "intermediate", tone: "neutral" };
 
   return (
-    <li className="border-edge bg-bg-subtle relative rounded-lg border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-fg-subtle font-mono text-[11px]">#{index + 1}</span>
-        <Badge tone={role.tone}>{role.label}</Badge>
-        {cert.isCA && <Badge tone="neutral">CA</Badge>}
-        <span className="flex-1" />
-        <span className="text-fg-subtle flex items-center gap-1 text-[12px]">
-          <CalendarClock className="size-3.5" />
+    <TR>
+      <TD className="text-fg-muted font-mono text-xs">{index + 1}</TD>
+      <TD>
+        <span className="flex items-center gap-1.5">
+          <Badge tone={role.tone}>{t(`tools.utility.ssl.roles.${role.id}`)}</Badge>
+          {cert.isCA && <Badge>CA</Badge>}
+        </span>
+      </TD>
+      <TD className="max-w-64">
+        <NameCell value={commonName(cert.subject)} full={cert.subject} label={t("tools.utility.ssl.copySubject")} />
+      </TD>
+      <TD className="max-w-64">
+        <NameCell value={commonName(cert.issuer)} full={cert.issuer} label={t("tools.utility.ssl.copyIssuer")} />
+      </TD>
+      <TD className="text-fg-muted text-xs whitespace-nowrap">
+        <span className="flex items-center gap-1">
+          <CalendarClock className="size-4" />
           {fmtDate(cert.notAfter)}
         </span>
-      </div>
-      <div className="mt-2 space-y-0.5">
-        <NameLine label="Subject" value={commonName(cert.subject)} full={cert.subject} />
-        <NameLine label="Issuer" value={commonName(cert.issuer)} full={cert.issuer} />
-      </div>
-    </li>
+      </TD>
+    </TR>
   );
 }
 
-function NameLine({ label, value, full }: { label: string; value: string; full: string }): ReactNode {
+function NameCell({ value, full, label }: { value: string; full: string; label: string }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-fg-subtle w-14 shrink-0 text-[11.5px]">{label}</span>
-      <span className="text-fg min-w-0 flex-1 truncate font-mono text-[12.5px]" title={full}>
+    <div className="flex items-center gap-1">
+      <span className="text-fg min-w-0 flex-1 truncate font-mono text-xs" title={full}>
         {value}
       </span>
-      <CopyIconButton value={full} label={`Copy ${label.toLowerCase()}`} className="p-1" />
+      <CopyIconButton value={full} label={label} />
     </div>
   );
 }

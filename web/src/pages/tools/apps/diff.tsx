@@ -1,21 +1,15 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { diffArrays, diffWords, type ArrayChange } from "diff";
-import {
-  AlignLeft,
-  ArrowLeftRight,
-  CircleAlert,
-  CircleCheck,
-  Columns2,
-  FileDiff,
-  FlaskConical,
-  Trash2,
-} from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { AlignLeft, ArrowLeftRight, CircleAlert, CircleCheck, Columns2, FlaskConical, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
+import { Textarea } from "@/ui/input";
+import { EmptyState } from "@/ui/states";
 import { Switch } from "@/ui/switch";
 import { useToast } from "@/ui/toast";
-import { CopyIconButton, ToolCard } from "../kit";
+import { CopyIconButton, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * Diff tool — compare two blocks of text or config, side by side or unified.
@@ -226,7 +220,7 @@ function wordSpans(parts: WordPart[], side: "left" | "right"): ReactNode[] {
       changed ? (
         <span
           key={i}
-          className={cn("rounded-[3px]", side === "left" ? "bg-red-500/25" : "bg-emerald-500/25")}
+          className={cn("rounded-sm", side === "left" ? "bg-danger/25" : "bg-success/25")}
         >
           {p.value}
         </span>
@@ -265,21 +259,21 @@ function Half({
 }) {
   const bg =
     tint === "add"
-      ? "bg-emerald-500/10"
+      ? "bg-success-soft"
       : tint === "remove"
-        ? "bg-red-500/10"
+        ? "bg-danger-soft"
         : tint === "empty"
-          ? "bg-bg-subtle/40"
+          ? "bg-bg-subtle"
           : "";
   const gutter =
     tint === "add"
-      ? "text-emerald-600 dark:text-emerald-400"
+      ? "text-success"
       : tint === "remove"
-        ? "text-red-600 dark:text-red-400"
+        ? "text-danger"
         : "text-fg-subtle";
   return (
     <div className={cn("flex w-1/2 min-w-0", border && "border-edge border-r", bg)}>
-      <span className={cn("w-10 shrink-0 select-none py-0.5 pr-2 text-right text-[11px] tabular-nums", gutter)}>
+      <span className={cn("w-10 shrink-0 select-none py-0.5 pr-2 text-right text-xs tabular-nums", gutter)}>
         {num ?? ""}
       </span>
       <span className="text-fg min-w-0 flex-1 py-0.5 pr-3 pl-1 break-words whitespace-pre-wrap">{content}</span>
@@ -323,26 +317,26 @@ function UnifiedRow({ line, words, ignoreCase }: { line: Uni; words: boolean; ig
     content = parts ? wordSpans(parts, "right") : plain(line.text);
   }
 
-  const bg = line.kind === "add" ? "bg-emerald-500/10" : line.kind === "remove" ? "bg-red-500/10" : "";
+  const bg = line.kind === "add" ? "bg-success-soft" : line.kind === "remove" ? "bg-danger-soft" : "";
   const sign = line.kind === "add" ? "+" : line.kind === "remove" ? "-" : " ";
   const signColor =
     line.kind === "add"
-      ? "text-emerald-600 dark:text-emerald-400"
+      ? "text-success"
       : line.kind === "remove"
-        ? "text-red-600 dark:text-red-400"
+        ? "text-danger"
         : "text-fg-subtle";
   const oldN = line.kind === "add" ? "" : line.oldN;
   const newN = line.kind === "remove" ? "" : line.newN;
 
   return (
     <div className={cn("flex min-w-0", bg)}>
-      <span className="text-fg-subtle w-10 shrink-0 select-none py-0.5 pr-2 text-right text-[11px] tabular-nums">
+      <span className="text-fg-subtle w-10 shrink-0 select-none py-0.5 pr-2 text-right text-xs tabular-nums">
         {oldN}
       </span>
-      <span className="text-fg-subtle w-10 shrink-0 select-none py-0.5 pr-2 text-right text-[11px] tabular-nums">
+      <span className="text-fg-subtle w-10 shrink-0 select-none py-0.5 pr-2 text-right text-xs tabular-nums">
         {newN}
       </span>
-      <span className={cn("w-4 shrink-0 select-none py-0.5 text-center text-[12px]", signColor)}>{sign}</span>
+      <span className={cn("w-4 shrink-0 select-none py-0.5 text-center text-xs", signColor)}>{sign}</span>
       <span className="text-fg min-w-0 flex-1 py-0.5 pr-3 break-words whitespace-pre-wrap">{content}</span>
     </div>
   );
@@ -361,7 +355,7 @@ function SwitchField({
   return (
     <div className="flex items-center gap-2">
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
-      <label htmlFor={id} className="text-fg-muted cursor-pointer text-[13px] select-none">
+      <label htmlFor={id} className="text-fg-muted cursor-pointer text-sm select-none">
         {label}
       </label>
     </div>
@@ -378,17 +372,14 @@ function Segmented<T extends string>({
   options: { value: T; label: ReactNode }[];
 }) {
   return (
-    <div className="bg-bg-subtle border-edge inline-flex items-center gap-0.5 rounded-lg border p-0.5">
+    <div className={SEGMENTS}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn(
-            "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors",
-            value === o.value ? "bg-surface text-fg shadow-1" : "text-fg-muted hover:text-fg",
-          )}
+          className={segment(value === o.value)}
         >
           {o.label}
         </button>
@@ -397,35 +388,37 @@ function Segmented<T extends string>({
   );
 }
 
-const TEXTAREA =
-  "border-edge bg-bg-subtle w-full rounded-lg border p-2.5 font-mono text-[13px] text-fg " +
-  "min-h-[240px] resize-y leading-relaxed transition-colors " +
-  "focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/40";
+const TEXTAREA = "min-h-[240px] resize-y font-mono leading-relaxed";
 
 function InputPane({
   title,
+  copyLabel,
   value,
   onChange,
   placeholder,
   footer,
 }: {
   title: string;
+  copyLabel: string;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
   footer: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <ToolCard
       title={title}
       right={
         <div className="flex items-center gap-1">
-          <span className="text-fg-subtle text-[11.5px] tabular-nums">{value.length.toLocaleString()} chars</span>
-          <CopyIconButton value={value} label={`Copy ${title.toLowerCase()}`} />
+          <span className="text-fg-subtle text-xs tabular-nums">
+            {t("tools.utility.diff.chars", { value: value.length.toLocaleString() })}
+          </span>
+          <CopyIconButton value={value} label={copyLabel} />
         </div>
       }
     >
-      <textarea
+      <Textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
@@ -441,6 +434,7 @@ function InputPane({
 }
 
 export default function Tool() {
+  const { t } = useTranslation();
   const toast = useToast();
   const [original, setOriginal] = useState("");
   const [changed, setChanged] = useState("");
@@ -468,53 +462,56 @@ export default function Tool() {
   const loadSample = () => {
     setOriginal(SAMPLE_A);
     setChanged(SAMPLE_B);
-    toast("success", "Loaded a sample comparison");
+    toast("success", t("tools.utility.diff.sampleLoaded"));
   };
   const swap = () => {
     setOriginal(changed);
     setChanged(original);
-    toast("success", "Swapped the two sides");
+    toast("success", t("tools.utility.diff.swapped"));
   };
 
   const showDiff = !result.empty && !result.aborted && !result.identical;
-  const ignoreNote = [ignoreWs && "whitespace", ignoreCase && "case"].filter(Boolean).join(" and ");
+  const identicalKey =
+    ignoreWs && ignoreCase ? "identicalIgnoreBoth" : ignoreWs ? "identicalIgnoreWhitespace" : ignoreCase ? "identicalIgnoreCase" : "identicalBody";
 
   return (
     <div className="space-y-4">
       {/* Inputs */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <InputPane
-          title="Original"
+          title={t("tools.utility.diff.original")}
+          copyLabel={t("tools.utility.diff.copyOriginal")}
           value={original}
           onChange={setOriginal}
-          placeholder="Paste the original text or config…"
+          placeholder={t("tools.utility.diff.originalPlaceholder")}
           footer={
             <>
               <Button size="sm" variant="ghost" onClick={loadSample}>
-                <FlaskConical className="size-3.5" />
-                Load sample
+                <FlaskConical className="size-4" />
+                {t("tools.utility.diff.loadSample")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setOriginal("")} disabled={!original}>
-                <Trash2 className="size-3.5" />
-                Clear
+                <Trash2 className="size-4" />
+                {t("tools.utility.diff.clearOriginal")}
               </Button>
             </>
           }
         />
         <InputPane
-          title="Changed"
+          title={t("tools.utility.diff.changed")}
+          copyLabel={t("tools.utility.diff.copyChanged")}
           value={changed}
           onChange={setChanged}
-          placeholder="Paste the changed version…"
+          placeholder={t("tools.utility.diff.changedPlaceholder")}
           footer={
             <>
               <Button size="sm" variant="ghost" onClick={swap} disabled={!original && !changed}>
-                <ArrowLeftRight className="size-3.5" />
-                Swap sides
+                <ArrowLeftRight className="size-4" />
+                {t("tools.utility.diff.swapSides")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setChanged("")} disabled={!changed}>
-                <Trash2 className="size-3.5" />
-                Clear
+                <Trash2 className="size-4" />
+                {t("tools.utility.diff.clearChanged")}
               </Button>
             </>
           }
@@ -525,7 +522,7 @@ export default function Tool() {
       <ToolCard>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <div className="flex items-center gap-2">
-            <span className="text-fg-subtle text-[12px] font-medium">View</span>
+            <span className="text-fg-muted text-xs">{t("tools.utility.diff.view")}</span>
             <Segmented
               value={view}
               onChange={setView}
@@ -534,8 +531,8 @@ export default function Tool() {
                   value: "split",
                   label: (
                     <>
-                      <Columns2 className="size-3.5" />
-                      Side by side
+                      <Columns2 className="size-4" />
+                      {t("tools.utility.diff.sideBySide")}
                     </>
                   ),
                 },
@@ -543,8 +540,8 @@ export default function Tool() {
                   value: "unified",
                   label: (
                     <>
-                      <AlignLeft className="size-3.5" />
-                      Unified
+                      <AlignLeft className="size-4" />
+                      {t("tools.utility.diff.unified")}
                     </>
                   ),
                 },
@@ -552,24 +549,24 @@ export default function Tool() {
             />
           </div>
           <div className="bg-edge hidden h-5 w-px sm:block" />
-          <SwitchField label="Highlight words" checked={words} onChange={setWords} />
-          <SwitchField label="Ignore whitespace" checked={ignoreWs} onChange={setIgnoreWs} />
-          <SwitchField label="Ignore case" checked={ignoreCase} onChange={setIgnoreCase} />
+          <SwitchField label={t("tools.utility.diff.highlightWords")} checked={words} onChange={setWords} />
+          <SwitchField label={t("tools.utility.diff.ignoreWhitespace")} checked={ignoreWs} onChange={setIgnoreWs} />
+          <SwitchField label={t("tools.utility.diff.ignoreCase")} checked={ignoreCase} onChange={setIgnoreCase} />
 
           <span className="flex-1" />
 
           <div className="flex items-center gap-1.5">
             {result.empty ? (
-              <span className="text-fg-subtle text-[12px]">Awaiting input</span>
+              <span className="text-fg-subtle text-xs">{t("tools.utility.diff.awaitingInput")}</span>
             ) : result.aborted ? (
               <Badge tone="warning">
                 <CircleAlert className="size-3" />
-                Too large
+                {t("tools.utility.diff.tooLarge")}
               </Badge>
             ) : result.identical ? (
-              <Badge tone="accent">
+              <Badge tone="success">
                 <CircleCheck className="size-3" />
-                Identical
+                {t("tools.utility.diff.identical")}
               </Badge>
             ) : (
               <>
@@ -579,8 +576,8 @@ export default function Tool() {
                 <Badge tone="danger" className="tabular-nums">
                   −{result.removed.toLocaleString()}
                 </Badge>
-                <span className="text-fg-subtle hidden text-[12px] tabular-nums sm:inline">
-                  {result.unchanged.toLocaleString()} unchanged
+                <span className="text-fg-subtle hidden text-xs tabular-nums sm:inline">
+                  {t("tools.utility.diff.unchanged", { value: result.unchanged.toLocaleString() })}
                 </span>
               </>
             )}
@@ -590,50 +587,45 @@ export default function Tool() {
 
       {/* Result */}
       <ToolCard
-        title="Differences"
+        title={t("tools.utility.diff.differences")}
         right={
           showDiff ? (
             <div className="flex items-center gap-2">
-              <span className="text-fg-subtle text-[11.5px] tabular-nums">
-                {(view === "split" ? result.rows.length : result.unified.length).toLocaleString()} rows
+              <span className="text-fg-subtle text-xs tabular-nums">
+                {t("tools.utility.diff.rows", {
+                  value: (view === "split" ? result.rows.length : result.unified.length).toLocaleString(),
+                })}
               </span>
-              <CopyIconButton value={unifiedText} label="Copy diff" />
+              <CopyIconButton value={unifiedText} label={t("tools.utility.diff.copyDiff")} />
             </div>
           ) : undefined
         }
       >
         {result.empty ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-14 text-center">
-            <FileDiff className="text-fg-subtle size-7" />
-            <p className="text-fg-muted text-sm">Paste text into both panes to see a comparison.</p>
-          </div>
+          <EmptyState title={t("tools.utility.diff.empty")} />
         ) : result.aborted ? (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
-            <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" />
-            <div className="text-[13px]">
-              <p className="text-fg font-medium">These inputs are too large or too different to diff quickly.</p>
-              <p className="text-fg-muted mt-0.5">
-                Try comparing smaller sections, or turn on “Ignore whitespace” to cut the noise.
-              </p>
+          <div className="bg-warning-soft flex items-start gap-2 rounded-md p-3">
+            <CircleAlert className="text-warning mt-0.5 size-4 shrink-0" />
+            <div className="text-sm">
+              <p className="text-fg font-medium">{t("tools.utility.diff.abortedTitle")}</p>
+              <p className="text-fg-muted">{t("tools.utility.diff.abortedBody")}</p>
             </div>
           </div>
         ) : result.identical ? (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3">
-            <CircleCheck className="size-4 shrink-0 text-emerald-500" />
-            <p className="text-fg text-[13px] font-medium">
-              The two inputs are identical{ignoreNote ? ` (ignoring ${ignoreNote})` : ""}.
-            </p>
+          <div className="bg-success-soft flex items-center gap-2 rounded-md p-3">
+            <CircleCheck className="text-success size-4 shrink-0" />
+            <p className="text-fg text-sm font-medium">{t(`tools.utility.diff.${identicalKey}`)}</p>
           </div>
         ) : (
           <>
-            <div className="border-edge overflow-hidden rounded-lg border">
+            <div className="border-edge overflow-hidden rounded-md border">
               {view === "split" && (
-                <div className="text-fg-subtle bg-bg-subtle border-edge flex border-b text-[11px] font-semibold tracking-wide uppercase">
-                  <div className="border-edge w-1/2 border-r py-1.5 pl-11">Original</div>
-                  <div className="w-1/2 py-1.5 pl-11">Changed</div>
+                <div className="text-fg-muted bg-bg-subtle border-edge flex border-b text-xs font-medium">
+                  <div className="border-edge w-1/2 border-r py-1.5 pl-11">{t("tools.utility.diff.original")}</div>
+                  <div className="w-1/2 py-1.5 pl-11">{t("tools.utility.diff.changed")}</div>
                 </div>
               )}
-              <div className="max-h-[560px] overflow-auto font-mono text-[12.5px] leading-[1.7]">
+              <div className="max-h-[560px] overflow-auto font-mono text-xs leading-relaxed">
                 {view === "split"
                   ? result.rows.map((row, i) => (
                       <SplitRow key={i} row={row} words={words} ignoreCase={ignoreCase} />
@@ -644,8 +636,8 @@ export default function Tool() {
               </div>
             </div>
             {result.truncated && (
-              <p className="text-fg-subtle mt-2 text-[12px]">
-                Showing the first {MAX_ROWS.toLocaleString()} rows — narrow the inputs to see the rest.
+              <p className="text-fg-subtle mt-2 text-xs">
+                {t("tools.utility.diff.truncated", { value: MAX_ROWS.toLocaleString() })}
               </p>
             )}
           </>

@@ -23,7 +23,7 @@ func (s *Server) getGuestStatus(w http.ResponseWriter, r *http.Request) {
 		"status": g.status, "vmid": g.vmid, "name": g.name,
 		"cpu": cpu, "cpus": g.cores, "mem": mem, "maxmem": g.maxmem,
 		"disk": disk, "maxdisk": g.maxdisk, "uptime": uptime,
-		"ha": j{"managed": 0},
+		"ha": j{"managed": boolToInt(g.ha)},
 	}
 	if g.kind == "qemu" {
 		qmp := g.status
@@ -256,7 +256,22 @@ func (s *Server) postSnapshotRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lines := []string{fmt.Sprintf("rolling back %s %d to snapshot '%s'", guestLabel(kind), vmid, name)}
-	upid := s.startTaskLocked(nodeName, taskPrefix(kind)+"rollback", strconv.Itoa(vmid), s.taskDelay, lines, nil)
+	// A snapshot taken without RAM state leaves the guest stopped, which is
+	// PVE's behaviour and the reason callers must start it again. HA does that
+	// on its own, shortly after, racing whoever else tries.
+	upid := s.startTaskLocked(nodeName, taskPrefix(kind)+"rollback", strconv.Itoa(vmid), s.taskDelay, lines, func() {
+		g.status = "stopped"
+		if !g.ha {
+			return
+		}
+		time.AfterFunc(s.taskDelay/2, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if g.status == "stopped" {
+				g.status, g.started = "running", time.Now()
+			}
+		})
+	})
 	writeData(w, upid)
 }
 
@@ -481,7 +496,7 @@ func (s *Server) getAgentInterfaces(w http.ResponseWriter, r *http.Request) {
 			"name":             "eth0",
 			"hardware-address": fmt.Sprintf("bc:24:11:00:%02x:%02x", g.vmid/256, g.vmid%256),
 			"ip-addresses": []j{
-				{"ip-address": fmt.Sprintf("192.168.10.%d", 100+g.vmid%100), "ip-address-type": "ipv4", "prefix": 24},
+				{"ip-address": fmt.Sprintf("192.168.1.%d", 100+g.vmid%100), "ip-address-type": "ipv4", "prefix": 24},
 				{"ip-address": fmt.Sprintf("fe80::be24:11ff:fe00:%x", g.vmid), "ip-address-type": "ipv6", "prefix": 64},
 			},
 		},

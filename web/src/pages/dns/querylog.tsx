@@ -6,7 +6,7 @@ import { api, unwrap } from "@/lib/api";
 import { formatRelative } from "@/lib/utils";
 import { Card } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { EmptyState, ErrorState } from "@/ui/states";
@@ -52,7 +52,7 @@ export function DnsQueryLogPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={selected} onValueChange={setInstanceId}>
-          <SelectTrigger className="w-52" aria-label={t("dns.instance")}>
+          <SelectTrigger className="w-52 [&>span]:truncate" aria-label={t("dns.instance")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -88,48 +88,49 @@ export function DnsQueryLogPage() {
         </Select>
         <Button
           variant="secondary"
-          size="sm"
           className="ml-auto"
           loading={queries.isFetching && !queries.isLoading}
           onClick={() => void queries.refetch()}
         >
-          <RefreshCw className="size-3.5" />
+          <RefreshCw className="size-4" />
           {t("dns.queryLog.refresh")}
         </Button>
       </div>
 
       <Card>
         {queries.isLoading ? (
-          <SkeletonRows rows={8} className="p-5" />
+          <SkeletonRows rows={8} className="p-3" />
         ) : queries.isError ? (
           <ErrorState error={queries.error} onRetry={() => void queries.refetch()} />
         ) : queries.data!.length === 0 ? (
-          <EmptyState icon={Globe} title={t("dns.queryLog.empty.title")} body={t("dns.queryLog.empty.body")} />
+          <EmptyState icon={Globe} title={t("dns.queryLog.empty.title")} />
         ) : (
           <Table>
             <THead>
-              <tr>
+              <TR>
                 <TH>{t("dns.queryLog.columns.time")}</TH>
                 <TH>{t("dns.queryLog.columns.domain")}</TH>
                 <TH className="hidden sm:table-cell">{t("dns.queryLog.columns.client")}</TH>
                 <TH className="hidden md:table-cell">{t("dns.queryLog.columns.type")}</TH>
                 <TH>{t("dns.queryLog.columns.status")}</TH>
                 <TH className="hidden lg:table-cell">{t("dns.queryLog.columns.reason")}</TH>
-              </tr>
+              </TR>
             </THead>
             <TBody>
               {queries.data!.map((query, i) => (
                 <TR key={`${query.time}-${query.domain}-${i}`}>
                   <TD className="text-fg-muted whitespace-nowrap">{formatRelative(query.time)}</TD>
-                  <TD className="text-fg max-w-64 truncate font-mono text-[13px]">{query.domain}</TD>
-                  <TD className="text-fg-muted hidden max-w-40 truncate sm:table-cell">
+                  <TD className="text-fg max-w-64 truncate font-mono text-xs" title={query.domain}>
+                    {query.domain}
+                  </TD>
+                  <TD className="text-fg-muted hidden max-w-40 truncate font-mono text-xs sm:table-cell">
                     {query.clientName || query.client}
                   </TD>
-                  <TD className="text-fg-muted hidden whitespace-nowrap md:table-cell">{query.type}</TD>
+                  <TD className="text-fg-muted hidden font-mono text-xs whitespace-nowrap md:table-cell">{query.type}</TD>
                   <TD>
-                    <Badge tone={queryStatusTone[query.status]}>
+                    <StatusText tone={queryStatusTone[query.status]}>
                       {t(`dns.queryLog.status.${query.status}`)}
-                    </Badge>
+                    </StatusText>
                   </TD>
                   <TD className="text-fg-subtle hidden max-w-56 truncate text-xs lg:table-cell">
                     {query.reason || "—"}

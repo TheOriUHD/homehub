@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronDown, Sparkles, TriangleAlert, Zap } from "lucide-react";
+import { Check, ChevronDown, Sparkles, TriangleAlert } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import {
@@ -157,13 +158,13 @@ export function AssistantModelPicker({ compact }: { compact?: boolean }) {
           <button
             type="button"
             aria-label={t("assistant.model.switch")}
-            className="text-fg-muted hover:bg-surface-hover hover:text-fg flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] font-medium transition-colors"
+            className="text-fg-muted hover:bg-surface-hover hover:text-fg flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors"
           >
-            <Sparkles className={cn("size-3.5 shrink-0", isAuto && "text-accent")} />
+            <Sparkles className="size-4 shrink-0" />
             <span className="max-w-40 truncate">
               {isAuto ? t("assistant.model.auto") : (active?.label ?? t("assistant.model.pick"))}
             </span>
-            <ChevronDown className="size-3.5 shrink-0 opacity-60" />
+            <ChevronDown className="size-4 shrink-0" />
           </button>
         </DropdownTrigger>
         {/* Capped to the room above the composer: a phone with the keyboard up
@@ -178,13 +179,12 @@ export function AssistantModelPicker({ compact }: { compact?: boolean }) {
           )}
         >
           {autoAvailable && (
-            <DropdownItem onSelect={() => select(MODEL_AUTO)} className="items-start gap-2.5 py-2">
+            <DropdownItem onSelect={() => select(MODEL_AUTO)} className="h-auto items-start gap-2 py-1.5">
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="text-accent size-3.5" />
-                  <span className="text-fg text-[13px] font-medium">{t("assistant.model.auto")}</span>
+                  <span className="text-fg text-sm font-medium">{t("assistant.model.auto")}</span>
                 </span>
-                <span className="text-fg-subtle text-[11.5px] leading-snug">
+                <span className="text-fg-muted text-xs">
                   {t("assistant.model.autoBlurb", { basic: lanes.basic, advanced: lanes.advanced })}
                 </span>
               </span>
@@ -198,14 +198,14 @@ export function AssistantModelPicker({ compact }: { compact?: boolean }) {
               <DropdownItem
                 key={model.id}
                 onSelect={() => choose(model)}
-                className="items-start gap-2.5 py-2"
+                className="h-auto items-start gap-2 py-1.5"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-center gap-1.5">
-                    <span className="text-fg text-[13px] font-medium">{model.label}</span>
+                    <span className="text-fg text-sm font-medium">{model.label}</span>
                     {model.tier && <CostBadge tier={model.tier} />}
                   </span>
-                  <span className="text-fg-subtle text-[11.5px] leading-snug">{model.blurb}</span>
+                  <span className="text-fg-muted text-xs">{model.blurb}</span>
                 </span>
                 {current && <Check className="text-accent mt-0.5 size-4 shrink-0" />}
               </DropdownItem>
@@ -229,15 +229,9 @@ export function AssistantModelPicker({ compact }: { compact?: boolean }) {
 function CostBadge({ tier }: { tier: "premium" | "ultra" }) {
   const { t } = useTranslation();
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-semibold",
-        tier === "ultra" ? "bg-danger-soft text-danger-soft-fg" : "bg-warning-soft text-warning-soft-fg",
-      )}
-    >
-      <Zap className="size-2.5" />
+    <Badge tone={tier === "ultra" ? "danger" : "warning"}>
       {t(tier === "ultra" ? "assistant.model.ultraBadge" : "assistant.model.premiumBadge")}
-    </span>
+    </Badge>
   );
 }
 
@@ -286,16 +280,7 @@ function CostGateDialog({
         centered
         title={t("assistant.model.confirmTitle", { model: model.label })}
         description={t("assistant.model.confirmBody", { model: model.label })}
-        icon={
-          <span
-            className={cn(
-              "flex size-11 items-center justify-center rounded-full",
-              ultra ? "bg-danger-soft text-danger-soft-fg" : "bg-warning-soft text-warning-soft-fg",
-            )}
-          >
-            <TriangleAlert className="size-5" />
-          </span>
-        }
+        icon={<TriangleAlert className={cn("size-4", ultra ? "text-danger" : "text-warning")} />}
         footer={
           <>
             <Button variant="secondary" onClick={onCancel}>
@@ -313,7 +298,7 @@ function CostGateDialog({
             line rather than being folded into the prose. */}
         <p
           className={cn(
-            "rounded-lg px-3 py-2 text-center text-[13px] font-medium",
+            "rounded-md px-3 py-2 text-center text-sm font-medium",
             ultra ? "bg-danger-soft text-danger-soft-fg" : "bg-warning-soft text-warning-soft-fg",
           )}
         >

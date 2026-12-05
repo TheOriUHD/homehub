@@ -7,17 +7,30 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>HomeHub</title>
     <script>
-      // Apply the stored theme before first paint to avoid flashing.
+      // The server stamps the admin's chosen look on <html>. Liquid Glass and
+      // the console are dark only; the classic look applies the stored theme before first
+      // paint to avoid flashing. Glass never touches the stored theme, so
+      // switching back restores whatever each person had chosen.
       (function () {
+        var root = document.documentElement;
+        if (root.dataset.look === "console") {
+          root.dataset.theme = "dark";
+          return;
+        }
+        if (root.dataset.look !== "classic") {
+          root.dataset.look = "glass";
+          root.dataset.theme = "dark";
+          return;
+        }
         try {
           var t = localStorage.getItem("homehub-theme");
           if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
-            document.documentElement.dataset.theme = "dark";
+            root.dataset.theme = "dark";
           } else {
-            document.documentElement.dataset.theme = "light";
+            root.dataset.theme = "light";
           }
         } catch (e) {
-          document.documentElement.dataset.theme = "light";
+          root.dataset.theme = "light";
         }
       })();
     </script>

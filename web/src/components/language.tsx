@@ -87,28 +87,22 @@ export function LanguagePicker() {
   };
 
   return (
-    <div className="flex flex-wrap gap-2.5">
+    <div className="flex flex-wrap gap-2">
       {LANGS.map(({ code, label, Flag }) => (
         <button
           key={code}
           type="button"
+          aria-pressed={active === code}
           onClick={() => pick(code)}
           className={cn(
-            "flex items-center gap-3 rounded-xl border px-4 py-2.5 transition-all",
+            "flex h-8 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm transition-colors",
             active === code
-              ? "border-accent bg-accent-soft shadow-1"
-              : "border-edge hover:border-edge-strong hover:bg-bg-subtle",
+              ? "border-accent bg-accent-soft text-accent-soft-fg font-medium"
+              : "border-edge text-fg hover:border-edge-strong hover:bg-surface-hover",
           )}
         >
-          <Flag className="h-6 w-9 rounded-[4px] shadow-1" />
-          <span
-            className={cn(
-              "text-[13.5px]",
-              active === code ? "text-accent-soft-fg font-semibold" : "text-fg font-medium",
-            )}
-          >
-            {label}
-          </span>
+          <Flag className="h-3 w-4.5 rounded-sm" />
+          {label}
         </button>
       ))}
     </div>
@@ -117,10 +111,10 @@ export function LanguagePicker() {
 
 /**
  * The one-time first-sign-in prompt. Always rendered in English (the
- * default) — the choice applies the moment a flag is clicked.
+ * default), and the choice applies the moment a language is clicked.
  */
 export function LanguagePrompt({ onDone }: { onDone: () => void }) {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
 
   const choose = (code: string) => {
     persistLanguage(code);
@@ -130,28 +124,28 @@ export function LanguagePrompt({ onDone }: { onDone: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && choose(i18n.language)}>
-      <DialogContent title="Choose your language" className="max-w-sm">
-        <p className="text-fg-muted mb-4 text-[13px]">
-          HomeHub speaks English and German. Pick what you prefer — you can
-          change it anytime in your account settings.
-        </p>
+      <DialogContent
+        title={t("account.language.promptTitle", { lng: "en" })}
+        description={t("account.language.promptBody", { lng: "en" })}
+        className="max-w-sm"
+        footer={
+          <Button variant="ghost" onClick={() => choose("en")}>
+            {t("account.language.promptKeep", { lng: "en" })}
+          </Button>
+        }
+      >
         <div className="space-y-2">
           {LANGS.map(({ code, label, Flag }) => (
             <button
               key={code}
               type="button"
               onClick={() => choose(code)}
-              className="border-edge hover:border-accent hover:bg-accent-soft/40 flex w-full items-center gap-3.5 rounded-xl border px-4 py-3 transition-all"
+              className="border-edge text-fg hover:border-edge-strong hover:bg-surface-hover flex h-9 w-full cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors"
             >
-              <Flag className="h-7 w-10.5 rounded-[5px] shadow-1" />
-              <span className="text-fg text-[14.5px] font-medium">{label}</span>
+              <Flag className="h-3 w-4.5 rounded-sm" />
+              {label}
             </button>
           ))}
-        </div>
-        <div className="mt-3 flex justify-end">
-          <Button variant="ghost" size="sm" onClick={() => choose("en")}>
-            Keep English
-          </Button>
         </div>
       </DialogContent>
     </Dialog>

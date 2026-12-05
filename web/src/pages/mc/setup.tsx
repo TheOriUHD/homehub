@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRightLeft, CheckCircle2, Download, RefreshCw, Server, Terminal, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Download, RefreshCw, Terminal, Trash2 } from "lucide-react";
 import {
   api,
   unwrap,
@@ -11,6 +11,7 @@ import {
   type McPairingCode,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { usePreferredOrigin } from "@/lib/origin";
 import { cn, formatBytes, formatRelative } from "@/lib/utils";
 import { useIntegrations } from "@/lib/systems";
 import { Button } from "@/ui/button";
@@ -20,8 +21,9 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/ui/d
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { CopyButton, PageLoader } from "@/ui/misc";
-import { Badge, StatusDot } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { ErrorState } from "@/ui/states";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import { loaderLabel, mcOverviewKey, mcResource, useMcOverview } from "./shared";
 
@@ -93,6 +95,7 @@ export function McSetupPage() {
   }, [hasPending]);
 
   const [cmdMode, setCmdMode] = useState<"ingame" | "console">("ingame");
+  const origin = usePreferredOrigin();
 
   if (!allowed) {
     return <Navigate to="/mc/$instanceId" params={{ instanceId }} replace />;
@@ -109,7 +112,6 @@ export function McSetupPage() {
 
   const data = overview.data!;
   const pending = data.pendingPairing ?? null;
-  const origin = window.location.origin;
   const code = pending?.code ?? t("mc.setup.codePlaceholder");
   const propertiesSnippet = `url=${origin}\ncode=${code}`;
   const pairCommand = `${cmdMode === "ingame" ? "/" : ""}homehub pair ${origin} ${code}`;
@@ -120,9 +122,9 @@ export function McSetupPage() {
       <Link
         to="/mc/$instanceId"
         params={{ instanceId }}
-        className="text-fg-muted hover:text-fg flex w-fit items-center gap-1 text-[13px] transition-colors"
+        className="text-fg-muted hover:text-fg flex w-fit items-center gap-1 text-sm font-medium transition-colors"
       >
-        <ArrowLeft className="size-3.5" />
+        <ArrowLeft className="size-4" />
         {t("mc.setup.back")}
       </Link>
       <Card>
@@ -130,14 +132,30 @@ export function McSetupPage() {
           title={t("mc.setup.serversTitle")}
           description={t("mc.setup.serversIntro")}
         />
-        <CardBody className="space-y-2">
-          {servers.length === 0 && (
-            <p className="text-fg-muted text-[13px]">{t("mc.setup.noServers")}</p>
-          )}
-          {servers.map((server) => (
-            <ServerRow key={server.id} instanceId={instanceId} server={server} />
-          ))}
-        </CardBody>
+        {servers.length === 0 ? (
+          <CardBody>
+            <p className="text-fg-muted text-sm">{t("mc.setup.noServers")}</p>
+          </CardBody>
+        ) : (
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("mc.columns.server")}</TH>
+                <TH>{t("mc.columns.status")}</TH>
+                <TH>{t("mc.columns.version")}</TH>
+                <TH>{t("mc.columns.address")}</TH>
+                <TH>{t("mc.columns.companion")}</TH>
+                <TH>{t("mc.columns.paired")}</TH>
+                <TH />
+              </TR>
+            </THead>
+            <TBody>
+              {servers.map((server) => (
+                <ServerRow key={server.id} instanceId={instanceId} server={server} />
+              ))}
+            </TBody>
+          </Table>
+        )}
       </Card>
 
       <SshCard instanceId={instanceId} configured={data.sshConfigured} />
@@ -153,7 +171,7 @@ export function McSetupPage() {
               loading={generate.isPending}
               onClick={() => generate.mutate()}
             >
-              <RefreshCw className="size-3.5" />
+              <RefreshCw />
               {t("mc.setup.generate")}
             </Button>
           }
@@ -177,7 +195,7 @@ export function McSetupPage() {
               }
             />
           ) : (
-            <p className="text-fg-muted text-[13px]">{t("mc.setup.noCode")}</p>
+            <p className="text-fg-muted text-sm">{t("mc.setup.noCode")}</p>
           )}
 
         </CardBody>
@@ -188,12 +206,12 @@ export function McSetupPage() {
           title={t("mc.setup.instructionsTitle")}
           description={t("mc.setup.instructionsIntro")}
         />
-        <CardBody className="space-y-5">
+        <CardBody className="space-y-4">
           <Step index={1} title={t("mc.setup.step1")}>
             {downloads.isLoading ? (
-              <p className="text-fg-subtle text-[13px]">{t("common.loading")}</p>
+              <p className="text-fg-muted text-sm">{t("common.loading")}</p>
             ) : downloads.isError ? (
-              <p className="text-danger-soft-fg text-[13px]">
+              <p className="text-danger-soft-fg text-sm">
                 {isApiError(downloads.error) ? downloads.error.message : t("common.unknownError")}
               </p>
             ) : (
@@ -201,18 +219,18 @@ export function McSetupPage() {
                 {groupDownloads(downloads.data ?? []).map((group) => (
                   <div
                     key={group.loader}
-                    className="border-edge bg-surface flex items-start gap-2.5 rounded-md border px-3 py-2 shadow-1"
+                    className="border-edge bg-surface flex items-start gap-2 rounded-md border px-3 py-2"
                   >
                     <Download className="text-fg-subtle mt-0.5 size-4 shrink-0" />
                     <span>
-                      <span className="text-fg block text-[13px] font-semibold">
+                      <span className="text-fg block text-sm font-medium">
                         {loaderLabel(group.loader)}
                       </span>
                       {group.entries.length === 1 ? (
                         <a
                           href={`/api/mc/downloads/${encodeURIComponent(group.entries[0].file)}`}
                           download
-                          className="text-fg-subtle hover:text-fg block text-xs underline-offset-2 hover:underline"
+                          className="text-fg-muted hover:text-fg block text-xs underline-offset-2 hover:underline"
                         >
                           {t("mc.setup.downloadMeta", {
                             versions: group.entries[0].mcVersions,
@@ -224,8 +242,8 @@ export function McSetupPage() {
                         // chips are the versions, newest first, so the
                         // choice reads like a version picker.
                         <>
-                          <span className="text-fg-subtle block text-xs">{t("mc.setup.pickVersion")}</span>
-                          <span className="mt-1.5 flex flex-wrap gap-1">
+                          <span className="text-fg-muted block text-xs">{t("mc.setup.pickVersion")}</span>
+                          <span className="mt-1 flex flex-wrap gap-1">
                             {group.entries.map((d) => (
                               <a
                                 key={d.file}
@@ -235,7 +253,7 @@ export function McSetupPage() {
                                   versions: d.mcVersions,
                                   size: formatBytes(d.sizeBytes),
                                 })}
-                                className="border-edge bg-bg hover:bg-surface-hover text-fg rounded border px-1.5 py-0.5 font-mono text-[11px] transition-colors"
+                                className="border-edge bg-bg hover:bg-surface-hover text-fg rounded-sm border px-1.5 py-0.5 font-mono text-xs transition-colors"
                               >
                                 {d.mcVersions}
                               </a>
@@ -253,19 +271,19 @@ export function McSetupPage() {
           <Step index={2} title={t("mc.setup.step2")} />
 
           <Step index={3} title={t("mc.setup.step3")}>
-            <p className="text-fg-muted mb-3 text-[13px]">{t("mc.setup.step3Body")}</p>
+            <p className="text-fg-muted mb-3 text-sm">{t("mc.setup.step3Body")}</p>
             <div className="space-y-3">
               <CopyBlock label={t("mc.setup.propertiesLabel")} value={propertiesSnippet} />
               <div>
-                <div className="mb-1.5 flex items-center gap-2">
-                  <p className="text-fg-subtle font-mono text-xs">{t("mc.setup.commandLabel")}</p>
-                  <div className="border-edge flex overflow-hidden rounded-md border text-[12px]">
+                <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <p className="text-fg-muted text-xs">{t("mc.setup.commandLabel")}</p>
+                  <div className="border-edge flex overflow-hidden rounded-md border text-xs">
                     {(["ingame", "console"] as const).map((mode) => (
                       <button
                         key={mode}
                         onClick={() => setCmdMode(mode)}
                         className={cn(
-                          "px-2.5 py-0.5 font-medium transition-colors",
+                          "h-6 cursor-pointer px-2 font-medium transition-colors",
                           cmdMode === mode
                             ? "bg-accent-soft text-accent-soft-fg"
                             : "text-fg-muted hover:text-fg",
@@ -282,7 +300,7 @@ export function McSetupPage() {
           </Step>
 
           <Step index={4} title={t("mc.setup.step4")}>
-            <p className="text-fg-muted text-[13px]">{t("mc.setup.step4Body")}</p>
+            <p className="text-fg-muted text-sm">{t("mc.setup.step4Body")}</p>
           </Step>
         </CardBody>
       </Card>
@@ -290,7 +308,7 @@ export function McSetupPage() {
   );
 }
 
-/** The outstanding code, BIG, with a live countdown to its expiry. */
+/** The outstanding code with a live countdown to its expiry. */
 function PendingCode({
   pending,
   onExpired,
@@ -320,20 +338,18 @@ function PendingCode({
   const expired = remaining <= 0;
 
   return (
-    <div className="bg-bg-subtle border-edge flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3.5">
+    <div className="bg-bg-subtle border-edge flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2">
       <div>
-        <p className="text-fg-subtle text-xs font-semibold tracking-wide uppercase">
-          {t("mc.setup.currentCode")}
-        </p>
+        <p className="text-fg-muted text-xs">{t("mc.setup.currentCode")}</p>
         <p
           className={cn(
-            "mt-0.5 font-mono text-3xl font-semibold tracking-[0.25em]",
+            "font-mono text-xl font-semibold",
             expired ? "text-fg-subtle line-through" : "text-fg",
           )}
         >
           {pending.code}
         </p>
-        <p className={cn("mt-1 text-[13px]", expired ? "text-danger-soft-fg" : "text-fg-muted")}>
+        <p className={cn("text-xs tabular-nums", expired ? "text-danger-soft-fg" : "text-fg-muted")}>
           {expired ? t("mc.setup.expired") : t("mc.setup.expiresIn", { time: fmtCountdown(remaining) })}
         </p>
       </div>
@@ -356,9 +372,7 @@ function fmtCountdown(ms: number): string {
 function Step({ index, title, children }: { index: number; title: string; children?: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="bg-accent-soft text-accent-soft-fg mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-        {index}
-      </span>
+      <span className="text-fg-muted w-4 shrink-0 text-right text-sm font-semibold tabular-nums">{index}</span>
       <div className="min-w-0 flex-1">
         <p className="text-fg text-sm font-medium">{title}</p>
         {children && <div className="mt-2">{children}</div>}
@@ -370,9 +384,9 @@ function Step({ index, title, children }: { index: number; title: string; childr
 function CopyBlock({ label, value }: { label?: string; value: string }) {
   return (
     <div>
-      {label && <p className="text-fg-subtle mb-1 font-mono text-xs">{label}</p>}
-      <div className="bg-bg-subtle border-edge flex items-start justify-between gap-2 rounded-md border px-3 py-2">
-        <pre className="text-fg min-w-0 flex-1 overflow-x-auto font-mono text-[12.5px] whitespace-pre select-all">
+      {label && <p className="text-fg-muted mb-1 font-mono text-xs">{label}</p>}
+      <div className="bg-bg-subtle border-edge flex items-center justify-between gap-2 rounded-md border px-3 py-1">
+        <pre className="text-fg min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-pre select-all">
           {value}
         </pre>
         <CopyButton value={value} />
@@ -382,7 +396,7 @@ function CopyBlock({ label, value }: { label?: string; value: string }) {
 }
 
 
-/** One member server: identity, live dot, move-to-network, and removal. */
+/** One member server: identity, live status, move-to-network, and removal. */
 function ServerRow({ instanceId, server }: { instanceId: string; server: import("@/lib/api").McServer }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -425,55 +439,56 @@ function ServerRow({ instanceId, server }: { instanceId: string; server: import(
   });
 
   return (
-    <div className="border-edge bg-surface flex items-center gap-3 rounded-lg border px-3 py-2.5">
-      <Server className="text-fg-subtle size-4 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="text-fg flex items-center gap-2 text-[13.5px] font-medium">
-          {server.label}
-          <StatusDot tone={server.connected ? "success" : "neutral"} pulse={!server.connected} />
-        </p>
-        <p className="text-fg-subtle truncate text-[12px]">
-          {[loaderLabel(server.loader), server.mcVersion, server.remoteIp,
-            server.companionVersion ? t("mc.companionVersion", { version: server.companionVersion }) : null]
-            .filter(Boolean)
-            .join(" · ") || t("mc.setup.neverConnected")}
-        </p>
-      </div>
-      {server.pairedAt && (
-        <Badge tone="success">
-          <CheckCircle2 className="size-3" />
-          {formatRelative(server.pairedAt)}
-        </Badge>
-      )}
-      {otherNetworks.length > 0 && (
-        <Dropdown>
-          <DropdownTrigger asChild>
-            <Button size="sm" variant="ghost" aria-label={t("mc.setup.moveServer")} loading={move.isPending}>
-              <ArrowRightLeft className="size-4" />
-            </Button>
-          </DropdownTrigger>
-          <DropdownContent align="end">
-            {otherNetworks.map((network) => (
-              <DropdownItem key={network.id} onSelect={() => move.mutate(network.id)}>
-                {t("mc.setup.moveTo", { name: network.name })}
-              </DropdownItem>
-            ))}
-          </DropdownContent>
-        </Dropdown>
-      )}
-      <Button size="sm" variant="ghost" aria-label={t("mc.setup.removeServer")} onClick={() => setConfirm(true)}>
-        <Trash2 className="size-4" />
-      </Button>
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title={t("mc.setup.removeTitle", { name: server.label })}
-        body={t("mc.setup.removeBody")}
-        confirmLabel={t("mc.setup.removeServer")}
-        loading={remove.isPending}
-        onConfirm={() => remove.mutate()}
-      />
-    </div>
+    <TR>
+      <TD className="text-fg font-medium whitespace-nowrap">{server.label}</TD>
+      <TD>
+        <StatusText tone={server.connected ? "success" : "neutral"}>
+          {server.connected
+            ? t("mc.status.connected")
+            : server.loader || server.mcVersion || server.remoteIp || server.companionVersion
+              ? t("mc.status.offline")
+              : t("mc.setup.neverConnected")}
+        </StatusText>
+      </TD>
+      <TD className="text-fg-muted whitespace-nowrap">
+        {[loaderLabel(server.loader), server.mcVersion].filter(Boolean).join(" ") || "—"}
+      </TD>
+      <TD className="text-fg-muted font-mono text-xs whitespace-nowrap">{server.remoteIp || "—"}</TD>
+      <TD className="text-fg-muted font-mono text-xs whitespace-nowrap">{server.companionVersion || "—"}</TD>
+      <TD className="text-fg-muted whitespace-nowrap">{server.pairedAt ? formatRelative(server.pairedAt) : "—"}</TD>
+      <TD className="text-right">
+        <div className="flex justify-end gap-1">
+          {otherNetworks.length > 0 && (
+            <Dropdown>
+              <DropdownTrigger asChild>
+                <Button size="sm" variant="ghost" aria-label={t("mc.setup.moveServer")} loading={move.isPending}>
+                  <ArrowRightLeft />
+                </Button>
+              </DropdownTrigger>
+              <DropdownContent align="end">
+                {otherNetworks.map((network) => (
+                  <DropdownItem key={network.id} onSelect={() => move.mutate(network.id)}>
+                    {t("mc.setup.moveTo", { name: network.name })}
+                  </DropdownItem>
+                ))}
+              </DropdownContent>
+            </Dropdown>
+          )}
+          <Button size="sm" variant="ghost" aria-label={t("mc.setup.removeServer")} onClick={() => setConfirm(true)}>
+            <Trash2 />
+          </Button>
+        </div>
+        <ConfirmDialog
+          open={confirm}
+          onOpenChange={setConfirm}
+          title={t("mc.setup.removeTitle", { name: server.label })}
+          body={t("mc.setup.removeBody")}
+          confirmLabel={t("mc.setup.removeServer")}
+          loading={remove.isPending}
+          onConfirm={() => remove.mutate()}
+        />
+      </TD>
+    </TR>
   );
 }
 
@@ -497,7 +512,7 @@ function SshCard({ instanceId, configured }: { instanceId: string; configured: b
         actions={
           configured ? (
             <Button size="sm" variant="secondary" loading={test.isPending} onClick={() => test.mutate()}>
-              <Terminal className="size-3.5" />
+              <Terminal />
               {t("mc.setup.sshTest")}
             </Button>
           ) : undefined
@@ -505,17 +520,17 @@ function SshCard({ instanceId, configured }: { instanceId: string; configured: b
       />
       <CardBody className="space-y-2">
         {configured ? (
-          <p className="text-fg-muted text-[13px]">{t("mc.setup.sshConfigured")}</p>
+          <p className="text-fg-muted text-sm">{t("mc.setup.sshConfigured")}</p>
         ) : (
-          <p className="text-fg-muted text-[13px]">{t("mc.setup.sshNotConfigured")}</p>
+          <p className="text-fg-muted text-sm">{t("mc.setup.sshNotConfigured")}</p>
         )}
         {test.isSuccess && (
-          <p className={cn("text-[12.5px] whitespace-pre-wrap", test.data.ok ? "text-success" : "text-danger")}>
+          <p className={cn("text-xs whitespace-pre-wrap", test.data.ok ? "text-success" : "text-danger")}>
             {test.data.ok ? t("mc.setup.sshOk", { detail: test.data.message }) : test.data.message}
           </p>
         )}
         {test.isError && (
-          <p className="text-danger text-[12.5px]">
+          <p className="text-danger text-xs">
             {isApiError(test.error) ? test.error.message : t("common.unknownError")}
           </p>
         )}

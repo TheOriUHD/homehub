@@ -230,12 +230,28 @@ func DryRunCommand(mgr string, paths map[string]string, sudo string) string {
 	return ""
 }
 
-// RebootRequiredCommand exits 0 when the host needs a reboot.
+// aptKernelPending exits 0 when the kernel the host will boot next is not the
+// one it runs. /var/run/reboot-required only exists where Ubuntu's
+// update-notifier is installed; Debian and Proxmox never create it, so a new
+// kernel alone would never trigger the reboot. The kernel to boot is the
+// Proxmox pin when one is set, otherwise the newest installed kernel of the
+// running flavour (pve, amd64, cloud-amd64...). Without a pin, only a NEWER
+// kernel counts, so a removed running kernel never reboots into an older one.
+// A container sees no kernels in /boot and never reboots for this.
+const aptKernelPending = `pp_run=$(uname -r); ` +
+	`pp_fl=$(printf '%s' "$pp_run" | sed 's/^.*[0-9]-//'); ` +
+	`pp_new=$(ls /boot 2>/dev/null | sed -n 's/^vmlinuz-//p' | grep -e "-$pp_fl\$" | sort -V | tail -n 1); ` +
+	`pp_pin=""; [ -s /etc/kernel/proxmox-boot-pin ] && pp_pin=$(tr -d ' \n' < /etc/kernel/proxmox-boot-pin); ` +
+	`if [ -n "$pp_pin" ]; then [ "$pp_pin" != "$pp_run" ]; ` +
+	`else [ -n "$pp_new" ] && [ "$pp_new" != "$pp_run" ] && [ "$(printf '%s\n%s\n' "$pp_run" "$pp_new" | sort -V | tail -n 1)" = "$pp_new" ]; fi`
+
+// RebootRequiredCommand exits 0 when the host needs a reboot. It is an sh
+// script: run it with RunScript, the login shell may not be POSIX.
 func RebootRequiredCommand(mgr string, paths map[string]string, sudo string) string {
 	test := path(paths, "test")
 	switch mgr {
 	case MgrApt, MgrAptProxmox:
-		return fmt.Sprintf("%s -f /var/run/reboot-required", test)
+		return fmt.Sprintf("%s -f /var/run/reboot-required || { %s; }", test, aptKernelPending)
 	case MgrDNF:
 		return sudo + path(paths, "needs-restarting") + " -r >/dev/null 2>&1; test $? -eq 1"
 	case MgrPacman:

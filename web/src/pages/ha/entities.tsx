@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { House } from "lucide-react";
 import type { HaEntity } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Card } from "@/ui/card";
@@ -11,7 +10,7 @@ import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
 import { EntityCard } from "./entity-card";
 import { EntityDetailDialog } from "./entity-detail";
-import { useHaEntities } from "./shared";
+import { sentenceCase, useHaEntities } from "./shared";
 
 /** Domains that live on the Automations tab, never in the browse grid. */
 const AUTOMATION_DOMAINS = ["automation", "scene", "script"];
@@ -96,7 +95,7 @@ export function HaEntitiesPage() {
     });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Input
           placeholder={t("ha.searchPlaceholder")}
@@ -123,7 +122,7 @@ export function HaEntitiesPage() {
       </div>
 
       {domains.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1">
           {domains.map((domain) => {
             const active = domainFilter.has(domain);
             return (
@@ -133,13 +132,13 @@ export function HaEntitiesPage() {
                 onClick={() => toggleDomain(domain)}
                 aria-pressed={active}
                 className={cn(
-                  "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  "h-7.5 cursor-pointer rounded-md border px-2 text-xs font-medium transition-colors",
                   active
                     ? "bg-accent-soft text-accent-soft-fg border-transparent"
                     : "border-edge text-fg-muted hover:bg-surface-hover hover:text-fg bg-surface",
                 )}
               >
-                {domain.replace(/_/g, " ")}
+                {sentenceCase(domain)}
               </button>
             );
           })}
@@ -148,22 +147,22 @@ export function HaEntitiesPage() {
 
       {eligible.length === 0 ? (
         <Card>
-          <EmptyState icon={House} title={t("ha.empty.title")} body={t("ha.empty.body")} />
+          <EmptyState title={t("ha.empty.title")} />
         </Card>
       ) : filtered.length === 0 ? (
         <Card>
-          <EmptyState icon={House} title={t("ha.noMatches.title")} body={t("ha.noMatches.body")} />
+          <EmptyState title={t("ha.noMatches.title")} />
         </Card>
       ) : (
         groups.map((group) => (
           <section key={group.id || "no-area"}>
-            <h2 className="text-fg-subtle mb-2 text-xs font-semibold tracking-wider uppercase">
+            <h2 className="text-fg mb-2 text-sm font-semibold">
               {group.name}
-              <span className="text-fg-subtle ml-1.5 font-normal normal-case">
+              <span className="text-fg-muted ml-2 text-xs font-normal">
                 {t("ha.entityCount", { count: group.entities.length })}
               </span>
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {group.entities.map((entity) => (
                 <EntityCard
                   key={entity.entityId}

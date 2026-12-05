@@ -9,7 +9,7 @@ export function Kbd({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return (
     <kbd
       className={cn(
-        "bg-bg-subtle border-edge text-fg-subtle inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-[11px] font-medium",
+        "bg-bg-subtle border-edge text-fg-muted inline-flex h-5 min-w-5 items-center justify-center rounded-sm border px-1 font-sans text-xs",
         className,
       )}
       {...props}
@@ -33,7 +33,7 @@ export function CopyButton({ value, className }: { value: string; className?: st
         className={cn("interactive-muted flex size-7 shrink-0 cursor-pointer items-center justify-center", className)}
         aria-label={t("common.copy")}
       >
-        {copied ? <Check className="text-success size-3.5" /> : <Copy className="size-3.5" />}
+        {copied ? <Check className="text-success size-4" /> : <Copy className="size-4" />}
       </button>
     </Tooltip>
   );
@@ -42,8 +42,8 @@ export function CopyButton({ value, className }: { value: string; className?: st
 /** Secret renders a sensitive one-time value with copy affordance. */
 export function Secret({ value }: { value: string }) {
   return (
-    <div className="bg-bg-subtle border-edge flex items-center justify-between gap-2 rounded-md border px-3 py-2">
-      <code className="text-fg font-mono text-[13px] break-all select-all">{value}</code>
+    <div className="bg-bg-subtle border-edge flex items-center justify-between gap-2 rounded-md border px-2.5 py-1">
+      <code className="text-fg font-mono text-xs break-all select-all">{value}</code>
       <CopyButton value={value} />
     </div>
   );
@@ -63,23 +63,23 @@ export function Checkbox({
   disabled?: boolean;
 }) {
   return (
-    <label className={cn("flex cursor-pointer items-start gap-2.5", disabled && "cursor-not-allowed opacity-55")}>
+    <label className={cn("flex cursor-pointer items-start gap-2", disabled && "cursor-not-allowed opacity-50")}>
       <CheckboxPrimitive.Root
         checked={checked}
         disabled={disabled}
         onCheckedChange={(v) => onCheckedChange(v === true)}
         className={cn(
-          "border-edge-strong bg-surface mt-0.5 flex size-4 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors",
+          "border-edge-strong bg-surface mt-0.5 flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors",
           "data-[state=checked]:bg-accent data-[state=checked]:border-accent",
         )}
       >
         <CheckboxPrimitive.Indicator>
-          <Check className="text-accent-fg size-3" strokeWidth={3} />
+          <Check className="text-accent-fg size-3" style={{ strokeWidth: 3 }} />
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
       <span className="text-sm">
         <span className="text-fg">{label}</span>
-        {hint && <span className="text-fg-subtle block text-[13px]">{hint}</span>}
+        {hint && <span className="text-fg-muted block text-xs">{hint}</span>}
       </span>
     </label>
   );
@@ -89,7 +89,7 @@ export function Checkbox({
 export function PageLoader({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center justify-center py-20", className)}>
-      <Loader2 className="text-fg-subtle size-5 animate-spin" />
+      <Loader2 className="text-fg-subtle size-4 animate-spin" />
     </div>
   );
 }
@@ -99,8 +99,8 @@ export function CopyBlock({ label, value }: { label?: string; value: string }) {
   return (
     <div>
       {label && <p className="text-fg-subtle mb-1 font-mono text-xs">{label}</p>}
-      <div className="bg-bg-subtle border-edge flex items-start justify-between gap-2 rounded-md border px-3 py-2">
-        <pre className="text-fg min-w-0 flex-1 overflow-x-auto font-mono text-[12.5px] whitespace-pre select-all">
+      <div className="bg-bg-subtle border-edge flex items-start justify-between gap-2 rounded-md border px-2.5 py-1.5">
+        <pre className="text-fg min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5 whitespace-pre select-all">
           {value}
         </pre>
         <CopyButton value={value} />

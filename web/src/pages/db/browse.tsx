@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -6,13 +6,11 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
-  Braces,
   ChevronLeft,
   ChevronRight,
   Loader2,
   Pencil,
   Plus,
-  Table2,
   Trash2,
 } from "lucide-react";
 import {
@@ -32,6 +30,7 @@ import { ConfirmDialog } from "@/ui/confirm";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
+import { PageHeader } from "@/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Switch } from "@/ui/switch";
 import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
@@ -39,7 +38,7 @@ import { ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
 import { useToast } from "@/ui/toast";
 import { CreateCollectionDialog, CreateTableDialog } from "./create";
-import { PANE, dbDatabaseResource, prettyDocument, useDbInstances, useDbObjectSchema } from "./shared";
+import { dbDatabaseResource, prettyDocument, useDbInstances, useDbObjectSchema } from "./shared";
 
 /*
  * The Adminer-style browser for one table or collection: a real data grid
@@ -143,7 +142,7 @@ function BrowseView({
 
   if (schema.isLoading) {
     return (
-      <Card className="p-5">
+      <Card className="p-3">
         <SkeletonRows rows={4} />
       </Card>
     );
@@ -158,7 +157,6 @@ function BrowseView({
 
   const info = schema.data!;
   const isTable = info.kind === "table";
-  const KindIcon = isTable ? Table2 : Braces;
   const estimate = info.rowEstimate ?? 0;
 
   const tabs = [
@@ -167,49 +165,45 @@ function BrowseView({
   ];
 
   return (
-    <div className="space-y-5">
-      <div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4">
+      <PageHeader
+        leading={
           <Link
             to="/db/$instanceId"
             params={{ instanceId: instance.id }}
-            className="text-fg-subtle hover:text-fg inline-flex items-center gap-1.5 text-[13px] transition-colors"
+            aria-label={t("db.tabs.databases")}
+            title={t("db.tabs.databases")}
+            className="interactive-muted flex size-8 shrink-0 items-center justify-center"
           >
-            <ArrowLeft className="size-3.5" aria-hidden />
-            {t("db.tabs.databases")}
+            <ArrowLeft className="size-4" aria-hidden />
           </Link>
-          {canControl && (
-            <Button size="sm" variant="secondary" onClick={() => setCreatingSibling(true)}>
-              <Plus className="size-3.5" aria-hidden />
+        }
+        title={
+          <span className="min-w-0 font-mono text-base font-medium break-all">
+            <span className="text-fg-muted">{database}.</span>
+            {object}
+          </span>
+        }
+        context={
+          <>
+            {t(`db.databases.objects.kind.${info.kind}`)}
+            {" · "}
+            {t(isTable ? "db.browse.estRows" : "db.browse.estDocs", {
+              count: estimate,
+              formatted: estimate.toLocaleString(),
+            })}
+            {lastDurationMs !== null && <> · {t("db.browse.lastFetch", { ms: lastDurationMs.toFixed(1) })}</>}
+          </>
+        }
+        actions={
+          canControl && (
+            <Button variant="secondary" onClick={() => setCreatingSibling(true)}>
+              <Plus className="size-4" aria-hidden />
               {t(instance.engine === "mysql" ? "db.create.table.button" : "db.create.collection.button")}
             </Button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="bg-accent-soft text-accent-soft-fg flex size-10 shrink-0 items-center justify-center rounded-xl">
-            <KindIcon className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-fg flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight">
-              <span className="min-w-0 truncate font-mono text-[19px]">
-                <span className="text-fg-muted">{database}</span>
-                <span className="text-fg-subtle">.</span>
-                {object}
-              </span>
-              <Badge tone="neutral">{t(`db.databases.objects.kind.${info.kind}`)}</Badge>
-            </h1>
-            <p className="text-fg-muted text-sm">
-              {t(isTable ? "db.browse.estRows" : "db.browse.estDocs", {
-                count: estimate,
-                formatted: estimate.toLocaleString(),
-              })}
-              {lastDurationMs !== null && (
-                <> · {t("db.browse.lastFetch", { ms: lastDurationMs.toFixed(1) })}</>
-              )}
-            </p>
-          </div>
-        </div>
-      </div>
+          )
+        }
+      />
 
       <nav className="border-edge flex gap-1 border-b">
         {tabs.map((entry) => (
@@ -217,10 +211,8 @@ function BrowseView({
             key={entry.key}
             onClick={() => setTab(entry.key)}
             className={cn(
-              "-mb-px shrink-0 cursor-pointer border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
-              tab === entry.key
-                ? "border-accent text-fg"
-                : "text-fg-muted hover:text-fg border-transparent",
+              "-mb-px shrink-0 cursor-pointer border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+              tab === entry.key ? "border-accent text-fg" : "text-fg-muted hover:text-fg border-transparent",
             )}
           >
             {entry.label}
@@ -254,7 +246,7 @@ function BrowseView({
           database={database}
           object={object}
           info={info}
-          canControl={canControl}
+          canDelete={can(dbDatabaseResource(instance, database), "delete")}
         />
       )}
 
@@ -414,55 +406,44 @@ function SqlDataTab({
             </>
           )}
           {canControl && (
-            <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setEditing("add")}>
-              <Plus className="size-3.5" aria-hidden />
+            <Button variant="primary" className="ml-auto" onClick={() => setEditing("add")}>
+              <Plus className="size-4" aria-hidden />
               {t("db.browse.addRow")}
             </Button>
           )}
         </div>
       )}
 
-      <div
-        className="overflow-hidden rounded-lg border"
-        style={{ background: PANE.bg, borderColor: PANE.edge }}
-      >
+      <div className="card overflow-hidden">
         <div
           className={cn(
             "max-h-[65vh] overflow-auto transition-opacity",
             data.isPlaceholderData && "opacity-60",
           )}
         >
-          <table className="w-full border-collapse font-mono text-[12.5px]">
+          <table className="w-full border-collapse font-mono text-xs tabular-nums">
             <thead>
               <tr>
                 {columns.map((column) => {
                   const active = sort?.column === column;
                   const SortIcon = sort?.dir === "desc" ? ArrowDown : ArrowUp;
                   return (
-                    <th
-                      key={column}
-                      className="sticky top-0 z-10 h-8 p-0 text-left font-semibold whitespace-nowrap"
-                      style={{ background: PANE.chrome }}
-                    >
+                    <th key={column} className="bg-bg-subtle sticky top-0 z-10 h-8 p-0 text-left font-medium whitespace-nowrap">
                       <button
                         onClick={() => cycleSort(column)}
                         aria-label={t("db.browse.sortAria", { column })}
-                        className="flex h-full w-full cursor-pointer items-center gap-1 px-3 transition-opacity hover:opacity-80"
-                        style={{ color: active ? PANE.text : PANE.dim }}
+                        className={cn(
+                          "hover:text-fg flex h-full w-full cursor-pointer items-center gap-1 px-3 transition-colors",
+                          active ? "text-fg" : "text-fg-muted",
+                        )}
                       >
                         {column}
-                        {active && <SortIcon className="size-3 shrink-0" aria-hidden />}
+                        {active && <SortIcon className="size-4 shrink-0" aria-hidden />}
                       </button>
                     </th>
                   );
                 })}
-                {actionCol > 0 && (
-                  <th
-                    className="sticky top-0 z-10 h-8 p-0"
-                    style={{ background: PANE.chrome }}
-                    aria-hidden
-                  />
-                )}
+                {actionCol > 0 && <th className="bg-bg-subtle sticky top-0 z-10 h-8 p-0" aria-hidden />}
               </tr>
               <tr>
                 {columns.map((column) => (
@@ -478,81 +459,63 @@ function SqlDataTab({
                   />
                 ))}
                 {actionCol > 0 && (
-                  <th
-                    className="sticky top-8 z-10 px-2 py-1"
-                    style={{ background: PANE.chrome, boxShadow: `inset 0 -1px 0 ${PANE.edge}` }}
-                    aria-hidden
-                  />
+                  <th className="bg-bg-subtle shadow-[inset_0_-1px_0_var(--hh-edge)] sticky top-8 z-10 px-2 py-1" aria-hidden />
                 )}
               </tr>
             </thead>
             <tbody>
               {data.isLoading ? (
                 <tr>
-                  <td colSpan={columns.length + actionCol} className="py-14 text-center">
-                    <Loader2 aria-hidden className="inline size-5 animate-spin" style={{ color: PANE.dim }} />
+                  <td colSpan={columns.length + actionCol} className="py-12 text-center">
+                    <Loader2 aria-hidden className="text-fg-subtle inline size-4 animate-spin" />
                     <span className="sr-only">{t("common.loading")}</span>
                   </td>
                 </tr>
               ) : data.isError ? (
                 <tr>
                   <td colSpan={columns.length + actionCol} className="px-4 py-6">
-                    {/* 400/502 carry the engine's real message — verbatim. */}
-                    <pre
-                      role="alert"
-                      className="font-mono text-[12.5px] whitespace-pre-wrap"
-                      style={{ color: PANE.error }}
-                    >
+                    {/* 400/502 carry the engine's real message, verbatim. */}
+                    <pre role="alert" className="text-danger font-mono text-xs whitespace-pre-wrap">
                       {isApiError(data.error) ? data.error.message : t("common.unknownError")}
                     </pre>
-                    <p className="mt-1 text-xs" style={{ color: PANE.dim }}>
-                      {t("db.browse.loadFailedHint")}
-                    </p>
+                    <p className="text-fg-muted mt-1 font-sans text-xs">{t("db.browse.loadFailedHint")}</p>
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={columns.length + actionCol}
-                    className="px-4 py-10 text-center text-[13px]"
-                    style={{ color: PANE.dim }}
+                    className="text-fg-muted px-4 py-8 text-center font-sans text-sm"
                   >
                     {t("db.browse.emptyRows")}
                   </td>
                 </tr>
               ) : (
                 rows.map((row, i) => (
-                  <tr key={i} style={i > 0 ? { borderTop: `1px solid ${PANE.edge}` } : undefined}>
+                  <tr key={i} className="border-edge hover:bg-surface-hover border-t transition-colors first:border-t-0">
                     {row.map((cell, j) => (
                       <td
                         key={j}
                         title={cell ?? undefined}
-                        className="max-w-[24rem] overflow-hidden px-3 py-1 align-top text-ellipsis whitespace-pre"
-                        style={
-                          cell === null
-                            ? { color: PANE.dim, fontStyle: "italic" }
-                            : { color: PANE.text }
-                        }
+                        className={cn(
+                          "h-8 max-w-[24rem] overflow-hidden px-3 py-1 text-ellipsis whitespace-pre",
+                          cell === null ? "text-fg-subtle italic" : "text-fg",
+                        )}
                       >
                         {cell ?? "NULL"}
                       </td>
                     ))}
                     {actionCol > 0 && (
-                      <td className="px-2 py-0.5 text-right align-top whitespace-nowrap">
-                        <button
-                          aria-label={t("db.browse.row.editAria")}
-                          onClick={() => setEditing({ row })}
-                          className="cursor-pointer p-1 text-[#5b6272] transition-colors hover:text-[#ccd2de]"
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                        </button>
-                        <button
-                          aria-label={t("db.browse.row.deleteAria")}
+                      <td className="px-2 py-0.5 text-right whitespace-nowrap">
+                        <RowAction label={t("db.browse.row.editAria")} onClick={() => setEditing({ row })}>
+                          <Pencil />
+                        </RowAction>
+                        <RowAction
+                          label={t("db.browse.row.deleteAria")}
                           onClick={() => setDeleting(rowIdentity(columns, row, primaryKey))}
-                          className="cursor-pointer p-1 text-[#5b6272] transition-colors hover:text-[#f87171]"
                         >
-                          <Trash2 className="size-3.5" aria-hidden />
-                        </button>
+                          <Trash2 />
+                        </RowAction>
                       </td>
                     )}
                   </tr>
@@ -619,19 +582,12 @@ function FilterCell({
   const { t } = useTranslation();
   const nullOp = draft.op === "is_null" || draft.op === "not_null";
   return (
-    <th
-      className="sticky top-8 z-10 px-2 py-1 font-normal"
-      style={{ background: PANE.chrome, boxShadow: `inset 0 -1px 0 ${PANE.edge}` }}
-    >
+    <th className="bg-bg-subtle shadow-[inset_0_-1px_0_var(--hh-edge)] sticky top-8 z-10 px-2 py-1 font-normal">
       <div className="flex min-w-28 items-center gap-1">
-        <Select
-          value={draft.op}
-          onValueChange={(op) => onChange({ ...draft, op: op as DraftOp }, true)}
-        >
+        <Select value={draft.op} onValueChange={(op) => onChange({ ...draft, op: op as DraftOp }, true)}>
           <SelectTrigger
             aria-label={t("db.browse.filter.opAria", { column })}
-            className="h-6 w-auto min-w-13 shrink-0 gap-0.5 rounded border px-1.5 text-[11px] shadow-none"
-            style={{ background: PANE.bg, color: PANE.dim, borderColor: PANE.edge }}
+            className="h-7.5 w-auto min-w-13 shrink-0 gap-0.5 px-1.5 text-xs"
           >
             <SelectValue />
           </SelectTrigger>
@@ -643,7 +599,7 @@ function FilterCell({
             ))}
           </SelectContent>
         </Select>
-        <input
+        <Input
           value={nullOp ? "" : draft.value}
           disabled={nullOp}
           onChange={(e) => onChange({ ...draft, value: e.target.value }, false)}
@@ -654,11 +610,19 @@ function FilterCell({
           aria-label={t("db.browse.filter.valueAria", { column })}
           autoComplete="off"
           spellCheck={false}
-          className="h-6 w-full min-w-16 rounded border px-1.5 font-mono text-[11.5px] transition-colors focus:outline-none disabled:opacity-40"
-          style={{ background: PANE.bg, borderColor: PANE.edge, color: PANE.text }}
+          className="h-7.5 min-w-16 px-1.5 font-mono text-xs"
         />
       </div>
     </th>
+  );
+}
+
+/** RowAction is the small icon button at the end of a grid row. */
+function RowAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <Button variant="ghost" size="icon" className="size-7" aria-label={label} onClick={onClick}>
+      {children}
+    </Button>
   );
 }
 
@@ -773,28 +737,26 @@ function RowDialog({
           </>
         }
       >
-        <div className="space-y-3.5">
+        <div className="space-y-3">
           {visible.map((col) => {
             const state = values[col.name];
             const id = `${baseId}-${col.name}`;
             const auto = (col.extra ?? "").includes("auto_increment");
             return (
-              <div key={col.name} className="space-y-1.5">
-                <label htmlFor={id} className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-fg font-mono text-[13px] font-medium">{col.name}</span>
-                  <span className="text-fg-subtle font-mono text-[11px]">{col.type}</span>
-                  {col.isPrimaryKey && (
-                    <Badge tone="warning" className="px-1.5 py-0 text-[10px]">
-                      {t("db.browse.row.primaryKeyChip")}
-                    </Badge>
-                  )}
-                  {auto && (
-                    <Badge tone="accent" className="px-1.5 py-0 text-[10px]">
-                      {t("db.browse.row.autoIncrementChip")}
-                    </Badge>
-                  )}
+              <div key={col.name} className="space-y-1">
+                <label htmlFor={id} className="flex flex-wrap items-center gap-x-2 font-mono text-xs">
+                  <span className="text-fg font-medium">{col.name}</span>
+                  <span className="text-fg-muted">
+                    {[
+                      col.type,
+                      col.isPrimaryKey && t("db.browse.row.primaryKeyChip"),
+                      auto && t("db.browse.row.autoIncrementChip"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 </label>
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <Input
                     id={id}
                     value={state.isNull ? "" : state.text}
@@ -808,7 +770,7 @@ function RowDialog({
                     }
                     autoComplete="off"
                     spellCheck={false}
-                    className="font-mono text-[13px]"
+                    className="font-mono text-xs"
                   />
                   {col.nullable && (
                     <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
@@ -822,7 +784,7 @@ function RowDialog({
                         }
                         aria-label={`${col.name} ${t("db.browse.row.null")}`}
                       />
-                      <span className="text-fg-subtle font-mono text-[11px]">
+                      <span className="text-fg-muted font-mono text-xs">
                         {t("db.browse.row.null")}
                       </span>
                     </label>
@@ -832,7 +794,7 @@ function RowDialog({
             );
           })}
           {errorMsg !== null && (
-            <p role="alert" className="text-danger text-[13px] break-words">
+            <p role="alert" className="text-danger text-xs break-words">
               {errorMsg}
             </p>
           )}
@@ -961,7 +923,7 @@ function MongoDataTab({
           aria-invalid={filterError !== null ? true : undefined}
           autoComplete="off"
           spellCheck={false}
-          className="min-w-52 flex-1 font-mono text-[13px]"
+          className="min-w-52 flex-1 font-mono text-xs"
         />
         <Input
           value={sortDraft}
@@ -971,7 +933,7 @@ function MongoDataTab({
           aria-label={t("db.browse.mongo.sortAria")}
           autoComplete="off"
           spellCheck={false}
-          className="w-40 font-mono text-[13px]"
+          className="w-40 font-mono text-xs"
         />
         <Select
           value={dir}
@@ -989,22 +951,19 @@ function MongoDataTab({
           </SelectContent>
         </Select>
         {canControl && (
-          <Button size="sm" variant="secondary" onClick={() => setEditing("insert")}>
-            <Plus className="size-3.5" aria-hidden />
+          <Button variant="primary" onClick={() => setEditing("insert")}>
+            <Plus className="size-4" aria-hidden />
             {t("db.browse.insertDocument")}
           </Button>
         )}
       </div>
       {filterError !== null && (
-        <p role="alert" className="text-danger text-[13px]">
+        <p role="alert" className="text-danger text-xs">
           {filterError}
         </p>
       )}
 
-      <div
-        className="overflow-hidden rounded-lg border"
-        style={{ background: PANE.bg, borderColor: PANE.edge }}
-      >
+      <div className="card overflow-hidden">
         <div
           className={cn(
             "max-h-[65vh] overflow-y-auto transition-opacity",
@@ -1012,53 +971,32 @@ function MongoDataTab({
           )}
         >
           {data.isLoading ? (
-            <div className="flex items-center justify-center py-14">
-              <Loader2 aria-hidden className="size-5 animate-spin" style={{ color: PANE.dim }} />
+            <div className="flex items-center justify-center py-12">
+              <Loader2 aria-hidden className="text-fg-subtle size-4 animate-spin" />
               <span className="sr-only">{t("common.loading")}</span>
             </div>
           ) : data.isError ? (
-            <pre
-              role="alert"
-              className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] whitespace-pre-wrap"
-              style={{ color: PANE.error }}
-            >
+            <pre role="alert" className="text-danger overflow-x-auto px-4 py-3 font-mono text-xs whitespace-pre-wrap">
               {isApiError(data.error) ? data.error.message : t("common.unknownError")}
             </pre>
           ) : documents.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px]" style={{ color: PANE.dim }}>
-              {t("db.browse.emptyDocs")}
-            </p>
+            <p className="text-fg-muted px-4 py-8 text-center text-sm">{t("db.browse.emptyDocs")}</p>
           ) : (
             documents.map((doc, i) => {
               const id = extractId(doc);
               return (
-                <div
-                  key={i}
-                  className="flex items-start gap-2 px-3.5 py-3"
-                  style={i > 0 ? { borderTop: `1px solid ${PANE.edge}` } : undefined}
-                >
-                  <pre
-                    className="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-relaxed"
-                    style={{ color: PANE.text }}
-                  >
+                <div key={i} className={cn("flex items-start gap-2 px-3 py-2", i > 0 && "border-edge border-t")}>
+                  <pre className="text-fg min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5">
                     {prettyDocument(doc)}
                   </pre>
                   {canControl && id !== null && (
                     <div className="flex shrink-0 gap-1">
-                      <button
-                        aria-label={t("db.browse.doc.editAria")}
-                        onClick={() => setEditing({ doc, id })}
-                        className="cursor-pointer p-1 text-[#5b6272] transition-colors hover:text-[#ccd2de]"
-                      >
-                        <Pencil className="size-3.5" aria-hidden />
-                      </button>
-                      <button
-                        aria-label={t("db.browse.doc.deleteAria")}
-                        onClick={() => setDeleting(id)}
-                        className="cursor-pointer p-1 text-[#5b6272] transition-colors hover:text-[#f87171]"
-                      >
-                        <Trash2 className="size-3.5" aria-hidden />
-                      </button>
+                      <RowAction label={t("db.browse.doc.editAria")} onClick={() => setEditing({ doc, id })}>
+                        <Pencil />
+                      </RowAction>
+                      <RowAction label={t("db.browse.doc.deleteAria")} onClick={() => setDeleting(id)}>
+                        <Trash2 />
+                      </RowAction>
                     </div>
                   )}
                 </div>
@@ -1203,7 +1141,7 @@ function DocumentDialog({
               {t("common.cancel")}
             </Button>
             <Button variant="primary" loading={save.isPending} onClick={submit}>
-              {isEdit ? t("common.save") : t("db.browse.row.insert")}
+              {isEdit ? t("common.save") : t("db.browse.insertDocument")}
             </Button>
           </>
         }
@@ -1217,10 +1155,10 @@ function DocumentDialog({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="min-h-56 font-mono text-xs leading-relaxed"
+            className="min-h-56 font-mono text-xs leading-5"
           />
           {errorMsg !== null && (
-            <p role="alert" className="text-danger text-[13px] break-words">
+            <p role="alert" className="text-danger text-xs break-words">
               {errorMsg}
             </p>
           )}
@@ -1254,10 +1192,7 @@ function PaneFooter({
   const to = offset + count;
 
   return (
-    <div
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-3.5 py-1.5 text-xs"
-      style={{ borderColor: PANE.edge, background: PANE.chrome, color: PANE.dim }}
-    >
+    <div className="bg-bg-subtle border-edge text-fg-muted flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-3 py-1 text-xs tabular-nums">
       <span>
         {t("db.browse.pagination.range", {
           from: from.toLocaleString(),
@@ -1266,12 +1201,11 @@ function PaneFooter({
         })}
       </span>
       {durationMs !== undefined && <span>{t("db.console.duration", { ms: durationMs.toFixed(1) })}</span>}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1">
         <Select value={String(limit)} onValueChange={(next) => onLimit(Number(next))}>
           <SelectTrigger
             aria-label={t("db.browse.pagination.pageSize")}
-            className="h-6 w-auto gap-1 rounded border px-1.5 text-[11px] shadow-none"
-            style={{ background: PANE.bg, color: PANE.dim, borderColor: PANE.edge }}
+            className="h-7.5 w-auto gap-1 px-1.5 text-xs"
           >
             <SelectValue />
           </SelectTrigger>
@@ -1283,22 +1217,26 @@ function PaneFooter({
             ))}
           </SelectContent>
         </Select>
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7.5"
           aria-label={t("db.browse.pagination.prev")}
           disabled={offset === 0}
           onClick={() => onOffset(Math.max(0, offset - limit))}
-          className="cursor-pointer p-1 text-[#5b6272] transition-colors hover:text-[#ccd2de] disabled:pointer-events-none disabled:opacity-40"
         >
-          <ChevronLeft className="size-4" aria-hidden />
-        </button>
-        <button
+          <ChevronLeft />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7.5"
           aria-label={t("db.browse.pagination.next")}
           disabled={offset + limit >= total}
           onClick={() => onOffset(offset + limit)}
-          className="cursor-pointer p-1 text-[#5b6272] transition-colors hover:text-[#ccd2de] disabled:pointer-events-none disabled:opacity-40"
         >
-          <ChevronRight className="size-4" aria-hidden />
-        </button>
+          <ChevronRight />
+        </Button>
       </div>
     </div>
   );
@@ -1311,27 +1249,28 @@ function StructureTab({
   database,
   object,
   info,
-  canControl,
+  canDelete,
 }: {
   instanceId: string;
   database: string;
   object: string;
   info: DbObjectSchema;
-  canControl: boolean;
+  /** Emptying or dropping an object is a delete, not an edit. */
+  canDelete: boolean;
 }) {
   const { t } = useTranslation();
   const isTable = info.kind === "table";
   const indexes = info.indexes ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {isTable ? (
         <Card className="overflow-hidden">
           <CardHeader title={t("db.browse.structure.columns")} />
           <Table>
             <THead>
               <TR>
-                <TH>{t("db.browse.structure.colName")}</TH>
+                <TH className="pl-4">{t("db.browse.structure.colName")}</TH>
                 <TH>{t("db.browse.structure.colType")}</TH>
                 <TH>{t("db.browse.structure.colNullable")}</TH>
                 <TH>{t("db.browse.structure.colDefault")}</TH>
@@ -1341,28 +1280,25 @@ function StructureTab({
             <TBody>
               {(info.columns ?? []).map((col) => (
                 <TR key={col.name}>
-                  <TD className="text-fg font-mono text-[13px] font-medium">{col.name}</TD>
-                  <TD className="text-fg-muted font-mono text-[13px]">{col.type}</TD>
+                  <TD className="text-fg pl-4 font-mono text-xs">{col.name}</TD>
+                  <TD className="text-fg-muted font-mono text-xs">{col.type}</TD>
                   <TD className="text-fg-muted">
                     {col.nullable
                       ? t("db.browse.structure.nullableYes")
                       : t("db.browse.structure.nullableNo")}
                   </TD>
-                  <TD className="text-fg-muted font-mono text-[13px]">
+                  <TD className="text-fg-muted font-mono text-xs">
                     {col.default != null ? col.default : "—"}
                   </TD>
                   <TD>
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      {col.isPrimaryKey && (
-                        <Badge tone="warning">{t("db.browse.row.primaryKeyChip")}</Badge>
-                      )}
-                      {(col.extra ?? "").includes("auto_increment") && (
-                        <Badge tone="accent">{t("db.browse.row.autoIncrementChip")}</Badge>
-                      )}
-                      {col.key && col.key !== "PRI" && <Badge tone="neutral">{col.key}</Badge>}
-                      {!col.isPrimaryKey && !col.key && !(col.extra ?? "").includes("auto_increment") && (
-                        <span className="text-fg-subtle">—</span>
-                      )}
+                    <span className="text-fg-muted font-mono text-xs">
+                      {[
+                        col.isPrimaryKey && t("db.browse.row.primaryKeyChip"),
+                        (col.extra ?? "").includes("auto_increment") && t("db.browse.row.autoIncrementChip"),
+                        col.key && col.key !== "PRI" && col.key,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
                     </span>
                   </TD>
                 </TR>
@@ -1373,7 +1309,7 @@ function StructureTab({
       ) : (
         <Card>
           <CardHeader title={t("db.browse.structure.overview")} />
-          <div className="space-y-3 px-5 py-4">
+          <div className="space-y-3 px-4 py-3">
             <p className="text-fg-muted text-sm">
               {t("db.browse.estDocs", {
                 count: info.rowEstimate ?? 0,
@@ -1381,19 +1317,13 @@ function StructureTab({
               })}
             </p>
             <div>
-              <p className="text-fg mb-1.5 text-[13px] font-medium">
-                {t("db.browse.structure.sampleKeys")}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+              <p className="text-fg mb-1 text-sm font-medium">{t("db.browse.structure.sampleKeys")}</p>
+              <div className="text-fg-muted flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs">
                 {(info.sampleKeys ?? []).map((key) => (
-                  <Badge key={key} tone="neutral" className="font-mono">
-                    {key}
-                  </Badge>
+                  <span key={key}>{key}</span>
                 ))}
               </div>
-              <p className="text-fg-subtle mt-1.5 text-xs">
-                {t("db.browse.structure.sampleKeysHint")}
-              </p>
+              <p className="text-fg-muted mt-1 text-xs">{t("db.browse.structure.sampleKeysHint")}</p>
             </div>
           </div>
         </Card>
@@ -1402,14 +1332,14 @@ function StructureTab({
       <Card className="overflow-hidden">
         <CardHeader title={t("db.browse.structure.indexes")} />
         {indexes.length === 0 ? (
-          <p className="text-fg-subtle px-5 py-4 text-[13px]">
+          <p className="text-fg-muted px-4 py-3 text-sm">
             {t("db.browse.structure.noIndexes")}
           </p>
         ) : (
           <Table>
             <THead>
               <TR>
-                <TH>{t("db.browse.structure.idxName")}</TH>
+                <TH className="pl-4">{t("db.browse.structure.idxName")}</TH>
                 <TH>{t("db.browse.structure.idxUnique")}</TH>
                 <TH>{t("db.browse.structure.idxColumns")}</TH>
               </TR>
@@ -1417,15 +1347,15 @@ function StructureTab({
             <TBody>
               {indexes.map((idx) => (
                 <TR key={idx.name}>
-                  <TD className="text-fg font-mono text-[13px] font-medium">{idx.name}</TD>
+                  <TD className="text-fg pl-4 font-mono text-xs">{idx.name}</TD>
                   <TD>
                     {idx.unique ? (
-                      <Badge tone="accent">{t("db.browse.structure.idxUnique")}</Badge>
+                      <span className="text-fg-muted">{t("db.browse.structure.nullableYes")}</span>
                     ) : (
                       <span className="text-fg-subtle">—</span>
                     )}
                   </TD>
-                  <TD className="text-fg-muted font-mono text-[13px]">{idx.columns.join(", ")}</TD>
+                  <TD className="text-fg-muted font-mono text-xs">{idx.columns.join(", ")}</TD>
                 </TR>
               ))}
             </TBody>
@@ -1433,7 +1363,7 @@ function StructureTab({
         )}
       </Card>
 
-      {canControl && (
+      {canDelete && (
         <DangerZone instanceId={instanceId} database={database} object={object} info={info} />
       )}
     </div>
@@ -1503,24 +1433,22 @@ function DangerZone({
         <CardHeader title={<span className="text-danger">{t("db.browse.danger.title")}</span>} />
         <div className="divide-edge divide-y">
           {isTable && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-fg text-sm font-medium">{t("db.browse.danger.truncate")}</p>
-                <p className="text-fg-muted text-[13px]">
-                  {t("db.browse.danger.truncateDesc", { formatted })}
-                </p>
+                <p className="text-fg-muted text-xs">{t("db.browse.danger.truncateDesc", { formatted })}</p>
               </div>
               <Button variant="danger-ghost" size="sm" onClick={() => setConfirming("truncate")}>
                 {t("db.browse.danger.truncate")}
               </Button>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
               <p className="text-fg text-sm font-medium">
                 {t(isTable ? "db.browse.danger.dropTable" : "db.browse.danger.dropCollection")}
               </p>
-              <p className="text-fg-muted text-[13px]">{t("db.browse.danger.dropDesc", { object })}</p>
+              <p className="text-fg-muted text-xs">{t("db.browse.danger.dropDesc", { object })}</p>
             </div>
             <Button variant="danger-ghost" size="sm" onClick={() => setConfirming("drop")}>
               {t(isTable ? "db.browse.danger.dropTable" : "db.browse.danger.dropCollection")}

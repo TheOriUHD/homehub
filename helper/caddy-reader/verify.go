@@ -144,7 +144,7 @@ func verify(args []string) int {
 	switch {
 	case strings.Contains(caddyfile, `"writable":true`):
 		fmt.Printf("\n  !!    %-44s ENABLED\n", "write access")
-		fmt.Println("        HomeHub can rewrite your Caddyfile. Required by the manager;")
+		fmt.Println("        devtracker can rewrite your Caddyfile. Required by the manager;")
 		fmt.Println("        to remove it, run: sudo caddy-reader setup --read-only")
 	case strings.Contains(caddyfile, `"writable"`):
 		fmt.Printf("\n  --    %-44s read-only\n", "write access")

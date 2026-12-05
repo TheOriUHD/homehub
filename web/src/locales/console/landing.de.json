@@ -1,0 +1,36 @@
+{
+  "signIn": "Anmelden",
+  "errorTitle": "Die Statusseite konnte nicht geladen werden.",
+  "retry": "Erneut versuchen",
+  "onlineOf": "{{up}} von {{total}} online",
+  "health": {
+    "ok": "Fehlerfrei",
+    "warn": "Eingeschränkt",
+    "bad": "Ausgefallen",
+    "off": "Keine Daten",
+    "info": "Wird geprüft"
+  },
+  "day": "24 Stunden",
+  "week": "7 Tage",
+  "updated": "Aktualisiert",
+  "now": "Jetzt",
+  "barLabel": "Verfügbarkeit aller Systeme in den letzten 24 Stunden",
+  "hour": "{{time}}: {{percent}}",
+  "hourEmpty": "{{time}}: keine Daten",
+  "attention": "Braucht Aufmerksamkeit",
+  "allGood": "Alle Systeme online",
+  "more": "{{count}} weitere",
+  "availability": "Verfügbarkeit",
+  "legend": "Grün heißt voll verfügbar, Gelb ein Einbruch, Rot ein Ausfall.",
+  "noHistory": "Noch kein Verlauf",
+  "site": "Website",
+  "weekTip": "{{percent}} in 7 Tagen",
+  "cols": {
+    "name": "Name",
+    "kind": "Art",
+    "status": "Status",
+    "figures": "Kennzahlen",
+    "history": "Letzte 24 Stunden",
+    "uptime": "Verfügbarkeit"
+  }
+}

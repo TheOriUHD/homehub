@@ -39,8 +39,8 @@ function useChartTheme() {
     const v = (name: string) => style.getPropertyValue(name).trim();
     return {
       key: theme,
-      accent: v("--hh-accent"),
-      grid: v("--hh-edge"),
+      line: v("--hh-series-1"),
+      grid: withAlpha(v("--hh-edge"), 0.6),
       axisInk: v("--hh-fg-subtle"),
       capacity: v("--hh-fg-subtle"),
     };
@@ -58,8 +58,8 @@ function formatValue(kind: ChartKind, value: number): string {
 
 /**
  * TimeSeriesChart renders one metric series (optionally with a dashed
- * capacity reference) as a thin accent line with a soft area fill, recessive
- * axes, and a crosshair tooltip.
+ * capacity reference) as a thin line in series colour 1 over a faint flat
+ * fill, recessive axes, and a crosshair tooltip.
  */
 export function TimeSeriesChart({
   points,
@@ -103,14 +103,9 @@ export function TimeSeriesChart({
     const series: uPlot.Series[] = [
       {},
       {
-        stroke: theme.accent,
-        width: 2,
-        fill: (u) => {
-          const gradient = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height);
-          gradient.addColorStop(0, withAlpha(theme.accent, 0.2));
-          gradient.addColorStop(1, withAlpha(theme.accent, 0));
-          return gradient;
-        },
+        stroke: theme.line,
+        width: 1.5,
+        fill: withAlpha(theme.line, 0.06),
         // A line needs two points to draw anything, so a series with only a
         // handful of samples in view renders as blank canvas while the
         // tooltip cheerfully reports its values. Show markers when the data
@@ -144,7 +139,7 @@ export function TimeSeriesChart({
       legend: { show: false },
       cursor: {
         y: false,
-        points: { size: 6, fill: theme.accent },
+        points: { size: 6, fill: theme.line },
       },
       scales: {
         y: {
@@ -165,14 +160,14 @@ export function TimeSeriesChart({
           stroke: theme.axisInk,
           grid: { show: false },
           ticks: { show: false },
-          font: "11px Inter Variable, sans-serif",
+          font: "12px Inter Variable, sans-serif",
           space: 80,
         },
         {
           stroke: theme.axisInk,
           grid: { stroke: theme.grid, width: 1 },
           ticks: { show: false },
-          font: "11px Inter Variable, sans-serif",
+          font: "12px Inter Variable, sans-serif",
           size: 52,
           values: (_u, ticks) => ticks.map((t) => formatValue(kind, t)),
         },
@@ -227,7 +222,7 @@ export function TimeSeriesChart({
       <div ref={containerRef} />
       <div
         ref={tooltipRef}
-        className="bg-fg text-bg pointer-events-none absolute -top-1 -translate-x-1/2 rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap opacity-0 transition-opacity duration-100"
+        className="bg-fg text-bg pointer-events-none absolute -top-1 -translate-x-1/2 rounded-md px-2 py-0.5 text-xs whitespace-nowrap opacity-0 transition-opacity duration-100"
       />
     </div>
   );

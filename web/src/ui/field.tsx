@@ -28,18 +28,18 @@ export function Field({
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div className={cn("space-y-1.5", className)}>
-      <label htmlFor={id} className="text-fg flex items-baseline gap-2 text-[13px] font-medium">
+    <div className={cn("space-y-1", className)}>
+      <label htmlFor={id} className="text-fg flex items-baseline gap-2 text-sm font-medium">
         {label}
         {optional && <span className="text-fg-subtle text-xs font-normal">{optional}</span>}
       </label>
       {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": describedBy })}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-danger text-[13px]">
+        <p id={`${id}-error`} role="alert" className="text-danger text-xs">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-fg-subtle text-[13px]">
+        <p id={`${id}-hint`} className="text-fg-muted text-xs">
           {hint}
         </p>
       ) : null}

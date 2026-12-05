@@ -37,6 +37,22 @@ func (r *Registry) StartRun(ctx context.Context, integrationID uuid.UUID, trigge
 	r.running[integrationID] = true
 	r.mu.Unlock()
 
+	// Resolve + order the hosts now so a bad host list fails synchronously.
+	hosts, hostsErr := r.orderedHosts(ctx, integrationID, hostIDs)
+
+	// A blocked run leaves no row: nothing happened, and a run in the history
+	// would become "the last run" the signal reports on. A person gets the
+	// reason back; a schedule keeps it and tries at its next cron time.
+	if hostsErr == nil {
+		if reason := r.preflight(ctx, hosts); reason != "" {
+			r.clearRunning(integrationID)
+			if scheduleID != nil {
+				_ = r.store.MarkPatchpilotScheduleSkipped(context.Background(), *scheduleID, time.Now(), reason)
+			}
+			return nil, ErrPreflight{Reason: reason}
+		}
+	}
+
 	run, err := r.store.CreatePatchpilotRun(ctx, store.PatchpilotRun{
 		IntegrationID: integrationID, ScheduleID: scheduleID, Trigger: trigger, Status: "running",
 	})
@@ -44,14 +60,12 @@ func (r *Registry) StartRun(ctx context.Context, integrationID uuid.UUID, trigge
 		r.clearRunning(integrationID)
 		return nil, err
 	}
-
-	// Resolve + order the hosts now so a bad host list fails synchronously.
-	hosts, err := r.orderedHosts(ctx, integrationID, hostIDs)
-	if err != nil {
+	if hostsErr != nil {
 		r.clearRunning(integrationID)
-		_ = r.store.FinishPatchpilotRun(ctx, run.ID, "failed", err.Error())
-		return nil, err
+		_ = r.store.FinishPatchpilotRun(ctx, run.ID, "failed", hostsErr.Error())
+		return nil, hostsErr
 	}
+	stopOnFailure := r.stopsOnFailure(ctx, scheduleID)
 
 	// A dedicated cancellable context so an operator can abort the run; DB
 	// bookkeeping inside executeRun uses context.Background() so it still
@@ -61,8 +75,18 @@ func (r *Registry) StartRun(ctx context.Context, integrationID uuid.UUID, trigge
 	r.cancels[run.ID] = cancel
 	r.mu.Unlock()
 
-	go r.executeRun(runCtx, run, hosts, suppressReboot)
+	go r.executeRun(runCtx, run, hosts, suppressReboot, stopOnFailure)
 	return run, nil
+}
+
+// stopsOnFailure reads the setting off the schedule. A run a person started
+// has no schedule and gets the same default a new schedule does.
+func (r *Registry) stopsOnFailure(ctx context.Context, scheduleID *uuid.UUID) bool {
+	if scheduleID == nil {
+		return true
+	}
+	sc, err := r.store.GetPatchpilotSchedule(ctx, *scheduleID)
+	return err != nil || sc.StopOnFailure
 }
 
 // AbortRun cancels an in-progress run: it kills the active host's command and
@@ -88,6 +112,12 @@ func (r *Registry) clearRunning(integrationID uuid.UUID) {
 	r.mu.Lock()
 	delete(r.running, integrationID)
 	r.mu.Unlock()
+}
+
+func (r *Registry) isRunning(integrationID uuid.UUID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.running[integrationID]
 }
 
 func (r *Registry) forgetCancel(runID uuid.UUID) {
@@ -143,8 +173,10 @@ func (r *Registry) hostContext(ctx context.Context, runID, hostID uuid.UUID) (co
 }
 
 // orderedHosts loads the requested hosts (or all enabled if none named) and
-// orders them: standard non-Proxmox first, Proxmox hosts last (their held
-// kernels make ordering matter). Disabled hosts are dropped.
+// orders them: standard non-Proxmox first, then Proxmox hosts (their held
+// kernels make ordering matter), and the host HomeHub runs on at the very end,
+// so whatever patching it disturbs has nothing left to get in the way of.
+// Disabled hosts are dropped.
 func (r *Registry) orderedHosts(ctx context.Context, integrationID uuid.UUID, hostIDs []uuid.UUID) ([]store.PatchpilotHost, error) {
 	all, err := r.store.ListPatchpilotHosts(ctx, integrationID)
 	if err != nil {
@@ -182,7 +214,10 @@ func (r *Registry) orderedHosts(ctx context.Context, integrationID uuid.UUID, ho
 }
 
 func execGroup(h store.PatchpilotHost) int {
-	if h.IsProxmox {
+	switch {
+	case h.IsSelf:
+		return 4
+	case h.IsProxmox:
 		return 3
 	}
 	return 0
@@ -190,7 +225,7 @@ func execGroup(h store.PatchpilotHost) int {
 
 // executeRun runs each host sequentially (concurrency deliberately off — two
 // package managers fighting over a lock is worse than a slow run).
-func (r *Registry) executeRun(ctx context.Context, run *store.PatchpilotRun, hosts []store.PatchpilotHost, suppressReboot bool) {
+func (r *Registry) executeRun(ctx context.Context, run *store.PatchpilotRun, hosts []store.PatchpilotHost, suppressReboot, stopOnFailure bool) {
 	defer r.clearRunning(run.IntegrationID)
 	defer r.forgetCancel(run.ID)
 	// DB/WS bookkeeping must survive an abort (which cancels ctx), so it uses a
@@ -211,7 +246,23 @@ func (r *Registry) executeRun(ctx context.Context, run *store.PatchpilotRun, hos
 	}
 
 	var success, failed, skipped int
+	stopped := "" // why the hosts still to come are not being patched
 	for i, h := range hosts {
+		// A backup can start mid-run, so the cluster gets asked again before
+		// each host. A host about to be skipped anyway needs no answer.
+		if stopped == "" && ctx.Err() == nil && !r.skipped(run.ID, h.ID) {
+			if reason := r.clusterBlock(ctx, hosts[i:i+1]); reason != "" && ctx.Err() == nil {
+				stopped = reason
+				if run.ScheduleID != nil {
+					_ = r.store.MarkPatchpilotScheduleSkipped(bg, *run.ScheduleID, time.Now(), reason)
+				}
+			}
+		}
+		if stopped != "" {
+			r.skipHostRun(run, hostRuns[i], h, stopped)
+			skipped++
+			continue
+		}
 		hctx, done := r.hostContext(ctx, run.ID, h.ID)
 		outcome := r.executeHostRun(hctx, run, hostRuns[i], h, suppressReboot)
 		done()
@@ -220,6 +271,11 @@ func (r *Registry) executeRun(ctx context.Context, run *store.PatchpilotRun, hos
 			success++
 		case "skipped":
 			skipped++
+		case "failed":
+			failed++
+			if stopOnFailure && ctx.Err() == nil {
+				stopped = "Stopped after " + h.Name + " failed"
+			}
 		default:
 			failed++
 		}
@@ -233,15 +289,33 @@ func (r *Registry) executeRun(ctx context.Context, run *store.PatchpilotRun, hos
 		status = "partial"
 	}
 	summary := fmt.Sprintf("%d succeeded, %d failed, %d skipped", success, failed, skipped)
+	if stopped != "" {
+		summary += ". " + stopped
+	}
 	// An operator abort cancels ctx mid-run — surface that plainly instead of a
 	// generic "failed", so the history reads honestly.
 	if ctx.Err() != nil {
 		status = "cancelled"
 		summary = fmt.Sprintf("Aborted by operator — %d succeeded, %d before abort", success, failed+skipped)
 	}
-	_ = r.store.FinishPatchpilotRun(bg, run.ID, status, summary)
+	r.save("run result", func(ctx context.Context) error {
+		return r.store.FinishPatchpilotRun(ctx, run.ID, status, summary)
+	})
 	r.publish(run.IntegrationID, "run.event", map[string]any{
 		"runId": run.ID, "runStatus": status, "summary": summary,
+	})
+}
+
+// skipHostRun closes a host's slice without having touched the host.
+func (r *Registry) skipHostRun(run *store.PatchpilotRun, hr *store.PatchpilotHostRun, h store.PatchpilotHost, why string) {
+	if hr != nil {
+		r.save("host run result", func(ctx context.Context) error {
+			return r.store.FinishPatchpilotHostRun(ctx, hr.ID, "skipped", nil, 0, false, why)
+		})
+		r.hostEvent(run.IntegrationID, run.ID, hr.ID, h, "skipped", why)
+	}
+	r.save("host status", func(ctx context.Context) error {
+		return r.store.SetPatchpilotHostRunStatus(ctx, h.ID, "skipped", time.Now())
 	})
 }
 
@@ -250,8 +324,6 @@ func (r *Registry) executeHostRun(ctx context.Context, run *store.PatchpilotRun,
 	if hr == nil { // its row failed to create above
 		return "failed"
 	}
-	// Host bookkeeping survives an abort; only the SSH work below rides ctx.
-	bg := context.Background()
 	// A host the operator skipped, or one queued behind an abort, is marked
 	// skipped (not failed) — it was never attempted.
 	if r.skipped(run.ID, h.ID) || ctx.Err() != nil {
@@ -259,57 +331,110 @@ func (r *Registry) executeHostRun(ctx context.Context, run *store.PatchpilotRun,
 		if r.skipped(run.ID, h.ID) {
 			why = "Skipped by operator"
 		}
-		_ = r.store.FinishPatchpilotHostRun(bg, hr.ID, "skipped", nil, 0, false, why)
-		_ = r.store.SetPatchpilotHostRunStatus(bg, h.ID, "skipped", time.Now())
-		r.hostEvent(run.IntegrationID, run.ID, hr.ID, h, "skipped", why)
+		r.skipHostRun(run, hr, h, why)
 		return "skipped"
 	}
-	_ = r.store.StartPatchpilotHostRun(bg, hr.ID)
+	r.save("host run start", func(ctx context.Context) error { return r.store.StartPatchpilotHostRun(ctx, hr.ID) })
 	r.hostEvent(run.IntegrationID, run.ID, hr.ID, h, "running", "")
+	log := func(text string) { r.appendLog(run, hr.ID, h, text) }
 
-	fail := func(summary string) string {
-		_ = r.store.FinishPatchpilotHostRun(bg, hr.ID, "failed", nil, 0, false, summary)
-		_ = r.store.SetPatchpilotHostRunStatus(bg, h.ID, "failed", time.Now())
-		r.hostEvent(run.IntegrationID, run.ID, hr.ID, h, "failed", summary)
-		return "failed"
+	// From the moment the package manager starts the host may have changed,
+	// so a failure past that point is the owner's to judge. Before it nothing
+	// was touched, and the host simply failed to start.
+	touched := false
+	finish := func(status string, exitCode *int, packages int, rebootRequired bool, summary string) string {
+		r.flushLog(hr.ID)
+		if status == "failed" && touched {
+			r.save("health state", func(ctx context.Context) error {
+				return r.store.SetPatchpilotHostRunHealth(ctx, hr.ID, healthFailed, summary)
+			})
+		}
+		r.save("host run result", func(ctx context.Context) error {
+			return r.store.FinishPatchpilotHostRun(ctx, hr.ID, status, exitCode, packages, rebootRequired, summary)
+		})
+		r.save("host status", func(ctx context.Context) error {
+			return r.store.SetPatchpilotHostRunStatus(ctx, h.ID, status, time.Now())
+		})
+		r.hostEvent(run.IntegrationID, run.ID, hr.ID, h, status, summary)
+		return status
+	}
+	fail := func(summary string) string { return finish("failed", nil, 0, false, summary) }
+
+	// interrupted closes the slice when the operator ended the wait, or returns
+	// "" when they did not. The two read differently from a failure, so the
+	// host does not look broken.
+	interrupted := func(suffix string) string {
+		switch {
+		case r.skipped(run.ID, h.ID):
+			return finish("skipped", nil, 0, false, "Skipped by operator"+suffix)
+		case ctx.Err() != nil:
+			return finish("cancelled", nil, 0, false, "Aborted by operator"+suffix)
+		}
+		return ""
 	}
 
-	rctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
-	defer cancel()
-
-	conn, err := r.connectHost(rctx, &h)
+	dctx, dcancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer dcancel()
+	conn, err := r.dial(dctx, &h)
 	if err != nil {
 		return fail(err.Error())
 	}
 	defer conn.Close()
 
+	// Step 1: the baseline the post-patch checks compare against. A host that
+	// cannot report it could not be checked afterwards, so it is not patched.
+	bootID, err := readBootID(dctx, conn)
+	if err != nil {
+		return fail("Could not record a baseline: " + err.Error())
+	}
+	baseline, err := readFailedUnits(dctx, conn)
+	if err != nil {
+		return fail("Could not record a baseline: " + err.Error())
+	}
+	r.save("baseline", func(ctx context.Context) error {
+		return r.store.SetPatchpilotHostRunBaseline(ctx, hr.ID, baseline)
+	})
+
+	// Step 2: the snapshot, or no patching at all.
+	if h.PVELinked() && h.SnapshotEnabled {
+		setSnapshot := func(state string, at *time.Time) {
+			r.save("snapshot state", func(ctx context.Context) error {
+				return r.store.SetPatchpilotHostRunSnapshot(ctx, hr.ID, snapshotName, state, at)
+			})
+		}
+		setSnapshot(snapshotCreating, nil)
+		log("[patchpilot] taking snapshot " + snapshotName + "\n")
+		sctx, scancel := context.WithTimeout(ctx, 2*r.timing.taskWait)
+		at, serr := r.takeSnapshot(sctx, &h, run.ID)
+		scancel()
+		if serr != nil {
+			setSnapshot(snapshotFailed, nil)
+			if msg := interrupted(" before the snapshot finished"); msg != "" {
+				return msg
+			}
+			return fail("Snapshot failed, host not patched: " + serr.Error())
+		}
+		setSnapshot(snapshotCreated, &at)
+	}
+
+	rctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+	defer cancel()
+
 	paths := r.resolvedPaths(rctx, conn, h.PackageManager)
 
-	// Stream the upgrade, tee-ing each chunk to the DB log and the WS topic.
+	// Step 3: stream the upgrade, tee-ing each chunk to the DB log and the WS topic.
+	touched = true
 	updateCmd := UpdateCommand(h.PackageManager, paths, "sudo -n ")
-	r.appendLog(rctx, run, hr.ID, h, "$ "+redactCmd(updateCmd)+"\n")
-	code, serr := conn.Stream(rctx, "sh -c "+shellSingleQuote(updateCmd), func(chunk string) {
-		r.appendLog(rctx, run, hr.ID, h, chunk)
-	})
+	log("$ " + redactCmd(updateCmd) + "\n")
+	code, serr := conn.Stream(rctx, "sh -c "+shellSingleQuote(updateCmd), log)
 	if serr != nil {
 		// An abort or the deadline ends HomeHub's wait, not the command: the
 		// package manager keeps running on the host, and killing dpkg
 		// mid-configure would be the real damage. Say so, as its own outcome,
 		// so the host does not read as broken.
 		const keepsRunning = " — the package manager keeps running on the host until it finishes; the next run waits for it"
-		if r.skipped(run.ID, h.ID) {
-			msg := "Skipped by operator" + keepsRunning
-			_ = r.store.FinishPatchpilotHostRun(bg, hr.ID, "skipped", nil, 0, false, msg)
-			_ = r.store.SetPatchpilotHostRunStatus(bg, h.ID, "skipped", time.Now())
-			r.hostEvent(run.IntegrationID, run.ID, hr.ID, h, "skipped", msg)
-			return "skipped"
-		}
-		if ctx.Err() != nil {
-			msg := "Aborted by operator" + keepsRunning
-			_ = r.store.FinishPatchpilotHostRun(bg, hr.ID, "cancelled", nil, 0, false, msg)
-			_ = r.store.SetPatchpilotHostRunStatus(bg, h.ID, "cancelled", time.Now())
-			r.hostEvent(run.IntegrationID, run.ID, hr.ID, h, "cancelled", msg)
-			return "cancelled"
+		if msg := interrupted(keepsRunning); msg != "" {
+			return msg
 		}
 		if rctx.Err() != nil {
 			return fail("Timed out after 30 minutes" + keepsRunning)
@@ -321,18 +446,14 @@ func (r *Registry) executeHostRun(ctx context.Context, run *store.PatchpilotRun,
 	}
 
 	// Reboot detection. A host only reboots when it opted in (auto_reboot) and
-	// the schedule didn't suppress it — otherwise we just report.
+	// the schedule didn't suppress it — otherwise we just report. The host
+	// HomeHub runs on never does: the reboot would end the run it is part of.
 	rebootRequired := false
 	if !suppressReboot {
-		out, rc, _ := conn.Run(rctx, RebootRequiredCommand(h.PackageManager, paths, "sudo -n "))
-		_ = out
+		_, rc, _ := conn.RunScript(rctx, RebootRequiredCommand(h.PackageManager, paths, "sudo -n "))
 		rebootRequired = rc == 0
 	}
-	autoRebooted := false
-	if rebootRequired && h.AutoReboot && !suppressReboot {
-		r.appendLog(rctx, run, hr.ID, h, "\n[patchpilot] reboot required — auto-rebooting this host\n")
-		autoRebooted = true
-	}
+	autoReboot := rebootRequired && h.AutoReboot && !suppressReboot && !h.IsSelf
 
 	// Count what changed via a post-run simulate (cheap; advisory).
 	pkgCount := 0
@@ -341,30 +462,64 @@ func (r *Registry) executeHostRun(ctx context.Context, run *store.PatchpilotRun,
 		// we care about is captured in the run log. Leave 0 unless parse finds some.
 		pkgCount = ParseDryRun(h.PackageManager, dryOut).PackagesUpgraded
 	}
-
 	code0 := 0
-	// If we're about to auto-reboot, the reboot resolves the requirement, so
-	// record the host as no longer needing one.
-	stillNeedsReboot := rebootRequired && !autoRebooted
-	_ = r.store.FinishPatchpilotHostRun(bg, hr.ID, "success", &code0, pkgCount, stillNeedsReboot, "")
-	_ = r.store.SetPatchpilotHostRunStatus(bg, h.ID, "success", time.Now())
-	_ = r.store.SetPatchpilotHostSnapshot(bg, h.ID, pkgCount, stillNeedsReboot, time.Now())
-	r.hostEvent(run.IntegrationID, run.ID, hr.ID, h, "success", "")
-
-	// Issue the auto-reboot last — it drops the connection (deferred Close
-	// handles the teardown).
-	if autoRebooted {
-		_, _, _ = conn.Run(rctx, RebootCommand(paths, "sudo -n "))
+	stillNeedsReboot := rebootRequired && !autoReboot
+	failPatched := func(summary string) string {
+		r.save("host facts", func(ctx context.Context) error {
+			return r.store.SetPatchpilotHostSnapshot(ctx, h.ID, pkgCount, stillNeedsReboot, time.Now())
+		})
+		return finish("failed", &code0, pkgCount, stillNeedsReboot, summary)
 	}
-	return "success"
+
+	// Step 4: reboot, and wait to see it happen. The boot ID is what shows it
+	// did: SSH keeps answering for a moment after the command.
+	if autoReboot {
+		log("\n[patchpilot] reboot required — auto-rebooting this host\n")
+		// On record before it goes out: if the reboot takes HomeHub down too
+		// (it runs in a guest of this node), the next start finishes the run.
+		r.flushLog(hr.ID)
+		r.save("reboot handoff", func(ctx context.Context) error {
+			return r.store.MarkPatchpilotRebootSent(ctx, hr.ID, bootID, pkgCount)
+		})
+		_, rc, rerr := conn.Run(rctx, RebootCommand(paths, "sudo -n "))
+		conn.Close()
+		// The reboot drops the connection, so a transport error is expected.
+		if rerr == nil && rc != 0 {
+			stillNeedsReboot = true
+			return failPatched(fmt.Sprintf("The reboot command exited with code %d", rc))
+		}
+		log("[patchpilot] waiting for the host to come back\n")
+		if werr := r.waitForReboot(ctx, &h, bootID); werr != nil {
+			if msg := interrupted(" while waiting for the reboot"); msg != "" {
+				return msg
+			}
+			return failPatched(fmt.Sprintf("Did not come back within %d minutes of the reboot", int(r.timing.rebootWait.Minutes())))
+		}
+		log("[patchpilot] host is back\n")
+	}
+
+	// Step 5: the health check, always over a fresh login.
+	if problems := r.runHealthCheck(ctx, &h, baseline, log); problems != "" {
+		if msg := interrupted(" before the health check finished"); msg != "" {
+			return msg
+		}
+		return failPatched("Health check failed: " + problems)
+	}
+	r.save("health state", func(ctx context.Context) error {
+		return r.store.SetPatchpilotHostRunHealth(ctx, hr.ID, healthPassed, "")
+	})
+	r.save("host facts", func(ctx context.Context) error {
+		return r.store.SetPatchpilotHostSnapshot(ctx, h.ID, pkgCount, stillNeedsReboot, time.Now())
+	})
+	return finish("success", &code0, pkgCount, stillNeedsReboot, "")
 }
 
 // appendLog persists a log chunk and streams it live.
-func (r *Registry) appendLog(ctx context.Context, run *store.PatchpilotRun, hostRunID uuid.UUID, h store.PatchpilotHost, chunk string) {
+func (r *Registry) appendLog(run *store.PatchpilotRun, hostRunID uuid.UUID, h store.PatchpilotHost, chunk string) {
 	if chunk == "" {
 		return
 	}
-	_ = r.store.AppendPatchpilotHostRunLog(ctx, hostRunID, chunk)
+	r.writeLog(hostRunID, chunk)
 	r.publish(run.IntegrationID, "log.line", map[string]any{
 		"runId": run.ID, "hostRunId": hostRunID, "hostId": h.ID, "line": chunk,
 	})
@@ -405,7 +560,7 @@ func (r *Registry) DryRun(ctx context.Context, h *store.PatchpilotHost) (*DryRun
 		return nil, err
 	}
 	res := ParseDryRun(h.PackageManager, out)
-	if _, rc, _ := conn.Run(ctx, RebootRequiredCommand(h.PackageManager, paths, "sudo -n ")); rc == 0 {
+	if _, rc, _ := conn.RunScript(ctx, RebootRequiredCommand(h.PackageManager, paths, "sudo -n ")); rc == 0 {
 		res.RebootRequired = true
 	}
 	_ = r.store.SetPatchpilotHostSnapshot(ctx, h.ID, res.PackagesUpgraded, res.RebootRequired, time.Now())

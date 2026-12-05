@@ -6,7 +6,7 @@ import { isApiError, type PatchpilotDetectResult, type PatchpilotHost } from "@/
 import { live } from "@/lib/ws";
 import { SSHHostPicker, useSSHHosts } from "@/pages/ssh-hosts";
 import { formatRelative } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Badge, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { Dialog, DialogContent } from "@/ui/dialog";
@@ -94,7 +94,7 @@ export function PatchpilotHostsPage() {
 
   const addButton = (
     <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
-      <Plus className="size-3.5" />
+      <Plus className="size-4" />
       {t("patchpilot.hosts.add")}
     </Button>
   );
@@ -128,12 +128,10 @@ export function PatchpilotHostsPage() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-fg flex-1 text-[15px] font-semibold">{t("patchpilot.hosts.title")}</h2>
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-2">
           {activeRun ? (
             <Button variant="secondary" size="sm" onClick={() => setMonitorRunId(activeRun.id)}>
-              <Radar className="size-3.5" />
+              <Radar className="size-4" />
               {t("patchpilot.monitor.viewCurrent")}
             </Button>
           ) : (
@@ -144,12 +142,11 @@ export function PatchpilotHostsPage() {
               disabled={list.length === 0}
               onClick={runAll}
             >
-              <Play className="size-3.5" />
+              <Play className="size-4" />
               {t("patchpilot.hosts.runAll")}
             </Button>
           )}
-          {addButton}
-        </div>
+          {list.length > 0 && addButton}
       </div>
 
       {list.length === 0 ? (
@@ -157,9 +154,8 @@ export function PatchpilotHostsPage() {
           <EmptyState
             icon={ServerCog}
             title={t("patchpilot.hosts.empty.title")}
-            body={t("patchpilot.hosts.empty.body")}
+            action={addButton}
           />
-          <div className="flex justify-center pb-6">{addButton}</div>
         </Card>
       ) : (
         <Card className="overflow-hidden">
@@ -167,8 +163,9 @@ export function PatchpilotHostsPage() {
             <THead>
               <TR>
                 <TH>{t("patchpilot.hosts.col.name")}</TH>
+                <TH>{t("patchpilot.hosts.col.address")}</TH>
                 <TH>{t("patchpilot.hosts.col.os")}</TH>
-                <TH>{t("patchpilot.hosts.col.manager")}</TH>
+                <TH className="hidden 2xl:table-cell">{t("patchpilot.hosts.col.manager")}</TH>
                 <TH>{t("patchpilot.hosts.col.updates")}</TH>
                 <TH>{t("patchpilot.hosts.col.lastRun")}</TH>
                 <TH>{t("patchpilot.hosts.col.status")}</TH>
@@ -245,61 +242,58 @@ function HostRow({
   return (
     <TR interactive onClick={onOpen}>
       <TD>
-        <div className="text-fg flex items-center gap-1.5 font-semibold">
-          {host.name}
+        <div className="text-fg flex items-center gap-2 font-medium whitespace-nowrap">
+          <span className="max-w-48 truncate" title={host.name}>
+            {host.name}
+          </span>
           {host.critical && <Badge tone="danger">{t("patchpilot.critical.badge")}</Badge>}
         </div>
-        <div className="text-fg-subtle text-[12px]">
-          {host.hostname}:{host.sshPort}
-        </div>
       </TD>
-      <TD className="text-fg-muted">{host.osPretty || "—"}</TD>
-      <TD className="text-fg-muted">{managerLabel(host.packageManager)}</TD>
       <TD>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-fg-muted block max-w-48 truncate font-mono text-xs whitespace-nowrap" title={host.hostname}>
+          {host.hostname}:{host.sshPort}
+        </span>
+      </TD>
+      <TD className="text-fg-muted whitespace-nowrap">{host.osPretty || "—"}</TD>
+      <TD className="text-fg-muted hidden whitespace-nowrap 2xl:table-cell">{managerLabel(host.packageManager)}</TD>
+      <TD>
+        <div className="flex items-center gap-3">
           {host.updatesPending > 0 ? (
-            <Badge tone="warning">
-              {t("patchpilot.hosts.pending", { count: host.updatesPending })}
-            </Badge>
+            <StatusText tone="warning">{t("patchpilot.hosts.pending", { count: host.updatesPending })}</StatusText>
           ) : (
-            <span className="text-fg-subtle text-[13px]">{t("patchpilot.hosts.upToDate")}</span>
+            <span className="text-fg-muted whitespace-nowrap">{t("patchpilot.hosts.upToDate")}</span>
           )}
-          {host.rebootRequired && (
-            <Badge tone="warning">{t("patchpilot.hosts.rebootRequired")}</Badge>
-          )}
+          {host.rebootRequired && <StatusText tone="warning">{t("patchpilot.hosts.rebootRequired")}</StatusText>}
         </div>
       </TD>
-      <TD className="text-fg-muted text-[13px]">
+      <TD className="text-fg-muted whitespace-nowrap">
         {host.lastRunAt ? formatRelative(host.lastRunAt) : t("patchpilot.hosts.never")}
       </TD>
       <TD>
         {!host.enabled ? (
-          <Badge tone="neutral">{t("patchpilot.hosts.disabled")}</Badge>
+          <StatusText tone="neutral">{t("patchpilot.hosts.disabled")}</StatusText>
         ) : host.lastRunStatus ? (
-          <span className="inline-flex items-center gap-1.5 text-[13px]">
-            <StatusDot tone={runStatusTone(host.lastRunStatus)} />
-            <span className="text-fg-muted">
-              {t(`patchpilot.runStatus.${host.lastRunStatus}`, { defaultValue: host.lastRunStatus })}
-            </span>
-          </span>
+          <StatusText tone={runStatusTone(host.lastRunStatus)}>
+            {t(`patchpilot.status.${host.lastRunStatus}`, { defaultValue: host.lastRunStatus })}
+          </StatusText>
         ) : (
-          <span className="text-fg-subtle text-[13px]">—</span>
+          <span className="text-fg-subtle">—</span>
         )}
       </TD>
       <TD className="text-right">
         {/* The row itself opens the host; the pencil must not. */}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           aria-label={t("patchpilot.hostDetail.edit")}
           title={t("patchpilot.hostDetail.edit")}
-          className="text-fg-subtle hover:text-fg hover:bg-bg-subtle rounded-md p-1.5"
           onClick={(e) => {
             e.stopPropagation();
             onEdit();
           }}
         >
           <Pencil className="size-4" />
-        </button>
+        </Button>
       </TD>
     </TR>
   );
@@ -458,7 +452,7 @@ function AddHostDialog({ instanceId, onClose }: { instanceId: string; onClose: (
           </Field>
 
           {registryHost && (
-            <p className="text-fg-muted font-mono text-[12.5px]">
+            <p className="text-fg-muted font-mono text-xs">
               {registryHost.username}@{registryHost.hostname}:{registryHost.port}
               <span className="text-fg-subtle">
                 {" · "}
@@ -479,7 +473,7 @@ function AddHostDialog({ instanceId, onClose }: { instanceId: string; onClose: (
                   placeholder="server.lan"
                   spellCheck={false}
                   autoComplete="off"
-                  className="font-mono text-[13px]"
+                  className="font-mono text-sm"
                   value={hostname}
                   onChange={(e) => {
                     setHostname(e.target.value);
@@ -578,10 +572,10 @@ function AddHostDialog({ instanceId, onClose }: { instanceId: string; onClose: (
           )}
 
           {ok && (
-            <div className="border-edge flex items-start gap-3 rounded-lg border px-3.5 py-2.5">
+            <div className="border-edge flex items-start gap-3 rounded-lg border px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-fg text-[13px] font-medium">{t("patchpilot.addHost.autoReboot")}</p>
-                <p className="text-fg-subtle text-[12px]">{t("patchpilot.addHost.autoRebootHint")}</p>
+                <p className="text-fg text-sm font-medium">{t("patchpilot.addHost.autoReboot")}</p>
+                <p className="text-fg-subtle text-xs">{t("patchpilot.addHost.autoRebootHint")}</p>
               </div>
               <Switch checked={autoReboot} onCheckedChange={setAutoReboot} />
             </div>
@@ -589,10 +583,10 @@ function AddHostDialog({ instanceId, onClose }: { instanceId: string; onClose: (
 
           {steps.length > 0 && (
             <div className="border-edge space-y-2 rounded-lg border p-3">
-              <p className="text-fg text-[13px] font-medium">{t("patchpilot.addHost.steps")}</p>
+              <p className="text-fg text-sm font-medium">{t("patchpilot.addHost.steps")}</p>
               <ul className="space-y-1.5">
                 {steps.map((s, i) => (
-                  <li key={`${s.step}-${i}`} className="flex items-start gap-2 text-[13px]">
+                  <li key={`${s.step}-${i}`} className="flex items-start gap-2 text-sm">
                     <StepIcon status={s.status} />
                     <span className="text-fg-muted">{s.message}</span>
                   </li>
@@ -601,7 +595,7 @@ function AddHostDialog({ instanceId, onClose }: { instanceId: string; onClose: (
             </div>
           )}
 
-          <details className="text-fg-subtle text-[12px]">
+          <details className="text-fg-subtle text-xs">
             <summary className="hover:text-fg-muted cursor-pointer">
               {t("patchpilot.addHost.manualKeyTitle")}
             </summary>
@@ -618,14 +612,14 @@ function DetectResultNote({ result }: { result: PatchpilotDetectResult }) {
 
   if (!detectOk(result)) {
     return (
-      <div className="bg-danger-soft text-danger-soft-fg rounded-md px-3 py-2.5 text-[13px]" role="alert">
+      <div className="bg-danger-soft text-danger-soft-fg rounded-md px-3 py-2 text-sm" role="alert">
         {result.refusal || result.blocker || result.message}
       </div>
     );
   }
 
   return (
-    <div className="bg-success-soft text-success-soft-fg rounded-md px-3 py-2.5 text-[13px]" role="status">
+    <div className="bg-success-soft text-success-soft-fg rounded-md px-3 py-2 text-sm" role="status">
       {t("patchpilot.addHost.detected", {
         os: result.osPretty || result.arch || "—",
         manager: managerLabel(result.packageManager ?? ""),

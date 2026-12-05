@@ -43,6 +43,7 @@ func registerPatchpilotJobs(jobEngine *jobs.Engine, st *store.Store, reg *patchp
 				log.Info("scheduled run not started", "schedule", sched.Name, "reason", rerr.Error())
 			}
 		}
+		reg.FollowChains(ctx, now)
 		return nil
 	})
 }

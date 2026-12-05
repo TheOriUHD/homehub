@@ -1,6 +1,6 @@
 // Package caddycfg reads Caddy's *running* configuration — the JSON the
 // admin API serves, or the projection a caddy-reader helper returns (the two
-// have the same nested shape by contract).
+// have the same nested shape by contract, references/caddy/caddy.md §5.3).
 //
 // Caddyfile text is deliberately unsupported here: its grammar has snippets,
 // imports, environment substitution and matcher shorthands, and a parser for

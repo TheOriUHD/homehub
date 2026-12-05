@@ -296,3 +296,35 @@ func (s *Service) SetNoticeDigestLast(ctx context.Context, t time.Time) error {
 	s.invalidate()
 	return nil
 }
+
+const keyLook = "look"
+
+// Looks the app can wear. Glass is the default: it is what the owner chose last.
+const (
+	LookClassic = "classic"
+	LookGlass   = "glass"
+	LookConsole = "console"
+)
+
+// Look returns the app's look for everyone.
+func (s *Service) Look(ctx context.Context) string {
+	v := LookGlass
+	s.get(ctx, keyLook, &v)
+	switch v {
+	case LookClassic, LookConsole:
+		return v
+	}
+	return LookGlass
+}
+
+// SetLook stores the app's look.
+func (s *Service) SetLook(ctx context.Context, look string) error {
+	if look != LookClassic && look != LookGlass && look != LookConsole {
+		return fmt.Errorf("look must be %q, %q or %q", LookClassic, LookGlass, LookConsole)
+	}
+	if err := s.store.SetSetting(ctx, keyLook, look); err != nil {
+		return err
+	}
+	s.invalidate()
+	return nil
+}

@@ -11,11 +11,10 @@ import { useToast } from "@/ui/toast";
 import { capacityTextClass } from "@/lib/capacity";
 import { useMetricSeries } from "@/lib/metrics";
 import { cn } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Badge, StatusText } from "@/ui/badge";
 import { Card } from "@/ui/card";
 import { Sparkline } from "@/ui/sparkline";
 import { EmptyState } from "@/ui/states";
-import { AlertTriangle } from "lucide-react";
 import { loaderLabel, mcOverviewKey, mcServerResource, tpsTone, useMcOverview, useMcServer } from "./shared";
 
 /**
@@ -33,7 +32,7 @@ export function McServerPage() {
   if (!server) {
     return (
       <Card>
-        <EmptyState icon={AlertTriangle} title={t("errors.notFound.title")} body={t("mc.server.gone")} />
+        <EmptyState title={t("mc.server.gone")} />
       </Card>
     );
   }
@@ -48,29 +47,31 @@ export function McServerPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
           to="/mc/$instanceId"
           params={{ instanceId }}
-          className="text-fg-muted hover:text-fg flex items-center gap-1 text-[13px] font-medium transition-colors"
+          className="text-fg-muted hover:text-fg flex items-center gap-1 text-sm font-medium transition-colors"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           {t("mc.server.back")}
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="text-fg flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="text-fg flex flex-wrap items-center gap-x-2 text-base font-semibold">
             {server.label}
-            <StatusDot tone={server.connected ? "success" : "neutral"} pulse={!server.connected} />
+            <StatusText tone={server.connected ? "success" : "neutral"} className="text-xs font-normal">
+              {server.connected ? t("mc.status.connected") : t("mc.status.offline")}
+            </StatusText>
             {loaderLabel(server.loader) && <Badge tone="neutral">{loaderLabel(server.loader)}</Badge>}
-            {server.mcVersion && <span className="text-fg-subtle text-[12px] font-normal">{server.mcVersion}</span>}
-          </p>
+            {server.mcVersion && <span className="text-fg-muted text-xs font-normal">{server.mcVersion}</span>}
+          </h2>
         </div>
 
         {can(mcServerResource(instanceId, serverId), "control") && sshConfigured && (
           <PowerControls instanceId={instanceId} serverId={serverId} label={server.label} online={server.connected} />
         )}
         {st && (
-          <div className="flex flex-wrap items-stretch gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {typeof st.tps === "number" && (
               <HeaderStat
                 label={t("mc.stats.tps")}
@@ -108,7 +109,7 @@ export function McServerPage() {
               key={tab.to}
               to={tab.to}
               className={cn(
-                "-mb-px shrink-0 border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
+                "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 active ? "border-accent text-fg" : "text-fg-muted hover:text-fg border-transparent",
               )}
             >
@@ -123,7 +124,7 @@ export function McServerPage() {
   );
 }
 
-/** One compact header stat: tiny uppercase label over the live value. */
+/** One compact header stat: a small label over the live value. */
 function HeaderStat({
   label,
   value,
@@ -136,12 +137,10 @@ function HeaderStat({
   children?: ReactNode;
 }) {
   return (
-    <div className="bg-bg-subtle flex items-center gap-3 rounded-lg px-3 py-1.5">
+    <div className="flex items-center gap-3">
       <div className="min-w-0">
-        <p className="text-fg-subtle text-[10px] font-semibold tracking-wide uppercase">{label}</p>
-        <p className={cn("text-[13px] leading-tight font-semibold tabular-nums", valueClass ?? "text-fg")}>
-          {value}
-        </p>
+        <p className="text-fg-muted text-xs">{label}</p>
+        <p className={cn("text-sm font-semibold tabular-nums", valueClass ?? "text-fg")}>{value}</p>
       </div>
       {children}
     </div>
@@ -154,8 +153,8 @@ function HeaderTpsSparkline({ instanceId, serverId }: { instanceId: string; serv
   const points = useMetricSeries(`metrics:${resource}`, resource, "tps");
   if (points.length < 2) return null;
   return (
-    <div className="w-[110px] shrink-0">
-      <Sparkline points={points} height={36} />
+    <div className="w-28 shrink-0">
+      <Sparkline points={points} height={32} />
     </div>
   );
 }
@@ -211,17 +210,17 @@ function PowerControls({
       {online ? (
         <>
           <Button size="sm" variant="secondary" loading={run.isPending} onClick={() => setConfirm("restart")}>
-            <RotateCw className="size-3.5" />
+            <RotateCw />
             {t("mc.server.restart")}
           </Button>
           <Button size="sm" variant="danger-ghost" loading={run.isPending} onClick={() => setConfirm("stop")}>
-            <Square className="size-3.5" />
+            <Square />
             {t("mc.server.stop")}
           </Button>
         </>
       ) : (
         <Button size="sm" variant="primary" loading={run.isPending} onClick={start}>
-          <Play className="size-3.5" />
+          <Play />
           {t("mc.server.start")}
         </Button>
       )}

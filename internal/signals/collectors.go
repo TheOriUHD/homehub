@@ -20,6 +20,7 @@ import (
 	"github.com/TheOriUHD/homehub/internal/integrations/homeassistant"
 	"github.com/TheOriUHD/homehub/internal/integrations/minecraft"
 	"github.com/TheOriUHD/homehub/internal/integrations/proxmox"
+	"github.com/TheOriUHD/homehub/internal/integrations/switchui"
 	"github.com/TheOriUHD/homehub/internal/integrations/tailscale"
 	"github.com/TheOriUHD/homehub/internal/integrations/truenas"
 	"github.com/TheOriUHD/homehub/internal/store"
@@ -42,6 +43,7 @@ func RegisterBuiltins(s *Service, d Deps) {
 	s.Register(&dockerCollector{d})
 	s.Register(&tailscaleCollector{d})
 	s.Register(&apertureCollector{d})
+	s.Register(&switchCollector{d})
 	s.Register(&minecraftCollector{Deps: d})
 	s.Register(&trashCollector{d})
 }
@@ -375,19 +377,35 @@ func logTail(log string, lines int) []string {
 // that did nothing is not news.
 func lastRunObservation(inst store.Integration, last store.PatchpilotRun, hostRuns []store.PatchpilotHostRun) (Observation, bool) {
 	var failedHosts []map[string]any
-	var names []string
-	totalPkgs, okHosts := 0, 0
+	var names, rollbacks []string
+	totalPkgs, okHosts, resolved := 0, 0, 0
+	unhealthy := false
 	for _, hr := range hostRuns {
 		switch hr.Status {
 		case "failed":
+			// The owner has decided on this one, so it is no longer news.
+			if hr.ResolvedAt != nil {
+				resolved++
+				continue
+			}
 			names = append(names, hr.HostName)
-			failedHosts = append(failedHosts, map[string]any{
+			entry := map[string]any{
 				"host":    hr.HostName,
 				"error":   sentence(hr.ErrorSummary),
 				"log":     logTail(hr.Log, 25),
 				"exit":    hr.ExitCode,
 				"started": hr.StartedAt,
-			})
+			}
+			if hr.HostID != nil {
+				entry["hostId"] = hr.HostID
+				entry["href"] = "/patchpilot/" + inst.ID.String() + "/host/" + hr.HostID.String()
+			}
+			unhealthy = unhealthy || hr.HealthState == "failed"
+			if hr.Decidable() && hr.SnapshotAt != nil {
+				entry["rollbackTo"] = hr.SnapshotAt
+				rollbacks = append(rollbacks, hr.HostName+" to "+hr.SnapshotAt.Local().Format("2 Jan 15:04"))
+			}
+			failedHosts = append(failedHosts, entry)
 		case "success":
 			okHosts++
 			totalPkgs += hr.PackagesUpgraded
@@ -395,10 +413,12 @@ func lastRunObservation(inst store.Integration, last store.PatchpilotRun, hostRu
 	}
 	src := Observation{SourceType: "patchpilot", SourceID: srcID(inst.ID), SourceName: inst.Name}
 	switch {
-	case last.Status == "failed" || len(failedHosts) > 0:
+	case (last.Status == "failed" && resolved == 0) || len(failedHosts) > 0:
 		sev := SevWarning
-		if okHosts == 0 && len(failedHosts) > 0 {
-			sev = SevCritical // the whole run burned
+		// The whole run burned, or a host may be broken and only the owner can
+		// say what happens to it. Both have to interrupt.
+		if (okHosts == 0 && len(failedHosts) > 0) || unhealthy {
+			sev = SevCritical
 		}
 		var title string
 		switch {
@@ -417,6 +437,9 @@ func lastRunObservation(inst store.Integration, last store.PatchpilotRun, hostRu
 			body = fmt.Sprintf("%s run, %s: %s.", sentence(last.Trigger), last.StartedAt.Local().Format("2 Jan 15:04"),
 				firstNonEmpty(last.Summary, "the run did not complete"))
 		}
+		if len(rollbacks) > 0 {
+			body += " Can roll back " + strings.Join(rollbacks, ", ") + "."
+		}
 		o := src
 		o.Key = "pp:" + inst.ID.String() + ":lastrun"
 		o.Severity = sev
@@ -434,6 +457,11 @@ func lastRunObservation(inst store.Integration, last store.PatchpilotRun, hostRu
 		o.AutoResolve = true
 		o.ResolveTitle = "Last update run succeeded"
 		o.ResolveBody = "The most recent run finished without failures."
+		if unhealthy {
+			// This one can also end by a person deciding, which is no success.
+			o.ResolveTitle = "Last update run settled"
+			o.ResolveBody = "The failed host was rolled back or kept, or a later run went clean."
+		}
 		return o, true
 	case totalPkgs > 0 && last.FinishedAt != nil && time.Since(*last.FinishedAt) <= 48*time.Hour:
 		o := src
@@ -510,6 +538,11 @@ func (c *patchpilotCollector) Collect(ctx context.Context) ([]Observation, error
 				last = &runs[i]
 				break
 			}
+		}
+		// A failed host waiting on a decision outranks newer runs of other
+		// hosts: a clean run elsewhere must not end the signal about it.
+		if waiting, werr := c.Store.LatestUnresolvedPatchpilotRun(ctx, inst.ID); werr == nil {
+			last = waiting
 		}
 		if last == nil {
 			continue
@@ -996,6 +1029,68 @@ func (c *apertureCollector) Collect(ctx context.Context) ([]Observation, error) 
 				SourceType: "aperture", SourceID: srcID(inst.ID), SourceName: inst.Name,
 				AutoResolve:  true,
 				ResolveTitle: fmt.Sprintf("Camera %s is healthy again", cam.Name),
+			})
+		}
+	}
+	return out, nil
+}
+
+// ---- OpenWrt switch ----------------------------------------------------------
+
+// switchCollector turns the switch's own conditions into signals: a port
+// that lost its link, a flapping link, frame errors, a hot sensor, a stopped
+// fan, a self-check problem and refused sign-ins. The driver works them out
+// from its cache and the log HomeHub keeps (switchui.Conn.Problems), so this
+// never calls the switch. Reachability stays with the generic status
+// collector, whose message the driver keeps free of these, so nothing is
+// sent twice.
+type switchCollector struct{ Deps }
+
+func (c *switchCollector) Name() string            { return "switchui" }
+func (c *switchCollector) Interval() time.Duration { return time.Minute }
+
+func (c *switchCollector) Collect(ctx context.Context) ([]Observation, error) {
+	insts, err := c.instances(ctx, switchui.TypeID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	var out []Observation
+	for _, inst := range insts {
+		// No reading is no news: skip the sweep instead of clearing every
+		// open switch signal while the switch is unreachable or the
+		// connection is still on its first round.
+		conn, cerr := c.Manager.Connection(inst.ID)
+		if cerr != nil {
+			return nil, fmt.Errorf("%s: %w", inst.Name, cerr)
+		}
+		sc, ok := conn.(*switchui.Conn)
+		if !ok {
+			continue
+		}
+		problems, ready := sc.Problems(now)
+		if !ready {
+			return nil, fmt.Errorf("%s: no reading yet", inst.Name)
+		}
+		for _, p := range problems {
+			sev := SevWarning
+			switch p.Severity {
+			case "critical":
+				sev = SevCritical
+			case "info":
+				sev = SevInfo
+			}
+			out = append(out, Observation{
+				Key:          p.Key,
+				Severity:     sev,
+				Title:        p.Title,
+				Body:         p.Body,
+				Detail:       p.Detail,
+				SourceType:   switchui.TypeID,
+				SourceID:     srcID(inst.ID),
+				SourceName:   inst.Name,
+				AutoResolve:  true,
+				ResolveTitle: p.ResolveTitle,
 			})
 		}
 	}

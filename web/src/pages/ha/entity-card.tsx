@@ -36,6 +36,7 @@ import {
   lightSupportsBrightness,
   lightSupportsColor,
   lightSupportsColorTemp,
+  sentenceCase,
   useHaService,
 } from "./shared";
 
@@ -79,7 +80,7 @@ export function stateLabel(t: (k: string) => string, state: string): string {
     case "unavailable":
       return t("ha.state.unavailable");
     default:
-      return state.replace(/_/g, " ");
+      return sentenceCase(state);
   }
 }
 
@@ -112,10 +113,11 @@ export function EntityCard({
   const domain = entity.domain;
   const isSensor = domain === "sensor";
   const renamed = displayName !== undefined && displayName !== "";
+  const deviceClass = isSensor && !renamed ? attrStr(entity, "device_class") : undefined;
 
   return (
     <Card
-      className={cn("flex flex-col gap-3 p-4", isSensor && "hover:border-edge-strong cursor-pointer transition-colors")}
+      className={cn("flex flex-col gap-2 p-3", isSensor && "hover:border-edge-strong cursor-pointer transition-colors")}
       onClick={isSensor ? () => onOpenDetail(entity) : undefined}
     >
       <div className="flex items-start justify-between gap-3">
@@ -130,11 +132,11 @@ export function EntityCard({
           <p className="text-fg group-hover:text-accent truncate text-sm font-medium transition-colors">
             {renamed ? displayName : entity.name}
           </p>
-          <p className="text-fg-subtle truncate font-mono text-[11px]">
-            {isSensor && !renamed
-              ? (attrStr(entity, "device_class")?.replace(/_/g, " ") ?? entity.entityId)
-              : entity.entityId}
-          </p>
+          {deviceClass ? (
+            <p className="text-fg-subtle truncate text-xs">{sentenceCase(deviceClass)}</p>
+          ) : (
+            <p className="text-fg-subtle truncate font-mono text-xs">{entity.entityId}</p>
+          )}
         </button>
         <PrimaryControl entity={entity} svc={svc} call={call} unknown={unknown} />
       </div>
@@ -161,7 +163,7 @@ export function CompactEntityControl({ instanceId, entity }: { instanceId: strin
   if (entity.domain === "scene" || entity.domain === "script") {
     return (
       <Button size="sm" loading={svc.isPending} onClick={() => call("turn_on")}>
-        {!svc.isPending && <Play className="size-3.5" />}
+        {!svc.isPending && <Play />}
         {entity.domain === "scene" ? t("ha.scene.activate") : t("ha.script.run")}
       </Button>
     );
@@ -231,9 +233,9 @@ function PrimaryControl({
   if (domain === "sensor") {
     const unit = attrStr(entity, "unit_of_measurement");
     return (
-      <span className="text-fg shrink-0 text-right text-sm font-semibold whitespace-nowrap">
+      <span className="text-fg shrink-0 text-right text-sm font-semibold whitespace-nowrap tabular-nums">
         {unknown ? "—" : entity.state}
-        {!unknown && unit && <span className="text-fg-muted ml-0.5 text-xs font-normal">{unit}</span>}
+        {!unknown && unit && <span className="text-fg-muted ml-1 text-xs font-normal">{unit}</span>}
       </span>
     );
   }
@@ -283,16 +285,16 @@ function SecondaryControls({
   if (domain === "cover") {
     const position = attrNum(entity, "current_position");
     return (
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex gap-1.5">
           <Button size="sm" disabled={svc.isPending} loading={pendingFor("open_cover")} onClick={() => call("open_cover")}>
-            <ArrowUp className="size-3.5" /> {t("ha.cover.open")}
+            <ArrowUp /> {t("ha.cover.open")}
           </Button>
           <Button size="sm" disabled={svc.isPending} loading={pendingFor("stop_cover")} onClick={() => call("stop_cover")}>
-            <Square className="size-3.5" /> {t("ha.cover.stop")}
+            <Square /> {t("ha.cover.stop")}
           </Button>
           <Button size="sm" disabled={svc.isPending} loading={pendingFor("close_cover")} onClick={() => call("close_cover")}>
-            <ArrowDown className="size-3.5" /> {t("ha.cover.close")}
+            <ArrowDown /> {t("ha.cover.close")}
           </Button>
         </div>
         {position !== undefined && (
@@ -314,21 +316,19 @@ function SecondaryControls({
       <div className="flex gap-1.5">
         <Button
           size="sm"
-          variant={entity.state === "unlocked" ? "primary" : "secondary"}
           disabled={svc.isPending}
           loading={pendingFor("lock")}
           onClick={() => call("lock")}
         >
-          <Lock className="size-3.5" /> {t("ha.lock.lock")}
+          <Lock /> {t("ha.lock.lock")}
         </Button>
         <Button
           size="sm"
-          variant={entity.state === "locked" ? "primary" : "secondary"}
           disabled={svc.isPending}
           loading={pendingFor("unlock")}
           onClick={() => call("unlock")}
         >
-          <LockOpen className="size-3.5" /> {t("ha.lock.unlock")}
+          <LockOpen /> {t("ha.lock.unlock")}
         </Button>
       </div>
     );
@@ -339,20 +339,19 @@ function SecondaryControls({
     const volume = attrNum(entity, "volume_level");
     const playing = entity.state === "playing";
     return (
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center gap-2.5">
           <Button
             size="icon"
-            className="size-7 shrink-0"
             disabled={svc.isPending || unknown}
             loading={pendingFor("media_play_pause")}
             aria-label={t("ha.media.playPause")}
             onClick={() => call("media_play_pause")}
           >
             {!pendingFor("media_play_pause") &&
-              (playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />)}
+              (playing ? <Pause /> : <Play />)}
           </Button>
-          <p className="text-fg-muted min-w-0 flex-1 truncate text-[13px]">
+          <p className="text-fg-muted min-w-0 flex-1 truncate text-sm">
             {title ?? stateLabel(t, entity.state)}
           </p>
         </div>
@@ -373,7 +372,7 @@ function SecondaryControls({
   if (domain === "scene") {
     return (
       <Button size="sm" className="self-start" disabled={svc.isPending} loading={pendingFor("turn_on")} onClick={() => call("turn_on")}>
-        <Play className="size-3.5" /> {t("ha.scene.activate")}
+        <Play /> {t("ha.scene.activate")}
       </Button>
     );
   }
@@ -381,7 +380,7 @@ function SecondaryControls({
   if (domain === "script") {
     return (
       <Button size="sm" className="self-start" disabled={svc.isPending} loading={pendingFor("turn_on")} onClick={() => call("turn_on")}>
-        <Play className="size-3.5" /> {t("ha.script.run")}
+        <Play /> {t("ha.script.run")}
       </Button>
     );
   }
@@ -398,13 +397,13 @@ function SecondaryControls({
     return (
       <div className="flex flex-wrap gap-1.5">
         <Button size="sm" disabled={svc.isPending} loading={pendingFor("start")} onClick={() => call("start")}>
-          <Play className="size-3.5" /> {t("ha.vacuum.start")}
+          <Play /> {t("ha.vacuum.start")}
         </Button>
         <Button size="sm" disabled={svc.isPending} loading={pendingFor("pause")} onClick={() => call("pause")}>
-          <Pause className="size-3.5" /> {t("ha.vacuum.pause")}
+          <Pause /> {t("ha.vacuum.pause")}
         </Button>
         <Button size="sm" disabled={svc.isPending} loading={pendingFor("return_to_base")} onClick={() => call("return_to_base")}>
-          <Undo2 className="size-3.5" /> {t("ha.vacuum.returnToBase")}
+          <Undo2 /> {t("ha.vacuum.returnToBase")}
         </Button>
       </div>
     );
@@ -499,28 +498,28 @@ function LightControls({
   const showColorPane = hasColor && (!hasTemp || pane === "color");
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
-        className="text-fg-subtle hover:text-fg flex w-full cursor-pointer items-center justify-between gap-2 text-xs font-medium transition-colors"
+        className="text-fg-muted hover:text-fg flex h-6 w-full cursor-pointer items-center justify-between gap-2 text-xs font-medium transition-colors"
       >
         <span>
           {t("ha.light.controls")}
-          {on && hasBrightness && <span className="text-fg-muted"> · {pct}%</span>}
+          {on && hasBrightness && <span className="tabular-nums"> · {pct}%</span>}
         </span>
         <ChevronDown
-          className={cn("size-3.5 transition-transform duration-150", expanded && "rotate-180")}
+          className={cn("size-4 transition-transform duration-150", expanded && "rotate-180")}
           aria-hidden
         />
       </button>
 
       {expanded && (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {hasBrightness && (
             <div className="space-y-1">
-              <p className="text-fg-subtle text-[11px]">{t("ha.light.brightness")}</p>
+              <p className="text-fg-muted text-xs">{t("ha.light.brightness")}</p>
               <Slider
                 value={brightness}
                 min={0}
@@ -534,7 +533,7 @@ function LightControls({
 
           {hasColor && hasTemp && (
             <div
-              className="border-edge bg-bg-subtle/60 flex rounded-md border p-0.5"
+              className="border-edge bg-bg-subtle flex rounded-md border p-0.5"
               role="group"
               aria-label={t("ha.light.colorMode")}
             >
@@ -545,9 +544,9 @@ function LightControls({
                   aria-pressed={pane === p}
                   onClick={() => setPane(p)}
                   className={cn(
-                    "h-6 flex-1 cursor-pointer rounded-[5px] text-[11px] font-medium transition-colors",
+                    "h-6 flex-1 cursor-pointer rounded-sm text-xs font-medium transition-colors",
                     pane === p
-                      ? "bg-surface text-fg shadow-1"
+                      ? "bg-surface text-fg"
                       : "text-fg-muted hover:text-fg",
                   )}
                 >
@@ -560,8 +559,8 @@ function LightControls({
           {showTempPane && (
             <div className="space-y-1">
               <div className="flex items-baseline justify-between">
-                <p className="text-fg-subtle text-[11px]">{t("ha.light.colorTemp")}</p>
-                <p className="text-fg-muted text-[11px] tabular-nums">{tempNow} K</p>
+                <p className="text-fg-muted text-xs">{t("ha.light.colorTemp")}</p>
+                <p className="text-fg-muted text-xs tabular-nums">{tempNow} K</p>
               </div>
               <Slider
                 value={tempNow}
@@ -577,14 +576,14 @@ function LightControls({
 
           {showColorPane && (
             <div className="space-y-1">
-              <p className="text-fg-subtle text-[11px]">{t("ha.light.color")}</p>
+              <p className="text-fg-muted text-xs">{t("ha.light.color")}</p>
               <input
                 type="color"
                 value={colorDraft ?? lightHexColor(entity)}
                 disabled={unknown}
                 aria-label={t("ha.light.color")}
                 onChange={(e) => setColorDraft(e.target.value)}
-                className="border-edge bg-surface h-8 w-full cursor-pointer rounded-md border p-1 disabled:pointer-events-none disabled:opacity-55"
+                className="border-edge bg-surface h-8 w-full cursor-pointer rounded-md border p-1 disabled:pointer-events-none disabled:opacity-50"
               />
             </div>
           )}
@@ -605,16 +604,9 @@ const HVAC_MODE_ICONS: Record<string, LucideIcon> = {
   fan_only: Fan,
 };
 
-/** Tone for the hvac_action line: heating warm, cooling cool, idle subtle. */
-function hvacActionClass(action: string): string {
-  if (action === "heating" || action === "preheating") return "text-warning";
-  if (action === "cooling") return "text-info";
-  return "text-fg-subtle";
-}
-
 /**
- * ClimateControls is a proper thermostat: large current temperature with the
- * live hvac_action underneath, a big debounced target stepper honoring the
+ * ClimateControls is a proper thermostat: current temperature with the
+ * live hvac_action underneath, a debounced target stepper honoring the
  * entity's min/max/step, and the instance's hvac modes as an icon segmented
  * control (only modes the entity reports are offered).
  */
@@ -659,13 +651,13 @@ function ClimateControls({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-fg text-3xl font-semibold tracking-tight">
+          <p className="text-fg text-xl font-semibold tabular-nums">
             {current !== undefined ? `${current}°` : "—"}
           </p>
-          <p className={cn("text-[11px] font-medium", action ? hvacActionClass(action) : "text-fg-subtle")}>
+          <p className="text-fg-muted text-xs">
             {action
               ? t(`ha.hvacAction.${action}`, { defaultValue: action.replace(/_/g, " ") })
               : t("ha.climate.currentTemp")}
@@ -675,7 +667,6 @@ function ClimateControls({
           <div className="flex shrink-0 items-center gap-1.5">
             <Button
               size="icon"
-              className="size-9 rounded-full"
               disabled={unknown}
               aria-label={t("ha.climate.decrease")}
               onClick={() => adjust(-1)}
@@ -685,17 +676,16 @@ function ClimateControls({
             <div className="w-16 text-center">
               <p
                 className={cn(
-                  "text-fg text-lg leading-tight font-semibold tabular-nums",
+                  "text-fg text-base font-semibold tabular-nums",
                   (draft != null || svc.isPending) && "text-fg-muted",
                 )}
               >
                 {shownTarget}°
               </p>
-              <p className="text-fg-subtle text-[10px]">{t("ha.climate.target")}</p>
+              <p className="text-fg-muted text-xs">{t("ha.climate.target")}</p>
             </div>
             <Button
               size="icon"
-              className="size-9 rounded-full"
               disabled={unknown}
               aria-label={t("ha.climate.increase")}
               onClick={() => adjust(1)}
@@ -707,7 +697,7 @@ function ClimateControls({
       </div>
       {hvacModes.length > 0 && (
         <div
-          className="border-edge bg-bg-subtle/60 flex rounded-lg border p-0.5"
+          className="border-edge bg-bg-subtle flex rounded-md border p-0.5"
           role="group"
           aria-label={t("ha.climate.hvacMode")}
         >
@@ -725,14 +715,14 @@ function ClimateControls({
                 disabled={svc.isPending || unknown}
                 onClick={() => call("set_hvac_mode", { hvac_mode: mode })}
                 className={cn(
-                  "flex h-7 flex-1 cursor-pointer items-center justify-center rounded-md transition-colors",
-                  "disabled:pointer-events-none disabled:opacity-55",
+                  "flex h-7 flex-1 cursor-pointer items-center justify-center rounded-sm transition-colors",
+                  "disabled:pointer-events-none disabled:opacity-50",
                   active
                     ? "bg-accent-soft text-accent-soft-fg"
                     : "text-fg-muted hover:bg-surface-hover hover:text-fg",
                 )}
               >
-                {Icon ? <Icon className="size-4" aria-hidden /> : <span className="px-1 text-[11px]">{label}</span>}
+                {Icon ? <Icon className="size-4" aria-hidden /> : <span className="px-1 text-xs">{label}</span>}
               </button>
             );
           })}

@@ -3,18 +3,18 @@
 // Caddy's admin API binds to 127.0.0.1:2019 and is UNAUTHENTICATED. Anything
 // that can reach it can replace the entire configuration, which on a reverse
 // proxy means routing your domains anywhere, serving any file on the box, and
-// terminating TLS for you. So the answer to "HomeHub is on another machine"
+// terminating TLS for you. So the answer to "devtracker is on another machine"
 // is emphatically NOT to move the admin API onto the LAN.
 //
 // This runs on the Caddy host instead and exposes a narrow surface: a projection
 // of the running config, and — only when asked for — the Caddyfile.
 //
-// # TWO MODES, AND THE DIFFERENCE IS THE WHOLE POINT
+// TWO MODES, AND THE DIFFERENCE IS THE WHOLE POINT
 //
 // Read-only is the default and needs no privileges. It answers GET /config with
 // a projection and nothing else.
 //
-// --writable additionally allows PUT /caddyfile, so HomeHub's manager can
+// --writable additionally allows PUT /caddyfile, so devtracker's manager can
 // change your sites. That is a real capability and it is off unless you ask for
 // it, because a token that can rewrite a reverse proxy is worth much more to an
 // attacker than one that can read it.
@@ -226,7 +226,7 @@ func (s *server) routes() http.Handler {
 //
 //	curl -s localhost:2019/config/ | caddy-reader project
 //
-// HomeHub's test suite uses the same subcommand to check that this
+// devtracker's test suite uses the same subcommand to check that this
 // allowlist and its parser still agree.
 func project() int {
 	var config any
@@ -251,7 +251,7 @@ func project() int {
  * does is a small insult.
  */
 func usage() {
-	fmt.Printf(`%s — HomeHub's window onto a local Caddy.
+	fmt.Printf(`%s — devtracker's window onto a local Caddy.
 
   sudo caddy-reader setup       set it up, and print a code to pair with
   sudo caddy-reader pair        print a fresh pairing code
@@ -333,7 +333,7 @@ func run() int {
 	// subprocess to run and no second binary that has to match.
 	caddyBin := flag.String("caddy", env("CADDY_BIN", "caddy"), "unused; Caddy does its own adapting")
 	writable := flag.Bool("writable", false,
-		"allow HomeHub to CHANGE the Caddyfile. Off by default: read-only is what makes this safe to run here")
+		"allow devtracker to CHANGE the Caddyfile. Off by default: read-only is what makes this safe to run here")
 	raw := flag.Bool("raw", false,
 		"return the WHOLE config instead of the projection — can include basic_auth password hashes and ACME EAB keys")
 	flag.Parse()
@@ -374,7 +374,7 @@ func run() int {
 		},
 	}
 
-	// Fail loudly at startup rather than on HomeHub's first request.
+	// Fail loudly at startup rather than on devtracker's first request.
 	caddyState := "reachable"
 	if _, err := s.fetchConfig(3 * time.Second); err != nil {
 		caddyState = "NOT reachable yet: " + err.Error()
@@ -392,7 +392,7 @@ func run() int {
 		}
 		// Writing means replacing the file, which needs write permission on its
 		// DIRECTORY, not just on the file.
-		probe, err := os.CreateTemp(filepath.Dir(*caddyfile), ".homehub-probe-*")
+		probe, err := os.CreateTemp(filepath.Dir(*caddyfile), ".devtracker-probe-*")
 		if err != nil {
 			fmt.Fprintf(os.Stderr,
 				"--writable, but nothing can be written next to %s: %v\n"+

@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 export type SparklinePoint = { ts: number; value: number };
 
 /**
- * Sparkline is the axis-less miniature of TimeSeriesChart: a thin accent
- * line with a soft area fill and nothing else — no grid, no ticks, no
- * cursor. Made for dashboard cards where the number next to it carries the
- * meaning and the line only shows the shape of the last hour.
+ * Sparkline is the axis-less miniature of TimeSeriesChart: a thin line in
+ * series colour 1 over a faint flat fill, and nothing else — no grid, no
+ * ticks, no cursor. Made for dashboard cards where the number next to it
+ * carries the meaning and the line only shows the shape of the last hour.
  */
 
 // withAlpha derives a translucent canvas color from a design token, whatever
@@ -28,8 +28,8 @@ function withAlpha(color: string, alpha: number): string {
   return color;
 }
 
-/** Resolve the accent token for canvas ink; re-read when the theme flips. */
-function useAccentInk() {
+/** Resolve the chart line token for canvas ink; re-read when the theme flips. */
+function useLineInk() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? "light");
   useEffect(() => {
     const observer = new MutationObserver(() => {
@@ -40,7 +40,7 @@ function useAccentInk() {
   }, []);
   return useMemo(() => {
     const style = getComputedStyle(document.documentElement);
-    return { key: theme, accent: style.getPropertyValue("--hh-accent").trim() };
+    return { key: theme, line: style.getPropertyValue("--hh-series-1").trim() };
   }, [theme]);
 }
 
@@ -55,7 +55,7 @@ export function Sparkline({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<uPlot | null>(null);
-  const ink = useAccentInk();
+  const ink = useLineInk();
 
   const data = useMemo(
     (): uPlot.AlignedData => [points.map((p) => p.ts / 1000), points.map((p) => p.value)],
@@ -79,14 +79,9 @@ export function Sparkline({
       series: [
         {},
         {
-          stroke: ink.accent,
-          width: 1.5,
-          fill: (u) => {
-            const gradient = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height);
-            gradient.addColorStop(0, withAlpha(ink.accent, 0.22));
-            gradient.addColorStop(1, withAlpha(ink.accent, 0));
-            return gradient;
-          },
+          stroke: ink.line,
+          width: 1.25,
+          fill: withAlpha(ink.line, 0.06),
           points: { show: false },
         },
       ],

@@ -65,20 +65,16 @@ export function DbPerformancePage() {
   if (charts.length === 0) {
     return (
       <Card>
-        <EmptyState
-          icon={ChartSpline}
-          title={t("db.performance.empty.title")}
-          body={t("db.performance.empty.body")}
-        />
+        <EmptyState icon={ChartSpline} title={t("db.performance.empty.title")} />
       </Card>
     );
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-3 lg:grid-cols-2">
       {charts.map((chart) => (
-        <Card key={chart.key} className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{chart.label}</p>
+        <Card key={chart.key} className="p-3">
+          <p className="text-fg-muted mb-1 text-xs">{chart.label}</p>
           <TimeSeriesChart points={chart.points} kind={chart.kind} height={150} />
         </Card>
       ))}

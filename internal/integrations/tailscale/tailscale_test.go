@@ -91,7 +91,7 @@ func TestDeviceActions(t *testing.T) {
 	if err := conn.SetAuthorized(ctx, tailscalesim.PendingID, true); err != nil {
 		t.Fatalf("SetAuthorized: %v", err)
 	}
-	if err := conn.SetRoutes(ctx, tailscalesim.GatewayID, []string{"192.168.10.0/24", "0.0.0.0/0", "::/0"}); err != nil {
+	if err := conn.SetRoutes(ctx, tailscalesim.GatewayID, []string{"192.168.1.0/24", "0.0.0.0/0", "::/0"}); err != nil {
 		t.Fatalf("SetRoutes: %v", err)
 	}
 	if err := conn.SetKeyExpiryDisabled(ctx, tailscalesim.GatewayID, true); err != nil {
@@ -191,12 +191,12 @@ func TestDNSRoundTrip(t *testing.T) {
 	}
 
 	if err := conn.SetDNS(ctx, DNSSettings{
-		Nameservers: []string{"192.168.10.1"}, MagicDNS: true, SearchPaths: []string{"lan", "home"},
+		Nameservers: []string{"192.168.1.1"}, MagicDNS: true, SearchPaths: []string{"lan", "home"},
 	}); err != nil {
 		t.Fatalf("SetDNS: %v", err)
 	}
 	dns, _ = conn.DNS(ctx)
-	if len(dns.Nameservers) != 1 || dns.Nameservers[0] != "192.168.10.1" || len(dns.SearchPaths) != 2 {
+	if len(dns.Nameservers) != 1 || dns.Nameservers[0] != "192.168.1.1" || len(dns.SearchPaths) != 2 {
 		t.Fatalf("DNS not applied: %+v", dns)
 	}
 

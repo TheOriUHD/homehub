@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
+import type { TFunction } from "i18next";
 import { Clock, Dices, KeyRound, TriangleAlert, WholeWord } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Switch } from "@/ui/switch";
-import { CopyIconButton, ToolCard } from "../kit";
+import { CopyIconButton, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * Password & passphrase generator — everything is produced locally with
@@ -30,7 +32,7 @@ const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const DIGITS = "0123456789";
 const SYMBOLS = "!@#$%^&*()-_=+[]{};:,.<>?/";
 // Glyphs that are easy to confuse in many fonts (uppercase i / lowercase L /
-// one, and uppercase O / zero / lowercase o). Removed when "avoid ambiguous".
+// one, and O / zero / lowercase o). Removed when "avoid ambiguous".
 const AMBIGUOUS = new Set([..."Il1O0o"]);
 
 // ---- Embedded wordlist (150 short, common, family-friendly words) -----------
@@ -137,28 +139,28 @@ function generatePassphrase(o: PhOptions): string {
 
 const NUMBER_ENTROPY = Math.log2(100); // a 2-digit 00–99 tail
 
-type Band = { label: string; tone: "danger" | "warning" | "success" | "accent"; bar: string };
+type Band = { label: string; tone: "danger" | "warning" | "success"; bar: string };
 
 function band(bits: number): Band {
-  if (bits < 40) return { label: "Weak", tone: "danger", bar: "bg-red-500" };
-  if (bits < 60) return { label: "Fair", tone: "warning", bar: "bg-amber-500" };
-  if (bits < 100) return { label: "Strong", tone: "success", bar: "bg-emerald-500" };
-  return { label: "Excellent", tone: "accent", bar: "bg-emerald-400" };
+  if (bits < 40) return { label: "tools.utility.password.band.weak", tone: "danger", bar: "bg-danger" };
+  if (bits < 60) return { label: "tools.utility.password.band.fair", tone: "warning", bar: "bg-warning" };
+  if (bits < 100) return { label: "tools.utility.password.band.strong", tone: "success", bar: "bg-success" };
+  return { label: "tools.utility.password.band.excellent", tone: "success", bar: "bg-success" };
 }
 
 /** Rough time for a strong offline attacker (10^10 guesses/sec) to find it, on
  *  average (half the keyspace). Returned as a friendly phrase. */
-function crackTime(bits: number): string {
+function crackTime(bits: number, t: TFunction): string {
   const seconds = Math.pow(2, Math.max(0, bits - 1)) / 1e10;
-  if (seconds < 1) return "less than a second";
+  if (seconds < 1) return t("tools.utility.password.crack.underSecond");
   const YEAR = 31_557_600;
-  if (seconds < 60) return plural(seconds, "second");
-  if (seconds < 3600) return plural(seconds / 60, "minute");
-  if (seconds < 86_400) return plural(seconds / 3600, "hour");
-  if (seconds < YEAR) return plural(seconds / 86_400, "day");
+  if (seconds < 60) return plural(seconds, "second", t);
+  if (seconds < 3600) return plural(seconds / 60, "minute", t);
+  if (seconds < 86_400) return plural(seconds / 3600, "hour", t);
+  if (seconds < YEAR) return plural(seconds / 86_400, "day", t);
   const years = seconds / YEAR;
-  if (years < 1000) return plural(years, "year");
-  if (years >= 1e21) return "longer than the universe has existed";
+  if (years < 1000) return plural(years, "year", t);
+  if (years >= 1e21) return t("tools.utility.password.crack.universe");
   const scales: [number, string][] = [
     [1e18, "quintillion"],
     [1e15, "quadrillion"],
@@ -171,15 +173,15 @@ function crackTime(bits: number): string {
     if (years >= v) {
       const q = years / v;
       const num = q < 10 ? Number(q.toFixed(1)) : Math.round(q);
-      return `${num.toLocaleString()} ${name} years`;
+      return t(`tools.utility.password.crack.${name}`, { n: num.toLocaleString() });
     }
   }
-  return plural(years, "year");
+  return plural(years, "year", t);
 }
 
-function plural(n: number, unit: string): string {
+function plural(n: number, unit: string, t: TFunction): string {
   const r = Math.round(n);
-  return `${r.toLocaleString()} ${unit}${r === 1 ? "" : "s"}`;
+  return t(`tools.utility.password.crack.${unit}`, { count: r, n: r.toLocaleString() });
 }
 
 // ---- Presentation helpers ---------------------------------------------------
@@ -187,21 +189,21 @@ function plural(n: number, unit: string): string {
 /** Colour a character by class so the make-up of the secret is legible. */
 function charTone(ch: string): string {
   if (ch === " ") return "";
-  if (/[0-9]/.test(ch)) return "text-accent";
   if (/[a-z]/i.test(ch)) return "text-fg";
-  return "text-amber-500";
+  return "text-fg-muted";
 }
 
 const SEPARATORS: { id: string; char: string; label: string }[] = [
-  { id: "dash", char: "-", label: "Hyphen  ( - )" },
-  { id: "dot", char: ".", label: "Period  ( . )" },
-  { id: "space", char: " ", label: "Space  ( ␣ )" },
-  { id: "underscore", char: "_", label: "Underscore  ( _ )" },
+  { id: "dash", char: "-", label: "tools.utility.password.separator.dash" },
+  { id: "dot", char: ".", label: "tools.utility.password.separator.dot" },
+  { id: "space", char: " ", label: "tools.utility.password.separator.space" },
+  { id: "underscore", char: "_", label: "tools.utility.password.separator.underscore" },
 ];
 
 type Mode = "password" | "passphrase";
 
 export default function Tool() {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<Mode>("password");
 
   // Password options.
@@ -256,60 +258,49 @@ export default function Tool() {
 
   const composition =
     mode === "password"
-      ? `${length} characters from a ${poolSize}-symbol alphabet`
-      : `${words} words from a ${WORDS.length}-word list${trailingNumber ? " + a 2-digit number" : ""}${
-          capitalizeWords ? ", capitalised" : ""
-        }`;
+      ? t("tools.utility.password.compositionPassword", { length, pool: poolSize })
+      : [
+          t("tools.utility.password.compositionPassphrase", { words, list: WORDS.length }),
+          ...(trailingNumber ? [t("tools.utility.password.compositionNumber")] : []),
+          ...(capitalizeWords ? [t("tools.utility.password.compositionCapitalised")] : []),
+        ].join(", ");
 
   return (
     <div className="space-y-4">
       {/* Mode selector */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="bg-bg-subtle border-edge inline-flex items-center gap-0.5 rounded-lg border p-0.5">
+        <div className={SEGMENTS}>
           {([
-            { id: "password", label: "Password", icon: KeyRound },
-            { id: "passphrase", label: "Passphrase", icon: WholeWord },
+            { id: "password", label: t("tools.utility.password.modePassword"), icon: KeyRound },
+            { id: "passphrase", label: t("tools.utility.password.modePassphrase"), icon: WholeWord },
           ] as const).map((m) => {
             const Icon = m.icon;
             return (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={mode === m.id}
-                onClick={() => setMode(m.id)}
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors",
-                  mode === m.id ? "bg-surface text-fg shadow-1" : "text-fg-muted hover:text-fg",
-                )}
-              >
-                <Icon className="size-3.5" />
+              <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)} className={segment(mode === m.id)}>
+                <Icon className="size-4" />
                 {m.label}
               </button>
             );
           })}
         </div>
-        <span className="text-fg-subtle text-[12.5px]">
-          Generated locally with a cryptographic RNG — nothing leaves your device.
-        </span>
+        <span className="text-fg-subtle text-xs">{t("tools.utility.password.localHint")}</span>
       </div>
 
       {/* Result hero */}
       <ToolCard
-        title={mode === "password" ? "Your password" : "Your passphrase"}
-        right={!noClasses && output ? <CopyIconButton value={output} label="Copy secret" /> : undefined}
+        title={mode === "password" ? t("tools.utility.password.modePassword") : t("tools.utility.password.modePassphrase")}
+        right={!noClasses && output ? <CopyIconButton value={output} label={t("tools.utility.password.copySecret")} /> : undefined}
       >
         {noClasses ? (
-          <div className="border-danger/40 bg-danger-soft/40 flex items-start gap-2 rounded-lg border p-3">
-            <TriangleAlert className="text-danger mt-0.5 size-4 shrink-0" />
-            <span className="text-danger text-[13px]">
-              Select at least one character type below to generate a password.
-            </span>
+          <div className="bg-danger-soft text-danger-soft-fg flex items-start gap-2 rounded-lg p-3 text-sm">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            <span>{t("tools.utility.password.noClasses")}</span>
           </div>
         ) : (
           <div
             className={cn(
-              "border-edge bg-bg-subtle/50 min-h-[64px] rounded-lg border p-4 font-mono text-xl leading-relaxed select-all sm:text-2xl",
-              mode === "password" ? "break-all tracking-[0.01em]" : "break-words",
+              "border-edge bg-bg-subtle min-h-16 rounded-lg border p-3 font-mono text-xl leading-relaxed select-all",
+              mode === "password" ? "break-all" : "break-words",
             )}
           >
             {[...output].map((ch, i) => (
@@ -321,31 +312,31 @@ export default function Tool() {
         )}
 
         {/* Strength + regenerate */}
-        <div className="mt-3.5 space-y-2.5">
+        <div className="mt-3 space-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="primary" size="sm" onClick={regenerate} disabled={noClasses}>
-              <Dices className="size-3.5" />
-              Regenerate
+              <Dices className="size-4" />
+              {mode === "password" ? t("tools.utility.password.regeneratePassword") : t("tools.utility.password.regeneratePassphrase")}
             </Button>
             <span className="flex-1" />
-            <Badge tone={noClasses ? "neutral" : strength.tone}>{noClasses ? "—" : strength.label}</Badge>
-            <span className="text-fg-muted text-[12.5px] tabular-nums">
-              {noClasses ? "0" : Math.round(bits)} bits of entropy
+            <Badge tone={noClasses ? "neutral" : strength.tone}>{noClasses ? "—" : t(strength.label)}</Badge>
+            <span className="text-fg-muted text-xs tabular-nums">
+              {t("tools.utility.password.entropy", { bits: noClasses ? 0 : Math.round(bits) })}
             </span>
           </div>
 
-          <div className="bg-bg-subtle h-2 w-full overflow-hidden rounded-full">
+          <div className="bg-bg-subtle h-1.5 w-full overflow-hidden rounded-sm">
             <div
-              className={cn("h-full rounded-full transition-[width] duration-300", noClasses ? "bg-transparent" : strength.bar)}
+              className={cn("h-full rounded-sm", noClasses ? "bg-transparent" : strength.bar)}
               style={{ width: `${noClasses ? 0 : Math.max(3, meterPct)}%` }}
             />
           </div>
 
           {!noClasses && (
-            <div className="text-fg-subtle flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+            <div className="text-fg-subtle flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="size-3.5" />
-                Offline crack time: <span className="text-fg-muted font-medium">{crackTime(bits)}</span>
+                <Clock className="size-4" />
+                {t("tools.utility.password.crackTime")} <span className="text-fg-muted font-medium">{crackTime(bits, t)}</span>
               </span>
               <span>{composition}</span>
             </div>
@@ -354,16 +345,16 @@ export default function Tool() {
       </ToolCard>
 
       {/* Options */}
-      <ToolCard title="Options">
+      <ToolCard title={t("tools.utility.password.options")}>
         {mode === "password" ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* Length */}
             <div>
               <div className="flex items-baseline justify-between">
-                <label htmlFor="pw-length" className="text-fg text-[13px] font-medium">
-                  Length
+                <label htmlFor="pw-length" className="text-fg text-sm font-medium">
+                  {t("tools.utility.password.length")}
                 </label>
-                <span className="text-fg font-mono text-lg tabular-nums">{length}</span>
+                <span className="text-fg font-mono text-sm font-medium tabular-nums">{length}</span>
               </div>
               <input
                 id="pw-length"
@@ -374,7 +365,7 @@ export default function Tool() {
                 onChange={(e) => setLength(Number(e.target.value))}
                 className="text-accent accent-current mt-2 h-6 w-full cursor-pointer"
               />
-              <div className="text-fg-subtle flex justify-between text-[11px] tabular-nums">
+              <div className="text-fg-subtle flex justify-between text-xs tabular-nums">
                 <span>8</span>
                 <span>64</span>
               </div>
@@ -382,32 +373,30 @@ export default function Tool() {
 
             {/* Character classes */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <ToggleRow label="Lowercase" sample="a–z" checked={lower} onCheckedChange={setLower} />
-              <ToggleRow label="Uppercase" sample="A–Z" checked={upper} onCheckedChange={setUpper} />
-              <ToggleRow label="Digits" sample="0–9" checked={digits} onCheckedChange={setDigits} />
-              <ToggleRow label="Symbols" sample="!@#$%" checked={symbols} onCheckedChange={setSymbols} />
+              <ToggleRow label={t("tools.utility.password.lowercase")} sample="a–z" checked={lower} onCheckedChange={setLower} />
+              <ToggleRow label={t("tools.utility.password.uppercase")} sample="A–Z" checked={upper} onCheckedChange={setUpper} />
+              <ToggleRow label={t("tools.utility.password.digits")} sample="0–9" checked={digits} onCheckedChange={setDigits} />
+              <ToggleRow label={t("tools.utility.password.symbols")} sample="!@#$%" checked={symbols} onCheckedChange={setSymbols} />
               <ToggleRow
                 className="sm:col-span-2"
-                label="Avoid ambiguous characters"
-                sample="no I l 1 O 0 o"
+                label={t("tools.utility.password.avoidAmbiguous")}
+                sample={t("tools.utility.password.avoidAmbiguousSample")}
                 checked={avoidAmbiguous}
                 onCheckedChange={setAvoidAmbiguous}
               />
             </div>
 
-            <p className="text-fg-subtle text-[12px]">
-              At least one character from each selected type is guaranteed, then the result is shuffled.
-            </p>
+            <p className="text-fg-subtle text-xs">{t("tools.utility.password.classesHint")}</p>
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* Word count */}
             <div>
               <div className="flex items-baseline justify-between">
-                <label htmlFor="ph-words" className="text-fg text-[13px] font-medium">
-                  Words
+                <label htmlFor="ph-words" className="text-fg text-sm font-medium">
+                  {t("tools.utility.password.words")}
                 </label>
-                <span className="text-fg font-mono text-lg tabular-nums">{words}</span>
+                <span className="text-fg font-mono text-sm font-medium tabular-nums">{words}</span>
               </div>
               <input
                 id="ph-words"
@@ -418,14 +407,14 @@ export default function Tool() {
                 onChange={(e) => setWords(Number(e.target.value))}
                 className="text-accent accent-current mt-2 h-6 w-full cursor-pointer"
               />
-              <div className="text-fg-subtle flex justify-between text-[11px] tabular-nums">
+              <div className="text-fg-subtle flex justify-between text-xs tabular-nums">
                 <span>3</span>
                 <span>8</span>
               </div>
             </div>
 
             {/* Separator */}
-            <Field label="Separator">
+            <Field label={t("tools.utility.password.separatorLabel")}>
               {(p) => (
                 <Select value={separatorId} onValueChange={setSeparatorId}>
                   <SelectTrigger {...p}>
@@ -434,7 +423,7 @@ export default function Tool() {
                   <SelectContent>
                     {SEPARATORS.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
-                        {s.label}
+                        {t(s.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -445,22 +434,20 @@ export default function Tool() {
             {/* Toggles */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <ToggleRow
-                label="Capitalise each word"
+                label={t("tools.utility.password.capitalise")}
                 sample="Correct-Horse"
                 checked={capitalizeWords}
                 onCheckedChange={setCapitalizeWords}
               />
               <ToggleRow
-                label="Append a number"
+                label={t("tools.utility.password.appendNumber")}
                 sample="…-42"
                 checked={trailingNumber}
                 onCheckedChange={setTrailingNumber}
               />
             </div>
 
-            <p className="text-fg-subtle text-[12px]">
-              Capitalising is deterministic, so it adds no entropy — length comes from adding more words.
-            </p>
+            <p className="text-fg-subtle text-xs">{t("tools.utility.password.capitaliseHint")}</p>
           </div>
         )}
       </ToolCard>
@@ -485,14 +472,14 @@ function ToggleRow({
   return (
     <label
       className={cn(
-        "border-edge bg-bg-subtle/40 flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 transition-colors",
-        checked && "border-edge-strong bg-bg-subtle",
+        "border-edge flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 transition-colors",
+        checked && "border-edge-strong",
         className,
       )}
     >
       <span className="min-w-0">
-        <span className="text-fg block text-[13px] font-medium">{label}</span>
-        <span className="text-fg-subtle block font-mono text-[11.5px]">{sample}</span>
+        <span className="text-fg block text-sm font-medium">{label}</span>
+        <span className="text-fg-subtle block font-mono text-xs">{sample}</span>
       </span>
       <Switch checked={checked} onCheckedChange={onCheckedChange} />
     </label>

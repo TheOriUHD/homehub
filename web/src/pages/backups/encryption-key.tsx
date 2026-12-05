@@ -22,12 +22,12 @@ export function EncryptionKeyCard() {
   });
 
   return (
-    <Card className="max-w-2xl">
+    <Card>
       <CardHeader title={t("backups.key.title")} description={t("backups.key.intro")} />
       <CardBody className="space-y-3">
         {reveal.data ? (
           <>
-            <p className="bg-warning-soft text-warning-soft-fg flex items-start gap-2.5 rounded-lg px-4 py-3 text-[13px]">
+            <p className="bg-warning-soft text-warning-soft-fg flex items-start gap-2 rounded-lg px-3 py-2 text-sm">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
               {t("backups.key.warning")}
             </p>
@@ -40,8 +40,8 @@ export function EncryptionKeyCard() {
           </>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-fg-subtle text-[13px]">{t("backups.key.auditNote")}</p>
-            <Button variant="secondary" loading={reveal.isPending} onClick={() => reveal.mutate()}>
+            <p className="text-fg-muted text-xs">{t("backups.key.auditNote")}</p>
+            <Button variant="secondary" size="sm" loading={reveal.isPending} onClick={() => reveal.mutate()}>
               <KeyRound className="size-4" />
               {t("backups.key.reveal")}
             </Button>

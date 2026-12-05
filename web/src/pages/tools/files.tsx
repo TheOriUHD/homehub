@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,6 @@ import {
   FileImage,
   FileVideo,
   Folder,
-  FolderOpen,
   FolderPlus,
   Pencil,
   SquarePen,
@@ -30,7 +29,9 @@ import { Dialog, DialogContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { EmptyState } from "@/ui/states";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 
 export const isMdName = (name: string) => /\.(md|markdown)$/i.test(name);
@@ -183,47 +184,47 @@ export function ToolsFilesPage() {
 
   return (
     <WorkbenchLayout>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-0.5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <FolderOpen className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("tools.files.title")}</h1>
-          <p className="text-fg-muted text-sm">{t("tools.files.subtitle")}</p>
-        </div>
-        <Input
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder={t("tools.editor.filter")}
-          className="h-9 w-44"
-        />
-        <Button size="sm" variant="secondary" onClick={() => setNewFolder("")}>
-          <FolderPlus className="size-3.5" />
-          {t("tools.files.newFolder")}
-        </Button>
-        <Button size="sm" variant="primary" loading={uploading} onClick={() => inputRef.current?.click()}>
-          <Upload className="size-3.5" />
-          {t("tools.files.upload")}
-        </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) void uploadFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+      <PageHeader
+        className="mb-3"
+        title={t("tools.files.title")}
+        context={t("tools.files.subtitle")}
+        actions={
+          <>
+            <Input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={t("tools.editor.filter")}
+              className="w-40"
+            />
+            <Button size="sm" variant="secondary" onClick={() => setNewFolder("")}>
+              <FolderPlus className="size-4" />
+              {t("tools.files.newFolder")}
+            </Button>
+            <Button size="sm" variant="primary" loading={uploading} onClick={() => inputRef.current?.click()}>
+              <Upload className="size-4" />
+              {t("tools.files.upload")}
+            </Button>
+            <input
+              ref={inputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.length) void uploadFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </>
+        }
+      />
 
       {/* breadcrumbs */}
-      <div className="text-fg-muted flex flex-wrap items-center gap-1 text-[13px]">
+      <div className="text-fg-muted flex flex-wrap items-center gap-1 text-sm">
         <button
           type="button"
           onClick={() => setPath("")}
-          className={cn("hover:text-fg rounded px-1 py-0.5", !path && "text-fg font-medium")}
+          className={cn("hover:text-fg rounded-sm px-1 py-0.5", !path && "text-fg font-medium")}
         >
           {t("tools.files.root")}
         </button>
@@ -231,11 +232,11 @@ export function ToolsFilesPage() {
           const target = crumbs.slice(0, i + 1).join("/");
           return (
             <span key={target} className="flex items-center gap-1">
-              <ChevronRight className="text-fg-subtle size-3.5" />
+              <ChevronRight className="text-fg-subtle size-4" />
               <button
                 type="button"
                 onClick={() => setPath(target)}
-                className={cn("hover:text-fg rounded px-1 py-0.5", i === crumbs.length - 1 && "text-fg font-medium")}
+                className={cn("hover:text-fg rounded-sm px-1 py-0.5", i === crumbs.length - 1 && "text-fg font-medium")}
               >
                 {seg}
               </button>
@@ -245,7 +246,7 @@ export function ToolsFilesPage() {
       </div>
 
       <Card
-        className={cn("overflow-hidden transition-colors", dragOver && "border-accent bg-accent-soft/20")}
+        className={cn("overflow-hidden transition-colors", dragOver && "border-accent")}
         onDragOver={(e) => {
           e.preventDefault();
           setDragOver(true);
@@ -261,117 +262,127 @@ export function ToolsFilesPage() {
           <PageLoader className="py-12" />
         ) : subfolders.length === 0 && rows.length === 0 ? (
           <EmptyState
-            icon={FolderOpen}
             title={filter ? t("tools.editor.noMatch") : t("tools.files.empty.title")}
-            body={filter ? "" : t("tools.files.empty.body")}
           />
         ) : (
-          <div className="divide-edge divide-y">
-            {subfolders.map((f) => {
-              const label = filter ? f.path : f.path.split("/").pop();
-              return (
-                <div key={f.id} className="group hover:bg-bg-subtle/60 flex items-center gap-3 px-4 py-2.5">
-                  <Folder className="text-accent size-4 shrink-0" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilter("");
-                      setPath(f.path);
-                    }}
-                    className="text-fg hover:text-accent min-w-0 flex-1 truncate text-left font-medium text-[13px]"
-                  >
-                    {label}
-                  </button>
-                  <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete({ kind: "folder", id: f.id, name: f.path })}
-                      className="text-fg-subtle hover:text-danger rounded-md p-1.5"
-                      title={t("common.delete")}
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-            {rows.map((f) => {
-              const md = isMdName(f.name);
-              const Icon = fileIcon(f.name, f.isBinary, f.mime);
-              const openRow = () => {
-                if (md) void navigate({ to: "/tools/md/$fileId", params: { fileId: f.id } });
-                else if (!f.isBinary) void navigate({ to: "/tools/editor", search: { file: f.id } });
-                else download(f.id);
-              };
-              return (
-                <div key={f.id} className="group hover:bg-bg-subtle/60 flex items-center gap-3 px-4 py-2.5">
-                  <Icon className="text-fg-subtle size-4 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={openRow}
-                      className="text-fg hover:text-accent block max-w-full truncate text-left font-mono text-[13px]"
-                    >
-                      {f.name}
-                    </button>
-                    <p className="text-fg-subtle text-[11.5px]">
-                      {f.isBinary ? f.mime || t("tools.files.binaryFile") : fileLanguage(f.name)} ·{" "}
-                      {formatBytes(f.size)} · {timeAgo(f.updatedAt)}
-                      {filter && f.folder ? ` · ${f.folder}` : ""}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                    {md && (
-                      <Link
-                        to="/tools/md/$fileId"
-                        params={{ fileId: f.id }}
-                        className="text-fg-subtle hover:text-fg rounded-md p-1.5"
-                        title={t("tools.files.view")}
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("tools.files.colName")}</TH>
+                <TH className="hidden md:table-cell">{t("tools.files.colType")}</TH>
+                <TH className="text-right">{t("tools.files.colSize")}</TH>
+                <TH className="hidden text-right sm:table-cell">{t("tools.files.colUpdated")}</TH>
+                <TH />
+              </TR>
+            </THead>
+            <TBody>
+              {subfolders.map((f) => {
+                const label = filter ? f.path : f.path.split("/").pop();
+                return (
+                  <TR key={f.id} className="group hover:bg-surface-hover transition-colors">
+                    <TD className="w-full max-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilter("");
+                          setPath(f.path);
+                        }}
+                        className="text-fg hover:text-accent flex max-w-full cursor-pointer items-center gap-2 text-left font-medium"
                       >
-                        <BookOpenText className="size-4" />
-                      </Link>
-                    )}
-                    {!f.isBinary && (
-                      <Link
-                        to="/tools/editor"
-                        search={{ file: f.id }}
-                        className="text-fg-subtle hover:text-fg rounded-md p-1.5"
-                        title={t("tools.files.open")}
+                        <Folder className="text-fg-muted size-4 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </button>
+                    </TD>
+                    <TD className="hidden md:table-cell" />
+                    <TD />
+                    <TD className="hidden sm:table-cell" />
+                    <TD className="pl-0 text-right whitespace-nowrap">
+                      <RowActions>
+                        <RowAction
+                          danger
+                          label={t("common.delete")}
+                          onClick={() => setConfirmDelete({ kind: "folder", id: f.id, name: f.path })}
+                        >
+                          <Trash2 className="size-4" />
+                        </RowAction>
+                      </RowActions>
+                    </TD>
+                  </TR>
+                );
+              })}
+              {rows.map((f) => {
+                const md = isMdName(f.name);
+                const Icon = fileIcon(f.name, f.isBinary, f.mime);
+                const openRow = () => {
+                  if (md) void navigate({ to: "/tools/md/$fileId", params: { fileId: f.id } });
+                  else if (!f.isBinary) void navigate({ to: "/tools/editor", search: { file: f.id } });
+                  else download(f.id);
+                };
+                const shown = filter && f.folder ? `${f.folder}/${f.name}` : f.name;
+                return (
+                  <TR key={f.id} className="group hover:bg-surface-hover transition-colors">
+                    <TD className="w-full max-w-0">
+                      <button
+                        type="button"
+                        onClick={openRow}
+                        title={shown}
+                        className="text-fg hover:text-accent flex max-w-full cursor-pointer items-center gap-2 text-left font-mono text-xs"
                       >
-                        <SquarePen className="size-4" />
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => download(f.id)}
-                      className="text-fg-subtle hover:text-fg rounded-md p-1.5"
-                      title={t("tools.editor.download")}
-                    >
-                      <Download className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRenaming({ id: f.id, name: f.name })}
-                      className="text-fg-subtle hover:text-fg rounded-md p-1.5"
-                      title={t("tools.files.rename")}
-                    >
-                      <Pencil className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete({ kind: "file", id: f.id, name: f.name })}
-                      className="text-fg-subtle hover:text-danger rounded-md p-1.5"
-                      title={t("common.delete")}
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                        <Icon className="text-fg-muted size-4 shrink-0" />
+                        <span className="truncate">{shown}</span>
+                      </button>
+                    </TD>
+                    <TD className="text-fg-muted hidden text-xs whitespace-nowrap md:table-cell">
+                      {f.isBinary ? f.mime || t("tools.files.binaryFile") : fileLanguage(f.name)}
+                    </TD>
+                    <TD className="text-fg-muted text-right text-xs whitespace-nowrap">{formatBytes(f.size)}</TD>
+                    <TD className="text-fg-muted hidden text-right text-xs whitespace-nowrap sm:table-cell">{timeAgo(f.updatedAt)}</TD>
+                    <TD className="pl-0 text-right whitespace-nowrap">
+                      <RowActions>
+                        {md && (
+                          <Link
+                            to="/tools/md/$fileId"
+                            params={{ fileId: f.id }}
+                            className={ROW_ACTION}
+                            title={t("tools.files.view")}
+                            aria-label={t("tools.files.view")}
+                          >
+                            <BookOpenText className="size-4" />
+                          </Link>
+                        )}
+                        {!f.isBinary && (
+                          <Link
+                            to="/tools/editor"
+                            search={{ file: f.id }}
+                            className={ROW_ACTION}
+                            title={t("tools.files.open")}
+                            aria-label={t("tools.files.open")}
+                          >
+                            <SquarePen className="size-4" />
+                          </Link>
+                        )}
+                        <RowAction label={t("tools.editor.download")} onClick={() => download(f.id)}>
+                          <Download className="size-4" />
+                        </RowAction>
+                        <RowAction label={t("tools.files.rename")} onClick={() => setRenaming({ id: f.id, name: f.name })}>
+                          <Pencil className="size-4" />
+                        </RowAction>
+                        <RowAction
+                          danger
+                          label={t("common.delete")}
+                          onClick={() => setConfirmDelete({ kind: "file", id: f.id, name: f.name })}
+                        >
+                          <Trash2 className="size-4" />
+                        </RowAction>
+                      </RowActions>
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
         )}
-        <div className="border-edge text-fg-subtle border-t px-4 py-2 text-center text-[12px]">
+        <div className="border-edge text-fg-muted hidden border-t px-3 py-2 text-xs md:block">
           {t("tools.files.dropHint")}
         </div>
       </Card>
@@ -472,5 +483,40 @@ export function ToolsFilesPage() {
       )}
     </div>
     </WorkbenchLayout>
+  );
+}
+
+const ROW_ACTION = "interactive-muted inline-flex size-7 cursor-pointer items-center justify-center";
+
+/** Row actions show on hover where there is one; touch screens always see them. */
+function RowActions({ children }: { children: ReactNode }) {
+  return (
+    <div className="inline-flex items-center gap-0.5 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
+      {children}
+    </div>
+  );
+}
+
+function RowAction({
+  label,
+  danger,
+  onClick,
+  children,
+}: {
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={cn(ROW_ACTION, danger && "hover:text-danger")}
+    >
+      {children}
+    </button>
   );
 }

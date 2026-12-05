@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
-  Container,
   Eye,
   EyeOff,
   Pause,
@@ -23,6 +22,7 @@ import {
   type TermSession,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { SHELL } from "@/lib/perms";
 import { useLiveInvalidate } from "@/lib/live";
 import { useMetricSeries } from "@/lib/metrics";
 import { cn, formatRelative } from "@/lib/utils";
@@ -123,83 +123,80 @@ export function DockerContainerDetailPage() {
     { key: "overview", label: t("docker.container.overview"), show: true },
     { key: "inspect", label: t("docker.container.inspect"), show: true },
     { key: "logs", label: t("docker.container.logs"), show: true },
-    { key: "shell", label: t("docker.container.shell"), show: canControl },
+    { key: "shell", label: t("docker.container.shell"), show: can(containerRes, SHELL) },
   ];
 
   return (
-    <div className="space-y-5">
-      <div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
           to="/docker/$instanceId"
           params={{ instanceId }}
-          className="text-fg-subtle hover:text-fg mb-3 inline-flex items-center gap-1.5 text-[13px] transition-colors"
+          className="text-fg-muted hover:text-fg flex items-center gap-1 text-sm transition-colors"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           {t("docker.tabs.containers")}
         </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="bg-accent-soft text-accent-soft-fg flex size-10 shrink-0 items-center justify-center rounded-xl">
-            <Container className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-fg flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight">
-              {container.name}
-              <Badge tone={containerStateTone[state as keyof typeof containerStateTone] ?? "neutral"}>
-                {containerStateLabel(t, state)}
-              </Badge>
-              {container.composeProject && <Badge tone="accent">{container.composeProject}</Badge>}
-            </h1>
-            <p className="text-fg-muted truncate text-sm">{container.image}</p>
-          </div>
-
-          {canControl && (
-            <div className="flex flex-wrap gap-1.5">
-              {state === "running" ? (
-                <>
-                  <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("stop")}>
-                    <Square className="size-3.5" /> {t("docker.actions.stop")}
-                  </Button>
-                  <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("restart")}>
-                    <RotateCcw className="size-3.5" /> {t("docker.actions.restart")}
-                  </Button>
-                  <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("pause")}>
-                    <Pause className="size-3.5" /> {t("docker.actions.pause")}
-                  </Button>
-                </>
-              ) : state === "paused" ? (
-                <Button variant="primary" size="sm" loading={action.isPending} onClick={() => action.mutate("unpause")}>
-                  <Play className="size-3.5" /> {t("docker.actions.unpause")}
-                </Button>
-              ) : state !== "restarting" ? (
-                <Button variant="primary" size="sm" loading={action.isPending} onClick={() => action.mutate("start")}>
-                  <Play className="size-3.5" /> {t("docker.actions.start")}
-                </Button>
-              ) : null}
-              {killable && (
-                <Button variant="danger-ghost" size="sm" onClick={() => setConfirmKill(true)}>
-                  <Zap className="size-3.5" /> {t("docker.actions.kill")}
-                </Button>
-              )}
-              <Button variant="secondary" size="sm" onClick={() => setRecreateOpen(true)}>
-                <RefreshCw className="size-3.5" /> {t("docker.actions.recreate")}
-              </Button>
-              {canDelete && (
-                <Button variant="danger-ghost" size="sm" onClick={() => setRemoveOpen(true)}>
-                  <Trash2 className="size-3.5" /> {t("docker.actions.remove")}
-                </Button>
-              )}
-            </div>
-          )}
+        <div className="min-w-0 flex-[1_1_16rem]">
+          <h2 className="text-fg flex flex-wrap items-center gap-2 text-base font-semibold">
+            <span className="min-w-0 truncate">{container.name}</span>
+            <Badge tone={containerStateTone[state as keyof typeof containerStateTone] ?? "neutral"}>
+              {containerStateLabel(t, state)}
+            </Badge>
+          </h2>
+          <p className="text-fg-muted truncate font-mono text-xs">
+            {container.image}
+            {container.composeProject && <span className="font-sans"> · {container.composeProject}</span>}
+          </p>
         </div>
+
+        {canControl && (
+          <div className="flex flex-wrap items-center gap-2">
+            {state === "running" ? (
+              <>
+                <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("stop")}>
+                  <Square className="size-4" /> {t("docker.actions.stop")}
+                </Button>
+                <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("restart")}>
+                  <RotateCcw className="size-4" /> {t("docker.actions.restart")}
+                </Button>
+                <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("pause")}>
+                  <Pause className="size-4" /> {t("docker.actions.pause")}
+                </Button>
+              </>
+            ) : state === "paused" ? (
+              <Button variant="primary" size="sm" loading={action.isPending} onClick={() => action.mutate("unpause")}>
+                <Play className="size-4" /> {t("docker.actions.unpause")}
+              </Button>
+            ) : state !== "restarting" ? (
+              <Button variant="primary" size="sm" loading={action.isPending} onClick={() => action.mutate("start")}>
+                <Play className="size-4" /> {t("docker.actions.start")}
+              </Button>
+            ) : null}
+            {killable && (
+              <Button variant="danger-ghost" size="sm" onClick={() => setConfirmKill(true)}>
+                <Zap className="size-4" /> {t("docker.actions.kill")}
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={() => setRecreateOpen(true)}>
+              <RefreshCw className="size-4" /> {t("docker.actions.recreate")}
+            </Button>
+            {canDelete && (
+              <Button variant="danger-ghost" size="sm" onClick={() => setRemoveOpen(true)}>
+                <Trash2 className="size-4" /> {t("docker.actions.remove")}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
-      <nav className="border-edge flex gap-1 overflow-x-auto overflow-y-hidden border-b">
+      <nav className="border-edge no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b">
         {tabs.filter((entry) => entry.show).map((entry) => (
           <button
             key={entry.key}
             onClick={() => setTab(entry.key)}
             className={cn(
-              "-mb-px shrink-0 cursor-pointer border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
+              "-mb-px shrink-0 cursor-pointer border-b-2 px-3 py-2 text-sm font-medium transition-colors",
               tab === entry.key ? "border-accent text-fg" : "text-fg-muted hover:text-fg border-transparent",
             )}
           >
@@ -211,7 +208,7 @@ export function DockerContainerDetailPage() {
       {tab === "overview" && <OverviewTab instanceId={instanceId} name={name} detail={data} />}
       {tab === "inspect" && <InspectTab detail={data} />}
       {tab === "logs" && <LogsTab instanceId={instanceId} name={name} />}
-      {tab === "shell" && canControl && <ShellTab instanceId={instanceId} name={name} />}
+      {tab === "shell" && can(containerRes, SHELL) && <ShellTab instanceId={instanceId} name={name} />}
 
       <ConfirmDialog
         open={confirmKill}
@@ -283,7 +280,7 @@ function OverviewTab({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MiniStat label={t("docker.container.statStatus")} value={container.status || "—"} />
         <MiniStat
           label={running ? t("docker.container.statStarted") : t("docker.container.statExitCode")}
@@ -298,13 +295,13 @@ function OverviewTab({
         <MiniStat label={t("docker.container.statRestartPolicy")} value={detail.restartPolicy || "—"} />
         <MiniStat label={t("docker.container.statPorts")} value={formatPorts(container.ports)} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{t("docker.container.chartCpu")}</p>
+          <p className="text-fg mb-2 text-base font-semibold">{t("docker.container.chartCpu")}</p>
           <TimeSeriesChart points={cpu} kind="percent" height={150} />
         </Card>
         <Card className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{t("docker.container.chartMem")}</p>
+          <p className="text-fg mb-2 text-base font-semibold">{t("docker.container.chartMem")}</p>
           <TimeSeriesChart points={memUsed} capacity={memTotal} kind="bytes" height={150} />
         </Card>
       </div>
@@ -314,9 +311,9 @@ function OverviewTab({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <Card className="p-4">
-      <p className="text-fg-subtle text-xs font-semibold tracking-wide uppercase">{label}</p>
-      <p className="text-fg mt-1 truncate text-lg font-semibold">{value}</p>
+    <Card className="p-3">
+      <p className="text-fg-muted truncate text-xs">{label}</p>
+      <p className="text-fg mt-1 truncate text-base font-semibold tabular-nums">{value}</p>
     </Card>
   );
 }
@@ -342,7 +339,7 @@ function InspectTab({ detail }: { detail: DockerContainerDetail }) {
         <CardHeader title={t("docker.container.env")} description={t("docker.container.envIntro")} />
         <CardBody className="px-0 py-0">
           {detail.env.length === 0 ? (
-            <p className="text-fg-subtle px-5 py-8 text-center text-[13px]">{t("docker.container.envEmpty")}</p>
+            <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("docker.container.envEmpty")}</p>
           ) : (
             <ul>
               {detail.env.map((entry, i) => (
@@ -357,7 +354,7 @@ function InspectTab({ detail }: { detail: DockerContainerDetail }) {
         <CardHeader title={t("docker.container.mounts")} />
         <CardBody className="px-0 py-0">
           {detail.mounts.length === 0 ? (
-            <p className="text-fg-subtle px-5 py-8 text-center text-[13px]">{t("docker.container.mountsEmpty")}</p>
+            <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("docker.container.mountsEmpty")}</p>
           ) : (
             <Table>
               <THead>
@@ -393,12 +390,12 @@ function InspectTab({ detail }: { detail: DockerContainerDetail }) {
         <CardHeader title={t("docker.container.networks")} />
         <CardBody className="px-0 py-0">
           {detail.networks.length === 0 ? (
-            <p className="text-fg-subtle px-5 py-8 text-center text-[13px]">{t("docker.container.networksEmpty")}</p>
+            <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("docker.container.networksEmpty")}</p>
           ) : (
             <ul>
               {detail.networks.map((network) => (
-                <li key={network.name} className="border-edge flex items-center gap-3 border-b px-5 py-3 last:border-b-0">
-                  <span className="text-fg flex-1 text-sm font-medium">{network.name}</span>
+                <li key={network.name} className="border-edge flex h-9 items-center gap-3 border-b px-4 last:border-b-0">
+                  <span className="text-fg min-w-0 flex-1 truncate text-sm font-medium">{network.name}</span>
                   <code className="text-fg-muted font-mono text-xs">{network.ipAddress || "—"}</code>
                 </li>
               ))}
@@ -411,7 +408,7 @@ function InspectTab({ detail }: { detail: DockerContainerDetail }) {
         <CardHeader title={t("docker.container.labels")} />
         <CardBody className="px-0 py-0">
           {labels.length === 0 ? (
-            <p className="text-fg-subtle px-5 py-8 text-center text-[13px]">{t("docker.container.labelsEmpty")}</p>
+            <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("docker.container.labelsEmpty")}</p>
           ) : (
             <Table>
               <THead>
@@ -443,7 +440,7 @@ function InspectTab({ detail }: { detail: DockerContainerDetail }) {
 function InspectRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <span className="text-fg-subtle w-32 shrink-0 text-xs font-semibold tracking-wide uppercase">{label}</span>
+      <span className="text-fg-muted w-32 shrink-0 text-xs">{label}</span>
       <span className={cn("text-fg min-w-0 flex-1 text-sm break-all", mono && "font-mono text-xs")}>{value}</span>
     </div>
   );
@@ -458,8 +455,8 @@ function EnvRow({ entry }: { entry: string }) {
   const value = eq === -1 ? "" : entry.slice(eq + 1);
 
   return (
-    <li className="border-edge flex items-center gap-3 border-b px-5 py-2.5 last:border-b-0">
-      <code className="text-fg w-56 shrink-0 truncate font-mono text-xs font-semibold">{key}</code>
+    <li className="border-edge flex h-9 items-center gap-3 border-b px-4 last:border-b-0">
+      <code className="text-fg w-1/3 shrink-0 truncate font-mono text-xs font-medium sm:w-56">{key}</code>
       <code className="text-fg-muted min-w-0 flex-1 truncate font-mono text-xs">
         {revealed ? value || "—" : "••••••••"}
       </code>
@@ -469,7 +466,7 @@ function EnvRow({ entry }: { entry: string }) {
         aria-label={revealed ? t("common.hide") : t("common.show")}
         className="interactive-muted flex size-7 shrink-0 cursor-pointer items-center justify-center"
       >
-        {revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+        {revealed ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
     </li>
   );
@@ -580,7 +577,7 @@ function ShellTab({ instanceId, name }: { instanceId: string; name: string }) {
       <CardBody className="space-y-4">
         <Field label={t("docker.container.shellCommand")} hint={t("docker.container.shellCommandHint")} optional={t("common.optional")}>
           {(p) => (
-            <Input {...p} className="font-mono text-[13px]" placeholder="bash" value={command} onChange={(e) => setCommand(e.target.value)} />
+            <Input {...p} className="font-mono text-xs" placeholder="bash" value={command} onChange={(e) => setCommand(e.target.value)} />
           )}
         </Field>
         <div className="flex justify-end">

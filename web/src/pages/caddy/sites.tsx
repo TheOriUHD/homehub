@@ -13,7 +13,7 @@ import {
   type CaddySitesState,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Badge } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm";
@@ -49,7 +49,7 @@ export function CaddySitesPage() {
   }
 
   const state = sites.data!;
-  const editable = state.writable && !state.refusal && can(caddyResource(instanceId), "control");
+  const editable = state.writable && !state.refusal && can(caddyResource(instanceId), "configure");
 
   // When the file was refused wholesale, the refusal IS the panel.
   if (state.refusal) {
@@ -65,7 +65,7 @@ export function CaddySitesPage() {
   const missingDns = dns.data?.linked ? (dns.data.state?.missingDns.length ?? 0) : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <MiniStat icon={Waypoints} label={t("caddy.sites.stats.sites")} value={state.entries.length} sub={state.rawSites.length > 0 ? t("caddy.sites.stats.unmanaged", { count: state.rawSites.length }) : undefined} />
         <MiniStat icon={Globe} label={t("caddy.sites.stats.domains")} value={domainCount} />
@@ -85,19 +85,19 @@ export function CaddySitesPage() {
       </div>
 
       {!state.writable && (
-        <div className="bg-warning-soft text-warning-soft-fg flex items-start gap-2.5 rounded-lg px-4 py-3 text-[13px]" role="note">
+        <div className="bg-warning-soft text-warning-soft-fg flex items-start gap-2 rounded-lg px-4 py-3 text-sm" role="note">
           <Lock className="mt-0.5 size-4 shrink-0" />
           {t("caddy.sites.readOnlyBanner")}
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-fg-muted text-[13px]">
-          {t("caddy.sites.fileLabel")} <code className="font-mono">{state.path}</code>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-fg-muted min-w-0 text-sm break-all">
+          {t("caddy.sites.fileLabel")} <code className="font-mono text-xs">{state.path}</code>
         </p>
         {editable && (
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus className="size-3.5" />
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            <Plus className="size-4" />
             {t("caddy.sites.add")}
           </Button>
         )}
@@ -105,66 +105,66 @@ export function CaddySitesPage() {
 
       {state.entries.length === 0 ? (
         <Card>
-          <EmptyState icon={Waypoints} title={t("caddy.sites.emptyTitle")} body={t("caddy.sites.emptyBody")} />
+          <EmptyState icon={Waypoints} title={t("caddy.sites.emptyTitle")} />
         </Card>
       ) : (
         <Card>
-          <div className="overflow-x-auto">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>{t("caddy.sites.domain")}</TH>
-                  <TH>{t("caddy.sites.upstream")}</TH>
-                  <TH>{t("caddy.sites.options")}</TH>
-                  <TH aria-label={t("common.actions")} />
-                </TR>
-              </THead>
-              <TBody>
-                {state.entries.map((site) => (
-                  <TR key={site.domain}>
-                    <TD>
-                      <p className="text-fg font-medium">{site.domain}</p>
-                      {site.extraDomains && site.extraDomains.length > 0 && (
-                        <p className="text-fg-muted truncate text-[12px]">{site.extraDomains.join(", ")}</p>
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("caddy.sites.domain")}</TH>
+                <TH>{t("caddy.sites.upstream")}</TH>
+                <TH>{t("caddy.sites.options")}</TH>
+                <TH aria-label={t("common.actions")} />
+              </TR>
+            </THead>
+            <TBody>
+              {state.entries.map((site) => (
+                <TR key={site.domain}>
+                  <TD>
+                    <p className="text-fg font-medium">{site.domain}</p>
+                    {site.extraDomains && site.extraDomains.length > 0 && (
+                      <p className="text-fg-muted truncate text-xs">{site.extraDomains.join(", ")}</p>
+                    )}
+                  </TD>
+                  <TD className="font-mono text-xs">
+                    {(site.upstreamScheme ? site.upstreamScheme + "://" : "") +
+                      site.upstreamHost +
+                      (site.upstreamPort ? ":" + site.upstreamPort : "")}
+                  </TD>
+                  <TD>
+                    <span className="text-fg-muted flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                      {site.dnsProvider && <span>{t("caddy.sites.dns", { provider: site.dnsProvider })}</span>}
+                      {site.encode && <span>encode {site.encode}</span>}
+                      {site.insecureUpstream && (
+                        <StatusText tone="warning" className="text-xs">
+                          {t("caddy.sites.insecure")}
+                        </StatusText>
                       )}
-                    </TD>
-                    <TD>
-                      <code className="font-mono text-[12.5px]">
-                        {(site.upstreamScheme ? site.upstreamScheme + "://" : "") +
-                          site.upstreamHost +
-                          (site.upstreamPort ? ":" + site.upstreamPort : "")}
-                      </code>
-                    </TD>
-                    <TD>
-                      <span className="flex flex-wrap gap-1">
-                        {site.dnsProvider && <Badge tone="info">{t("caddy.sites.dns", { provider: site.dnsProvider })}</Badge>}
-                        {site.encode && <Badge tone="neutral">encode {site.encode}</Badge>}
-                        {site.insecureUpstream && <Badge tone="warning">{t("caddy.sites.insecure")}</Badge>}
-                        {site.headerUp && site.headerUp.length > 0 && (
-                          <Badge tone="neutral">{t("caddy.sites.headers", { count: site.headerUp.length })}</Badge>
-                        )}
-                        {site.unknownDirectives.length > 0 && (
-                          <Badge tone="neutral">{t("caddy.sites.extraDirectives", { count: site.unknownDirectives.length })}</Badge>
-                        )}
+                      {site.headerUp && site.headerUp.length > 0 && (
+                        <span>{t("caddy.sites.headers", { count: site.headerUp.length })}</span>
+                      )}
+                      {site.unknownDirectives.length > 0 && (
+                        <span>{t("caddy.sites.extraDirectives", { count: site.unknownDirectives.length })}</span>
+                      )}
+                    </span>
+                  </TD>
+                  <TD>
+                    {editable && (
+                      <span className="flex justify-end gap-1">
+                        <Button size="sm" variant="ghost" aria-label={t("common.edit")} onClick={() => setEditing(site)}>
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button size="sm" variant="ghost" aria-label={t("caddy.sites.remove")} onClick={() => setRemoving(site.domain)}>
+                          <Trash2 className="size-4" />
+                        </Button>
                       </span>
-                    </TD>
-                    <TD>
-                      {editable && (
-                        <span className="flex justify-end gap-1">
-                          <Button size="sm" variant="ghost" aria-label={t("common.edit")} onClick={() => setEditing(site)}>
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button size="sm" variant="ghost" aria-label={t("caddy.sites.remove")} onClick={() => setRemoving(site.domain)}>
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </span>
-                      )}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </div>
+                    )}
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
         </Card>
       )}
 
@@ -174,11 +174,13 @@ export function CaddySitesPage() {
           <CardBody className="space-y-3">
             {state.rawSites.map((raw, i) => (
               <div key={i} className="border-edge rounded-lg border">
-                <div className="border-edge flex flex-wrap items-center gap-2 border-b px-3 py-2">
-                  <span className="text-fg text-[13px] font-medium">{raw.addresses.join(", ")}</span>
-                  <Badge tone="neutral">{t(`caddy.reasons.${reasonKey(raw.reason)}`, { defaultValue: raw.reason })}</Badge>
+                <div className="border-edge flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-2">
+                  <span className="text-fg text-sm font-medium">{raw.addresses.join(", ")}</span>
+                  <span className="text-fg-muted text-xs">
+                    {t(`caddy.reasons.${reasonKey(raw.reason)}`, { defaultValue: raw.reason })}
+                  </span>
                 </div>
-                <pre className="overflow-x-auto px-3 py-2 font-mono text-[12px] leading-5">{raw.raw.trim()}</pre>
+                <pre className="overflow-x-auto px-3 py-2 font-mono text-xs leading-5">{raw.raw.trim()}</pre>
               </div>
             ))}
           </CardBody>
@@ -189,7 +191,7 @@ export function CaddySitesPage() {
         <Card>
           <CardHeader title={t("caddy.sites.globalTitle")} description={t("caddy.sites.globalBody")} />
           <CardBody>
-            <pre className="overflow-x-auto font-mono text-[12px] leading-5">{state.global.trim()}</pre>
+            <pre className="overflow-x-auto font-mono text-xs leading-5">{state.global.trim()}</pre>
           </CardBody>
         </Card>
       )}
@@ -355,7 +357,13 @@ function SiteDialog({
             </Field>
             <Field label={t("caddy.editor.dnsArgs")} hint={t("caddy.editor.dnsArgsHint")}>
               {(p) => (
-                <Input {...p} className="font-mono text-[13px]" placeholder="{env.CLOUDFLARE_API_TOKEN}" value={dnsArgs} onChange={(e) => setDnsArgs(e.target.value)} />
+                <Input
+                  {...p}
+                  className="font-mono text-xs"
+                  placeholder="{env.CLOUDFLARE_API_TOKEN}"
+                  value={dnsArgs}
+                  onChange={(e) => setDnsArgs(e.target.value)}
+                />
               )}
             </Field>
           </div>
@@ -374,9 +382,9 @@ function SiteDialog({
           <HeaderUpEditor headers={headers} onChange={setHeaders} />
 
           {site && site.unknownDirectives.length > 0 && (
-            <div className="bg-surface border-edge rounded-lg border px-3 py-2">
-              <p className="text-fg-muted text-[12px]">{t("caddy.editor.unknownKept")}</p>
-              <pre className="mt-1 font-mono text-[12px] leading-5">{site.unknownDirectives.join("\n")}</pre>
+            <div className="bg-bg-subtle border-edge rounded-lg border px-3 py-2">
+              <p className="text-fg-muted text-xs">{t("caddy.editor.unknownKept")}</p>
+              <pre className="mt-1 font-mono text-xs leading-5">{site.unknownDirectives.join("\n")}</pre>
             </div>
           )}
         </div>
@@ -389,17 +397,17 @@ function HeaderUpEditor({ headers, onChange }: { headers: CaddyHeaderUp[]; onCha
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
-      <p className="text-fg text-[13px] font-medium">{t("caddy.editor.headerUp")}</p>
+      <p className="text-fg text-sm font-medium">{t("caddy.editor.headerUp")}</p>
       {headers.map((h, i) => (
         <div key={i} className="flex gap-2">
           <Input
-            className="font-mono text-[13px]"
+            className="font-mono text-xs"
             placeholder="Host"
             value={h.name}
             onChange={(e) => onChange(headers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
           />
           <Input
-            className="font-mono text-[13px]"
+            className="font-mono text-xs"
             placeholder="{host}"
             value={h.value}
             onChange={(e) => onChange(headers.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
@@ -410,7 +418,7 @@ function HeaderUpEditor({ headers, onChange }: { headers: CaddyHeaderUp[]; onCha
         </div>
       ))}
       <Button size="sm" variant="secondary" onClick={() => onChange([...headers, { name: "", value: "" }])}>
-        <Plus className="size-3.5" />
+        <Plus className="size-4" />
         {t("caddy.editor.addHeader")}
       </Button>
     </div>

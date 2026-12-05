@@ -1,6 +1,6 @@
 // Package aperturesim is an in-memory Aperture NVR used to verify the
 // aperture driver and UI without the real (production) server. It mirrors
-// the documented surface (Aperture's REST and WebSocket API): Bearer-token
+// the documented surface (references/aperture/aperture.md): Bearer-token
 // REST under /api/v1 with {"code","error"} failures, the public health
 // endpoint, /cameras responses that INCLUDE plaintext RTSP credentials
 // (so tests can prove the driver's whitelist strips them), stream-token
@@ -40,6 +40,15 @@ type camera struct {
 	sortOrder int
 	healthy   bool
 	coverage  int
+	// recordMode "" means continuous.
+	recordMode string
+}
+
+func (c camera) mode() string {
+	if c.recordMode == "" {
+		return "continuous"
+	}
+	return c.recordMode
 }
 
 // Sim is one fake Aperture server.
@@ -47,6 +56,8 @@ type Sim struct {
 	mu           sync.Mutex
 	cameras      []camera
 	streamTokens map[string]string // token -> camera id
+
+	media mediaState
 }
 
 func New() *Sim {
@@ -55,9 +66,10 @@ func New() *Sim {
 			{id: Cam3DPrinter, name: "3D-Drucker", handle: "3d_drucker", sortOrder: 1, healthy: true, coverage: 97},
 			{id: CamA1Mini, name: "A1 Mini", handle: "a1_mini", sortOrder: 2, healthy: true, coverage: 95},
 			{id: CamZimmer, name: "Zimmer PH", handle: "zimmer_ph", sortOrder: 3, healthy: true, coverage: 93},
-			{id: CamSchlaf, name: "Schlafzimmer", handle: "schlafzimmer", sortOrder: 4, healthy: false, coverage: 61},
+			{id: CamSchlaf, name: "Bedroom", handle: "bedroom", sortOrder: 4, healthy: false, coverage: 61},
 		},
 		streamTokens: map[string]string{},
+		media:        newMediaState(),
 	}
 }
 
@@ -92,11 +104,18 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/system/version":
 		s.reply(w, http.StatusOK, map[string]any{"version": "sim-1.0.0"})
 		return
+	case path == "/version":
+		s.reply(w, http.StatusOK, map[string]any{"apiVersions": []string{"v1"}, "serverVersion": "1.2.0-sim", "schemaVersion": 36})
+		return
 	}
 
 	// Everything else needs the Bearer token.
 	if strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ") != APIKey {
 		s.fail(w, http.StatusUnauthorized, "unauthorized", "missing or invalid token")
+		return
+	}
+
+	if s.serveMedia(w, r, path) {
 		return
 	}
 
@@ -110,7 +129,7 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, cam := range s.cameras {
 			out = append(out, map[string]any{
 				"cameraId": cam.id, "name": cam.name, "enabled": true,
-				"recordMode": "continuous", "recordingExpected": true,
+				"recordMode": cam.mode(), "recordingExpected": cam.mode() != "never",
 				"recordingOk": cam.healthy, "liveOk": cam.healthy,
 				"coveragePercent":  cam.coverage,
 				"lastSegmentTs":    now - 9000,
@@ -154,8 +173,11 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, cam := range s.cameras {
 			out = append(out, map[string]any{
 				"id": cam.id, "name": cam.name, "enabled": true,
-				"recordMode": "continuous", "sortOrder": cam.sortOrder,
+				"recordMode": cam.mode(), "sortOrder": cam.sortOrder,
 				"retentionDays": 3, "motionDetection": true,
+				"online": cam.healthy, "recordingNow": cam.mode() != "never",
+				"recordHeight": 1080, "recordFps": 15, "vendor": "reolink",
+				"storageQuotaBytes": 0, "motionThreshold": 12,
 				// The real endpoint leaks these — the driver's whitelist
 				// must make sure they never travel further.
 				"rtspMainUrl": "rtsp://admin:SUPERSECRET@10.0.30." + cam.id[:2] + ":554/stream1",

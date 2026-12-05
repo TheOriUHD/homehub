@@ -8,10 +8,8 @@ import {
   Camera,
   ChevronDown,
   Copy,
-  HardDrive,
   KeyRound,
   Monitor,
-  Network,
   Play,
   Power,
   RotateCcw,
@@ -28,6 +26,7 @@ import {
   type TermSession,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { SHELL } from "@/lib/perms";
 import { SSHHostPicker } from "@/pages/ssh-hosts";
 import { useLiveInvalidate } from "@/lib/live";
 import { cn, formatBytes, formatDateTime, formatDuration } from "@/lib/utils";
@@ -82,6 +81,7 @@ export function PveGuestDetailPage() {
   const canControl = can(guestRes, "control");
   const canConfigure = can(guestRes, "configure");
   const canDelete = can(guestRes, "delete");
+  const canShell = can(guestRes, SHELL);
 
   const action = useMutation({
     mutationFn: async (a: PveGuestAction) =>
@@ -134,88 +134,79 @@ export function PveGuestDetailPage() {
     { key: "hardware", label: t("pve.guest.hardware"), show: true },
     { key: "snapshots", label: t("pve.guest.snapshots"), show: true },
     { key: "backup", label: t("pve.guest.backup"), show: canControl },
-    { key: "console", label: t("pve.guest.console"), show: canControl },
+    { key: "console", label: t("pve.guest.console"), show: canShell },
   ];
 
   return (
-    <div className="space-y-5">
-      <div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* The resource tree replaces this link from lg up, where it is always
             on screen; below that the tree sits behind a toggle, so keep it. */}
         <Link
           to="/pve/$instanceId/guests"
           params={{ instanceId }}
-          className="text-fg-subtle hover:text-fg mb-3 inline-flex items-center gap-1.5 text-[13px] transition-colors lg:hidden"
+          className="text-fg-muted hover:text-fg flex items-center gap-1 text-sm transition-colors lg:hidden"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           {t("pve.tabs.guests")}
         </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <span
-            className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold",
-              guest.kind === "qemu" ? "bg-accent-soft text-accent-soft-fg" : "bg-info-soft text-info-soft-fg",
-            )}
-          >
-            {guest.kind === "qemu" ? "VM" : "CT"}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-fg flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight">
-              {guest.name || `#${vmid}`}
-              <Badge tone={guestStatusTone[guest.status as keyof typeof guestStatusTone] ?? "neutral"}>
-                {guestStatusLabel(t, guest.status)}
-              </Badge>
-            </h1>
-            <p className="text-fg-muted text-sm">
-              {vmid} · {t("pve.guest.onNode", { node: guest.node })}
-            </p>
-            {guest.kind === "qemu" && <AgentSummary instanceId={instanceId} vmid={vmid} />}
-          </div>
-
-          {canControl && (
-            <div className="flex flex-wrap gap-1.5">
-              {!running ? (
-                <Button variant="primary" size="sm" loading={action.isPending} onClick={() => action.mutate("start")}>
-                  <Play className="size-3.5" /> {t("pve.actions.start")}
-                </Button>
-              ) : (
-                <>
-                  <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("shutdown")}>
-                    <Power className="size-3.5" /> {t("pve.actions.shutdown")}
-                  </Button>
-                  <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("reboot")}>
-                    <RotateCcw className="size-3.5" /> {t("pve.actions.reboot")}
-                  </Button>
-                  <Button variant="danger-ghost" size="sm" onClick={() => setConfirmStop(true)}>
-                    <Square className="size-3.5" /> {t("pve.actions.stop")}
-                  </Button>
-                </>
-              )}
-              <Button variant="secondary" size="sm" onClick={() => setMigrateOpen(true)}>
-                <ArrowRightLeft className="size-3.5" /> {t("pve.actions.migrate")}
-              </Button>
-              {canConfigure && (
-                <Button variant="secondary" size="sm" onClick={() => setCloneOpen(true)}>
-                  <Copy className="size-3.5" /> {t("pve.actions.clone")}
-                </Button>
-              )}
-              {canDelete && !running && (
-                <Button variant="danger-ghost" size="sm" onClick={() => setConfirmDelete(true)}>
-                  <Trash2 className="size-3.5" /> {t("pve.actions.delete")}
-                </Button>
-              )}
-            </div>
-          )}
+        <div className="min-w-0 flex-[1_1_16rem]">
+          <h2 className="text-fg flex flex-wrap items-center gap-2 text-base font-semibold">
+            <span className="min-w-0 truncate">{guest.name || `#${vmid}`}</span>
+            <Badge tone={guestStatusTone[guest.status as keyof typeof guestStatusTone] ?? "neutral"}>
+              {guestStatusLabel(t, guest.status)}
+            </Badge>
+          </h2>
+          <p className="text-fg-muted text-xs">
+            {guest.kind === "qemu" ? "VM" : "CT"} <span className="font-mono">{vmid}</span> ·{" "}
+            {t("pve.guest.onNode", { node: guest.node })}
+          </p>
+          {guest.kind === "qemu" && <AgentSummary instanceId={instanceId} vmid={vmid} />}
         </div>
+
+        {canControl && (
+          <div className="flex flex-wrap items-center gap-2">
+          {!running ? (
+              <Button variant="primary" size="sm" loading={action.isPending} onClick={() => action.mutate("start")}>
+                <Play className="size-4" /> {t("pve.actions.start")}
+              </Button>
+            ) : (
+              <>
+                <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("shutdown")}>
+                  <Power className="size-4" /> {t("pve.actions.shutdown")}
+                </Button>
+                <Button variant="secondary" size="sm" loading={action.isPending} onClick={() => action.mutate("reboot")}>
+                  <RotateCcw className="size-4" /> {t("pve.actions.reboot")}
+                </Button>
+                <Button variant="danger-ghost" size="sm" onClick={() => setConfirmStop(true)}>
+                  <Square className="size-4" /> {t("pve.actions.stop")}
+                </Button>
+              </>
+            )}
+            <Button variant="secondary" size="sm" onClick={() => setMigrateOpen(true)}>
+              <ArrowRightLeft className="size-4" /> {t("pve.actions.migrate")}
+            </Button>
+            {canConfigure && (
+              <Button variant="secondary" size="sm" onClick={() => setCloneOpen(true)}>
+                <Copy className="size-4" /> {t("pve.actions.clone")}
+              </Button>
+            )}
+            {canDelete && !running && (
+              <Button variant="danger-ghost" size="sm" onClick={() => setConfirmDelete(true)}>
+                <Trash2 className="size-4" /> {t("pve.actions.delete")}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
-      <nav className="border-edge flex gap-1 overflow-x-auto overflow-y-hidden border-b">
+      <nav className="border-edge no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b">
         {tabs.filter((entry) => entry.show).map((entry) => (
           <button
             key={entry.key}
             onClick={() => setTab(entry.key)}
             className={cn(
-              "-mb-px shrink-0 cursor-pointer border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
+              "-mb-px shrink-0 cursor-pointer border-b-2 px-3 py-2 text-sm font-medium transition-colors",
               tab === entry.key ? "border-accent text-fg" : "text-fg-muted hover:text-fg border-transparent",
             )}
           >
@@ -236,7 +227,7 @@ export function PveGuestDetailPage() {
       )}
       {tab === "snapshots" && <SnapshotsTab instanceId={instanceId} vmid={vmid} canControl={canControl} />}
       {tab === "backup" && canControl && <BackupTab instanceId={instanceId} vmid={vmid} />}
-      {tab === "console" && canControl && (
+      {tab === "console" && canShell && (
         <ConsoleTab instanceId={instanceId} vmid={vmid} kind={guest.kind} canConfigure={canConfigure} />
       )}
 
@@ -295,9 +286,9 @@ function AgentSummary({ instanceId, vmid }: { instanceId: string; vmid: number }
 
   if (!info.available) {
     return (
-      <p className="text-fg-subtle mt-1 text-xs">
+      <p className="text-fg-muted text-xs">
         {t("pve.guest.agentUnavailable")}
-        {info.reason ? ` — ${info.reason}` : ""}
+        {info.reason ? `: ${info.reason}` : ""}
       </p>
     );
   }
@@ -307,28 +298,23 @@ function AgentSummary({ instanceId, vmid }: { instanceId: string; vmid: number }
   const moreCount = ip ? addrs.length - 1 : addrs.length;
 
   return (
-    <div className="text-fg-muted mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+    <div className="text-fg-muted flex flex-wrap items-center gap-x-3 text-xs">
       {ip && (
-        <span className="inline-flex items-center gap-1.5">
-          <Network className="text-fg-subtle size-3.5" />
-          <code className="text-fg font-mono text-xs font-medium">{ip}</code>
-        </span>
+        <code className="text-fg font-mono text-xs font-medium">{ip}</code>
       )}
       {moreCount > 0 && (
         <Popover>
           <PopoverTrigger asChild>
-            <button className="text-fg-subtle hover:text-fg cursor-pointer text-xs underline-offset-2 hover:underline">
+            <button className="text-fg-muted hover:text-fg cursor-pointer text-xs underline-offset-2 hover:underline">
               {t("pve.guest.agentMoreIps", { count: moreCount })}
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-80">
-            <p className="text-fg-subtle mb-2 text-xs font-semibold tracking-wide uppercase">
-              {t("pve.guest.agentAddresses")}
-            </p>
+            <p className="text-fg-muted mb-2 text-xs">{t("pve.guest.agentAddresses")}</p>
             <ul className="space-y-1.5">
               {addrs.map(({ iface, addr }) => (
                 <li key={iface + addr.address} className="flex items-baseline justify-between gap-3 text-xs">
-                  <span className="text-fg-subtle shrink-0">{iface}</span>
+                  <span className="text-fg-muted shrink-0 font-mono">{iface}</span>
                   <code className="text-fg font-mono break-all">
                     {addr.address}
                     {addr.prefix != null ? `/${addr.prefix}` : ""}
@@ -340,7 +326,7 @@ function AgentSummary({ instanceId, vmid }: { instanceId: string; vmid: number }
         </Popover>
       )}
       {info.hostname && <span className="truncate">{info.hostname}</span>}
-      {info.os && <span className="text-fg-subtle max-w-72 truncate">{info.os}</span>}
+      {info.os && <span className="max-w-72 truncate">{info.os}</span>}
     </div>
   );
 }
@@ -365,7 +351,7 @@ function OverviewTab({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MiniStat label={t("pve.guest.cpuUsage")} value={guest.status === "running" ? `${Math.round(guest.cpu * 100)}% · ${guest.maxCpu} vCPU` : "—"} />
         <MiniStat
           label={t("pve.guest.memUsage")}
@@ -374,13 +360,13 @@ function OverviewTab({
         <MiniStat label={t("pve.guest.diskUsage")} value={formatBytes(guest.maxDiskBytes)} />
         <MiniStat label={t("pve.guest.uptime")} value={guest.status === "running" ? formatDuration(guest.uptimeSeconds) : "—"} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{t("pve.guest.chartCpu")}</p>
+          <p className="text-fg mb-2 text-base font-semibold">{t("pve.guest.chartCpu")}</p>
           <TimeSeriesChart points={cpu} kind="percent" height={150} />
         </Card>
         <Card className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{t("pve.guest.chartMem")}</p>
+          <p className="text-fg mb-2 text-base font-semibold">{t("pve.guest.chartMem")}</p>
           <TimeSeriesChart points={memUsed} capacity={memTotal} kind="bytes" height={150} />
         </Card>
       </div>
@@ -390,9 +376,9 @@ function OverviewTab({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <Card className="p-4">
-      <p className="text-fg-subtle text-xs font-semibold tracking-wide uppercase">{label}</p>
-      <p className="text-fg mt-1 truncate text-lg font-semibold">{value}</p>
+    <Card className="p-3">
+      <p className="text-fg-muted truncate text-xs">{label}</p>
+      <p className="text-fg mt-1 truncate text-base font-semibold tabular-nums">{value}</p>
     </Card>
   );
 }
@@ -671,7 +657,7 @@ function HardwareTab({
           </div>
           <MarkedField modified={isModified("onboot")}>
             <div className="flex items-center justify-between gap-3 py-1">
-              <span className="text-fg text-[13px] font-medium">{t("pve.guest.hwOnboot")}</span>
+              <span className="text-fg text-sm font-medium">{t("pve.guest.hwOnboot")}</span>
               <Switch
                 disabled={!canConfigure}
                 checked={current("onboot") === "1"}
@@ -683,7 +669,7 @@ function HardwareTab({
             <>
               <MarkedField modified={isModified("agent")}>
                 <div className="flex items-center justify-between gap-3 py-1">
-                  <span className="text-fg text-[13px] font-medium">{t("pve.guest.hwAgent")}</span>
+                  <span className="text-fg text-sm font-medium">{t("pve.guest.hwAgent")}</span>
                   <Switch
                     disabled={!canConfigure}
                     checked={agentEnabled(current("agent"))}
@@ -714,7 +700,7 @@ function HardwareTab({
         <CardHeader title={t("pve.guest.hwNetwork")} />
         <CardBody className="space-y-3">
           {netKeys.length === 0 && (
-            <p className="text-fg-subtle py-2 text-center text-[13px]">{t("pve.guest.hwNoNet")}</p>
+            <p className="text-fg-muted py-2 text-center text-sm">{t("pve.guest.hwNoNet")}</p>
           )}
           {netKeys.map((key) => (
             <NetDeviceRow
@@ -731,36 +717,41 @@ function HardwareTab({
       </Card>
 
       {/* Disks — read-only */}
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader title={t("pve.guest.hwDisks")} description={t("pve.guest.hwDisksHint")} />
         <CardBody className="px-0 py-0">
           {diskKeys.length === 0 ? (
-            <p className="text-fg-subtle px-5 py-4 text-center text-[13px]">{t("pve.guest.hwNoDisks")}</p>
+            <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("pve.guest.hwNoDisks")}</p>
           ) : (
-            <ul>
-              {diskKeys.map((key) => {
-                const disk = diskView(current(key));
-                return (
-                  <li key={key} className="border-edge flex flex-wrap items-center gap-3 border-b px-5 py-3 last:border-b-0">
-                    <HardDrive className="text-fg-subtle size-4 shrink-0" />
-                    <code className="bg-bg-subtle text-fg rounded px-1.5 py-0.5 font-mono text-xs font-semibold">{key}</code>
-                    <code className="text-fg-muted min-w-0 flex-1 truncate font-mono text-xs">{disk.volume}</code>
-                    {disk.size && <Badge tone="neutral">{disk.size}</Badge>}
-                    {disk.extras && (
-                      <span className="text-fg-subtle w-full pl-7 font-mono text-[11px] sm:w-auto sm:pl-0">
-                        {disk.extras}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <Table>
+              <THead>
+                <tr>
+                  <TH>{t("pve.guest.hardwareKey")}</TH>
+                  <TH>{t("pve.guest.hwVolume")}</TH>
+                  <TH className="text-right">{t("pve.guest.hwSize")}</TH>
+                  <TH>{t("pve.guest.hwOptions")}</TH>
+                </tr>
+              </THead>
+              <TBody>
+                {diskKeys.map((key) => {
+                  const disk = diskView(current(key));
+                  return (
+                    <TR key={key}>
+                      <TD className="text-fg font-mono text-xs font-medium">{key}</TD>
+                      <TD className="text-fg-muted font-mono text-xs break-all">{disk.volume}</TD>
+                      <TD className="text-fg-muted text-right whitespace-nowrap">{disk.size || "—"}</TD>
+                      <TD className="text-fg-muted font-mono text-xs break-all">{disk.extras || "—"}</TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
           )}
         </CardBody>
       </Card>
 
       {/* Everything else — raw values */}
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader title={t("pve.guest.hwOther")} description={t("pve.guest.hwOtherHint")} />
         <CardBody className="px-0 py-0">
           <Table>
@@ -782,7 +773,7 @@ function HardwareTab({
                   <TD>
                     {canConfigure ? (
                       <Input
-                        className="h-7.5 font-mono text-xs"
+                        className="font-mono text-xs"
                         value={current(key)}
                         onChange={(e) => setKey(key, e.target.value)}
                       />
@@ -796,7 +787,7 @@ function HardwareTab({
                 <TR>
                   <TD>
                     <Input
-                      className="h-7.5 font-mono text-xs"
+                      className="font-mono text-xs"
                       placeholder={t("pve.guest.hardwareAddKey")}
                       value={newKey}
                       onChange={(e) => setNewKey(e.target.value)}
@@ -805,7 +796,7 @@ function HardwareTab({
                   <TD>
                     {newKey.trim() && (
                       <Input
-                        className="h-7.5 font-mono text-xs"
+                        className="font-mono text-xs"
                         value={changes[newKey.trim()] ?? ""}
                         onChange={(e) => setKey(newKey.trim(), e.target.value)}
                       />
@@ -820,11 +811,8 @@ function HardwareTab({
 
       {/* Pending-changes bar */}
       {canConfigure && pending > 0 && (
-        <div className="bg-overlay border-edge sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 shadow-3">
-          <span className="text-fg flex items-center gap-2 text-sm font-medium">
-            <Badge tone="accent">{pending}</Badge>
-            {t("pve.guest.hwPending", { count: pending })}
-          </span>
+        <div className="bg-overlay border-edge shadow-overlay sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2">
+          <span className="text-fg text-sm font-medium">{t("pve.guest.hwPending", { count: pending })}</span>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={() => setChanges({})}>
               {t("pve.guest.hwDiscard")}
@@ -858,10 +846,10 @@ function HardwareTab({
               const before = orig(key);
               return (
                 <li key={key} className="text-xs">
-                  <code className="text-fg font-mono font-semibold">{key}</code>
+                  <code className="text-fg font-mono font-medium">{key}</code>
                   <div className="mt-1 space-y-0.5 pl-3">
                     <p>
-                      <code className={cn("text-fg-subtle font-mono break-all", before !== undefined && "line-through")}>
+                      <code className={cn("text-fg-muted font-mono break-all", before !== undefined && "line-through")}>
                         {before !== undefined && before !== "" ? before : t("pve.guest.hwUnset")}
                       </code>
                     </p>
@@ -910,10 +898,9 @@ function NetDeviceRow({
     onChange(netEdit(kind, raw, patch));
 
   return (
-    <div className={cn("rounded-lg border p-4 transition-colors", modified ? "border-accent" : "border-edge")}>
+    <div className={cn("rounded-lg border p-3 transition-colors", modified ? "border-accent" : "border-edge")}>
       <div className="mb-3 flex items-center gap-2">
-        <Network className="text-fg-subtle size-4" />
-        <code className="bg-bg-subtle text-fg rounded px-1.5 py-0.5 font-mono text-xs font-semibold">{keyName}</code>
+        <code className="text-fg font-mono text-xs font-medium">{keyName}</code>
         {modified && <Badge tone="accent">{t("pve.guest.hwModified")}</Badge>}
       </div>
       <div className={cn("grid gap-3 sm:grid-cols-2", kind === "qemu" ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
@@ -974,7 +961,7 @@ function NetDeviceRow({
         </Field>
       </div>
       {view.extras && (
-        <p className="text-fg-subtle mt-2.5 text-[11px]">
+        <p className="text-fg-muted mt-2 text-xs">
           {t("pve.guest.hwAlsoSet")} <code className="font-mono">{view.extras}</code>
         </p>
       )}
@@ -1053,13 +1040,13 @@ function SnapshotsTab({ instanceId, vmid, canControl }: { instanceId: string; vm
   });
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader
         title={t("pve.guest.snapshots")}
         actions={
           canControl ? (
             <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-              <Camera className="size-3.5" />
+              <Camera className="size-4" />
               {t("pve.guest.snapshotNew")}
             </Button>
           ) : undefined
@@ -1067,37 +1054,48 @@ function SnapshotsTab({ instanceId, vmid, canControl }: { instanceId: string; vm
       />
       <CardBody className="px-0 py-0">
         {snapshots.isLoading ? (
-          <p className="text-fg-subtle px-5 py-6 text-center text-[13px]">{t("common.loading")}</p>
+          <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("common.loading")}</p>
         ) : (snapshots.data ?? []).length === 0 ? (
-          <p className="text-fg-subtle px-5 py-8 text-center text-[13px]">{t("pve.guest.snapshotsEmpty")}</p>
+          <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("pve.guest.snapshotsEmpty")}</p>
         ) : (
-          <ul>
-            {snapshots.data!.map((snap) => (
-              <li key={snap.name} className="border-edge flex items-center gap-3 border-b px-5 py-3 last:border-b-0">
-                <Camera className="text-fg-subtle size-4 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-fg flex items-center gap-2 text-sm font-medium">
-                    {snap.name}
-                    {snap.vmstate && <Badge tone="accent">RAM</Badge>}
-                  </p>
-                  <p className="text-fg-subtle text-xs">
+          <Table>
+            <THead>
+              <tr>
+                <TH>{t("pve.guest.snapshotName")}</TH>
+                <TH>{t("pve.guest.snapshotCreated")}</TH>
+                <TH>{t("pve.guest.snapshotDescription")}</TH>
+                {canControl && <TH className="w-10" />}
+              </tr>
+            </THead>
+            <TBody>
+              {snapshots.data!.map((snap) => (
+                <TR key={snap.name}>
+                  <TD className="text-fg font-medium whitespace-nowrap">
+                    <span className="flex items-center gap-2">
+                      {snap.name}
+                      {snap.vmstate && <Badge>RAM</Badge>}
+                    </span>
+                  </TD>
+                  <TD className="text-fg-muted whitespace-nowrap">
                     {snap.snaptime ? formatDateTime(snap.snaptime) : "—"}
-                    {snap.description && ` · ${snap.description}`}
-                  </p>
-                </div>
-                {canControl && (
-                  <div className="flex gap-1.5">
-                    <Button size="sm" variant="secondary" onClick={() => setRollback(snap)}>
-                      {t("pve.guest.snapshotRollback")}
-                    </Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => setDeleting(snap)}>
-                      {t("common.delete")}
-                    </Button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+                  </TD>
+                  <TD className="text-fg-muted">{snap.description || "—"}</TD>
+                  {canControl && (
+                    <TD>
+                      <div className="flex justify-end gap-1">
+                        <Button size="sm" variant="secondary" onClick={() => setRollback(snap)}>
+                          {t("pve.guest.snapshotRollback")}
+                        </Button>
+                        <Button size="sm" variant="danger-ghost" onClick={() => setDeleting(snap)}>
+                          {t("common.delete")}
+                        </Button>
+                      </div>
+                    </TD>
+                  )}
+                </TR>
+              ))}
+            </TBody>
+          </Table>
         )}
       </CardBody>
 
@@ -1189,14 +1187,7 @@ function BackupTab({ instanceId, vmid }: { instanceId: string; vmid: number }) {
 
   return (
     <Card className="max-w-xl">
-      <CardHeader
-        title={
-          <span className="flex items-center gap-2">
-            <HardDrive className="text-fg-subtle size-4" />
-            {t("pve.actions.backupNow")}
-          </span>
-        }
-      />
+      <CardHeader title={t("pve.actions.backupNow")} />
       <CardBody className="space-y-4">
         <Field label={t("pve.guest.backupStorage")}>
           {() => (
@@ -1221,9 +1212,9 @@ function BackupTab({ instanceId, vmid }: { instanceId: string; vmid: number }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="snapshot">snapshot</SelectItem>
-                <SelectItem value="suspend">suspend</SelectItem>
-                <SelectItem value="stop">stop</SelectItem>
+                <SelectItem value="snapshot">{t("pve.guest.modeSnapshot")}</SelectItem>
+                <SelectItem value="suspend">{t("pve.guest.modeSuspend")}</SelectItem>
+                <SelectItem value="stop">{t("pve.guest.modeStop")}</SelectItem>
               </SelectContent>
             </Select>
           )}
@@ -1304,9 +1295,9 @@ function ConsoleTab({
       return data;
     };
     return (
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-fg-muted flex items-center gap-2 text-[13px] font-medium">
+          <p className="text-fg-muted flex items-center gap-2 text-sm font-medium">
             {session.mode === "vnc" ? <Monitor className="size-4" /> : <Terminal className="size-4" />}
             {label}
           </p>
@@ -1350,19 +1341,13 @@ function ConsoleTab({
   return (
     <div className="space-y-4">
       <Card>
-        <CardBody className="flex flex-col items-center gap-4 py-12 text-center">
-          <span className="bg-accent-soft text-accent-soft-fg flex size-12 items-center justify-center rounded-2xl">
-            {kind === "qemu" ? <Monitor className="size-6" /> : <Terminal className="size-6" />}
-          </span>
-          <div className="max-w-md">
-            <h3 className="text-fg text-[15px] font-semibold">
-              {kind === "qemu" ? t("pve.guest.consoleQemuTitle") : t("pve.guest.consoleLxcTitle")}
-            </h3>
-            <p className="text-fg-muted mt-1 text-[13px]">{t("pve.guest.consoleLead")}</p>
-          </div>
+        <CardHeader
+          title={kind === "qemu" ? t("pve.guest.consoleQemuTitle") : t("pve.guest.consoleLxcTitle")}
+          description={t("pve.guest.consoleLead")}
+        />
+        <CardBody className="flex flex-wrap items-center gap-2">
           <Button
             variant="primary"
-            size="lg"
             loading={open.isPending}
             onClick={() => open.mutate(kind === "lxc" ? "serial" : "vnc")}
           >
@@ -1370,12 +1355,9 @@ function ConsoleTab({
             {t("pve.guest.consoleConnect")}
           </Button>
           {kind === "qemu" && (
-            <button
-              className="text-fg-subtle hover:text-fg cursor-pointer text-[13px] underline-offset-2 transition-colors hover:underline"
-              onClick={() => open.mutate("serial")}
-            >
+            <Button variant="ghost" onClick={() => open.mutate("serial")}>
               {t("pve.guest.consoleSerialInstead")}
-            </button>
+            </Button>
           )}
         </CardBody>
       </Card>
@@ -1478,22 +1460,21 @@ function SshSection({
   return (
     <Card>
       <button
-        className="flex w-full cursor-pointer items-center gap-3 px-5 py-3.5 text-left"
+        className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left"
         aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
       >
-        <KeyRound className="text-fg-subtle size-4 shrink-0" />
         <span className="min-w-0 flex-1">
-          <span className="text-fg block text-sm font-medium">{t("pve.guest.sshSecondaryTitle")}</span>
-          <span className="text-fg-subtle block text-xs">{t("pve.guest.sshSecondaryHint")}</span>
+          <span className="text-fg block text-base font-semibold">{t("pve.guest.sshSecondaryTitle")}</span>
+          <span className="text-fg-muted block text-xs">{t("pve.guest.sshSecondaryHint")}</span>
         </span>
-        <ChevronDown className={cn("text-fg-subtle size-4 shrink-0 transition-transform", expanded && "rotate-180")} />
+        <ChevronDown className={cn("text-fg-muted size-4 shrink-0 transition-transform", expanded && "rotate-180")} />
       </button>
 
       {expanded && (
-        <div className="border-edge grid items-start gap-6 border-t px-5 py-4 lg:grid-cols-2">
+        <div className="border-edge grid items-start gap-4 border-t px-4 py-3 lg:grid-cols-2">
           <div className="space-y-4">
-            <p className="text-fg-muted text-[13px]">{t("pve.guest.sshIntro")}</p>
+            <p className="text-fg-muted text-sm">{t("pve.guest.sshIntro")}</p>
             {/* The registry is the default path — manual entry stays available
                 for one-off guests that don't warrant a saved host. */}
             <Field label={t("ssh.picker.label")} hint={t("ssh.picker.hint")}>
@@ -1564,17 +1545,17 @@ function SshSection({
 
           <div className="bg-bg-subtle rounded-lg">
             {cred.data ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-                <p className="text-fg-muted font-mono text-[13px]">
+              <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+                <p className="text-fg-muted font-mono text-xs break-all">
                   {cred.data.username}@{cred.data.host}:{cred.data.port}
                 </p>
                 <Button variant="secondary" loading={connect.isPending} onClick={() => connect.mutate()}>
-                  <KeyRound className="size-3.5" />
+                  <KeyRound className="size-4" />
                   {t("pve.guest.sshConnect")}
                 </Button>
               </div>
             ) : (
-              <EmptyState title={t("pve.guest.sshNotConfigured")} className="py-10" />
+              <EmptyState title={t("pve.guest.sshNotConfigured")} />
             )}
           </div>
         </div>

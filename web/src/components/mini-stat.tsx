@@ -4,7 +4,7 @@ import { Card } from "@/ui/card";
 
 /**
  * MiniStat is the compact dashboard tile shared by the module landing pages:
- * icon, uppercase label, big value, optional sub-text and severity tone.
+ * icon, label, value, optional sub-text and severity tone.
  */
 export function MiniStat({
   icon: Icon,
@@ -12,15 +12,17 @@ export function MiniStat({
   value,
   sub,
   tone,
+  className,
 }: {
   icon: LucideIcon;
   label: string;
   value: string | number;
   sub?: string;
   tone?: "danger" | "success" | "warning";
+  className?: string;
 }) {
   return (
-    <Card className="p-4">
+    <Card className={cn("p-3", className)}>
       <div className="flex items-center gap-2">
         <Icon
           className={cn(
@@ -32,11 +34,11 @@ export function MiniStat({
           )}
           aria-hidden
         />
-        <p className="text-fg-subtle truncate text-[11px] font-semibold tracking-wide uppercase">{label}</p>
+        <p className="text-fg-muted truncate text-xs">{label}</p>
       </div>
-      <p className="text-fg mt-1.5 truncate text-xl font-semibold tracking-tight tabular-nums">
+      <p className="text-fg mt-1 truncate text-base font-semibold tabular-nums">
         {value}
-        {sub && <span className="text-fg-subtle ml-1.5 text-[13px] font-normal">{sub}</span>}
+        {sub && <span className="text-fg-muted ml-1.5 text-xs font-normal">{sub}</span>}
       </p>
     </Card>
   );

@@ -2,14 +2,15 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { CalendarClock, Database, Share2 } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { api, unwrap, isApiError, type PveBackupJob, type PveStorage, type PveTask } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLiveInvalidate } from "@/lib/live";
+import { capacityBarClass } from "@/lib/capacity";
 import { cn, formatBytes, formatDateTime } from "@/lib/utils";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Badge, StatusDot, StatusText } from "@/ui/badge";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
@@ -78,31 +79,30 @@ export function PveStoragePage() {
   return (
     <div className="space-y-4">
       {nodes.map((node) => (
-        <Card key={node}>
-          <div className="border-edge flex items-center gap-2.5 border-b px-5 py-3">
-            <StatusDot
-              tone={
-                nodeStatus.get(node) === "online" ? "success" : nodeStatus.has(node) ? "danger" : "neutral"
-              }
-            />
-            <h2 className="text-fg text-sm font-semibold">{node}</h2>
-            <span className="text-fg-subtle text-xs">
-              {t("pve.storage.poolCount", { count: byNode.get(node)!.length })}
-            </span>
-          </div>
+        <Card key={node} className="overflow-hidden">
+          <CardHeader
+            title={
+              <span className="flex items-center gap-2">
+                <StatusDot
+                  tone={nodeStatus.get(node) === "online" ? "success" : nodeStatus.has(node) ? "danger" : "neutral"}
+                />
+                {node}
+              </span>
+            }
+            actions={
+              <span className="text-fg-muted text-xs">{t("pve.storage.poolCount", { count: byNode.get(node)!.length })}</span>
+            }
+          />
           <StorageTable pools={byNode.get(node)!} />
         </Card>
       ))}
 
       {shared.length > 0 && (
-        <Card>
-          <div className="border-edge flex items-center gap-2.5 border-b px-5 py-3">
-            <Share2 className="text-fg-subtle size-4" />
-            <h2 className="text-fg text-sm font-semibold">{t("pve.storage.sharedSection")}</h2>
-            <span className="text-fg-subtle text-xs">
-              {t("pve.storage.poolCount", { count: shared.length })}
-            </span>
-          </div>
+        <Card className="overflow-hidden">
+          <CardHeader
+            title={t("pve.storage.sharedSection")}
+            actions={<span className="text-fg-muted text-xs">{t("pve.storage.poolCount", { count: shared.length })}</span>}
+          />
           <StorageTable pools={shared.map((s) => s.pool)} sharedNodeCounts={new Map(shared.map((s) => [s.pool.storage, s.nodeCount]))} />
         </Card>
       )}
@@ -157,11 +157,10 @@ function StoragePoolRow({ pool, nodeCount }: { pool: PveStorage; nodeCount?: num
       className={cn("scroll-mt-6 transition-colors duration-300", focused && "bg-accent-soft/40")}
     >
       <TD>
-        <span className="text-fg flex items-center gap-2 font-medium">
-          <Database className="text-fg-subtle size-4" />
+        <span className="text-fg flex flex-wrap items-center gap-2 font-medium">
           {pool.storage}
           {nodeCount !== undefined && (
-            <Badge tone="info">
+            <Badge>
               {t("pve.storage.shared")}
               {nodeCount > 1 ? ` · ${t("pve.storage.sharedNodes", { count: nodeCount })}` : ""}
             </Badge>
@@ -170,15 +169,12 @@ function StoragePoolRow({ pool, nodeCount }: { pool: PveStorage; nodeCount?: num
         </span>
       </TD>
       <TD className="text-fg-muted hidden sm:table-cell">{pool.type}</TD>
-      <TD className="text-fg-subtle hidden max-w-44 truncate text-xs md:table-cell">{pool.content}</TD>
+      <TD className="text-fg-muted hidden max-w-44 truncate text-xs md:table-cell">{pool.content}</TD>
       <TD>
-        <div className="flex items-center gap-2.5">
-          <div className="bg-bg-subtle h-1.5 min-w-24 flex-1 overflow-hidden rounded-full">
+        <div className="flex items-center gap-2">
+          <div className="bg-bg-subtle h-1 min-w-16 flex-1 overflow-hidden rounded-sm">
             <div
-              className={cn(
-                "h-full rounded-full",
-                fraction > 0.9 ? "bg-danger" : fraction > 0.75 ? "bg-warning" : "bg-accent",
-              )}
+              className={cn("h-full rounded-sm", capacityBarClass(fraction * 100))}
               style={{ width: `${Math.min(fraction * 100, 100)}%` }}
             />
           </div>
@@ -217,9 +213,9 @@ export function PveTasksPage() {
 
   return (
     <>
-      <Card>
+      <Card className="overflow-hidden">
         {tasks.data!.length === 0 ? (
-          <p className="text-fg-subtle px-5 py-8 text-center text-[13px]">{t("pve.tasks.empty")}</p>
+          <p className="text-fg-muted px-4 py-4 text-center text-sm">{t("pve.tasks.empty")}</p>
         ) : (
           <Table>
             <THead>
@@ -237,17 +233,19 @@ export function PveTasksPage() {
                   <TD className="text-fg-muted whitespace-nowrap">{formatDateTime(task.startTime)}</TD>
                   <TD>
                     <code className="text-fg font-mono text-xs">{task.type}</code>
-                    {task.id && <span className="text-fg-subtle ml-1.5 text-xs">{task.id}</span>}
+                    {task.id && <span className="text-fg-muted ml-2 font-mono text-xs">{task.id}</span>}
                   </TD>
                   <TD className="text-fg-muted hidden sm:table-cell">{task.node}</TD>
-                  <TD className="text-fg-subtle hidden text-xs md:table-cell">{task.user}</TD>
+                  <TD className="text-fg-muted hidden text-xs md:table-cell">{task.user}</TD>
                   <TD>
                     {task.running ? (
-                      <Badge tone="info">{t("pve.tasks.running")}</Badge>
+                      <StatusText tone="info">{t("pve.tasks.running")}</StatusText>
                     ) : task.exitStatus === "OK" ? (
-                      <Badge tone="success">{t("pve.tasks.ok")}</Badge>
+                      <StatusText tone="success">{t("pve.tasks.ok")}</StatusText>
                     ) : (
-                      <Badge tone="danger">{task.exitStatus ?? "?"}</Badge>
+                      <StatusText tone="danger">
+                        <span className="block max-w-56 truncate">{task.exitStatus ?? "?"}</span>
+                      </StatusText>
                     )}
                   </TD>
                 </TR>
@@ -314,13 +312,13 @@ export function PveBackupsPage() {
   }
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader
         title={t("pve.backups.jobs")}
         actions={
           canConfigure ? (
             <Button variant="primary" size="sm" onClick={() => setEditing("new")}>
-              <CalendarClock className="size-3.5" />
+              <CalendarClock className="size-4" />
               {t("pve.backups.addJob")}
             </Button>
           ) : undefined
@@ -328,35 +326,44 @@ export function PveBackupsPage() {
       />
       <CardBody className="px-0 py-0">
         {jobs.data!.length === 0 ? (
-          <EmptyState
-            icon={CalendarClock}
-            title={t("pve.backups.empty.title")}
-            body={t("pve.backups.empty.body")}
-            className="py-10"
-          />
+          <EmptyState title={t("pve.backups.empty.title")} body={t("pve.backups.empty.body")} />
         ) : (
-          <ul>
-            {jobs.data!.map((job) => (
-              <li key={job.id} className="border-edge flex items-center gap-3 border-b px-5 py-3 last:border-b-0">
-                <CalendarClock className="text-fg-subtle size-4 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-fg flex items-center gap-2 text-sm font-medium">
-                    <code className="font-mono">{job.schedule}</code>
-                    <span className="text-fg-subtle">→ {job.storage}</span>
-                    {!job.enabled && <Badge tone="neutral">{t("common.disabled")}</Badge>}
-                  </p>
-                  <p className="text-fg-subtle text-xs">
-                    {job.vmids ? `VMIDs ${job.vmids}` : t("pve.backups.allGuests")} · {job.mode}
-                  </p>
-                </div>
-                {canConfigure && (
-                  <Button size="sm" variant="secondary" onClick={() => setEditing(job)}>
-                    {t("common.edit")}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <Table>
+            <THead>
+              <tr>
+                <TH>{t("pve.backups.schedule")}</TH>
+                <TH>{t("pve.backups.storage")}</TH>
+                <TH>{t("pve.backups.guests")}</TH>
+                <TH>{t("pve.guest.backupMode")}</TH>
+                <TH>{t("pve.guests.columns.status")}</TH>
+                {canConfigure && <TH className="w-10" />}
+              </tr>
+            </THead>
+            <TBody>
+              {jobs.data!.map((job) => (
+                <TR key={job.id}>
+                  <TD className="text-fg font-mono text-xs whitespace-nowrap">{job.schedule}</TD>
+                  <TD className="text-fg-muted">{job.storage}</TD>
+                  <TD className="text-fg-muted font-mono text-xs">
+                    {job.vmids || <span className="font-sans">{t("pve.backups.allGuests")}</span>}
+                  </TD>
+                  <TD className="text-fg-muted">{job.mode}</TD>
+                  <TD>
+                    <StatusText tone={job.enabled ? "success" : "neutral"}>
+                      {job.enabled ? t("common.enabled") : t("common.disabled")}
+                    </StatusText>
+                  </TD>
+                  {canConfigure && (
+                    <TD className="text-right">
+                      <Button size="sm" variant="secondary" onClick={() => setEditing(job)}>
+                        {t("common.edit")}
+                      </Button>
+                    </TD>
+                  )}
+                </TR>
+              ))}
+            </TBody>
+          </Table>
         )}
       </CardBody>
 
@@ -449,7 +456,7 @@ function BackupJobDialog({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("pve.backups.schedule")} hint={t("pve.backups.scheduleHint")}>
-              {(p) => <Input {...p} autoFocus className="font-mono text-[13px]" value={schedule} onChange={(e) => setSchedule(e.target.value)} />}
+              {(p) => <Input {...p} autoFocus className="font-mono text-xs" value={schedule} onChange={(e) => setSchedule(e.target.value)} />}
             </Field>
             <Field label={t("pve.backups.storage")}>
               {() => (
@@ -469,7 +476,7 @@ function BackupJobDialog({
             </Field>
           </div>
           <Field label={t("pve.backups.guests")} hint={t("pve.backups.guestsHint")}>
-            {(p) => <Input {...p} placeholder="101,102" className="font-mono text-[13px]" value={vmids} onChange={(e) => setVmids(e.target.value)} />}
+            {(p) => <Input {...p} placeholder="101,102" className="font-mono text-xs" value={vmids} onChange={(e) => setVmids(e.target.value)} />}
           </Field>
           <Field label={t("pve.guest.backupMode")}>
             {() => (
@@ -478,9 +485,9 @@ function BackupJobDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="snapshot">snapshot</SelectItem>
-                  <SelectItem value="suspend">suspend</SelectItem>
-                  <SelectItem value="stop">stop</SelectItem>
+                  <SelectItem value="snapshot">{t("pve.guest.modeSnapshot")}</SelectItem>
+                  <SelectItem value="suspend">{t("pve.guest.modeSuspend")}</SelectItem>
+                  <SelectItem value="stop">{t("pve.guest.modeStop")}</SelectItem>
                 </SelectContent>
               </Select>
             )}

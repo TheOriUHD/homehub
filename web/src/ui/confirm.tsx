@@ -77,7 +77,7 @@ export function ConfirmDialog({
             )}
           </Field>
         ) : error ? (
-          <p role="alert" className="text-danger text-[13px]">{error}</p>
+          <p role="alert" className="text-danger text-sm">{error}</p>
         ) : null}
       </DialogContent>
     </Dialog>

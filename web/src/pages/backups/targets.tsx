@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -12,6 +12,7 @@ import {
   Server,
   Trash2,
   XCircle,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -24,8 +25,8 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatBytes } from "@/lib/utils";
-import { Card } from "@/ui/card";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Card, CardHeader } from "@/ui/card";
+import { Badge, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Input, PasswordInput } from "@/ui/input";
 import { Field } from "@/ui/field";
@@ -34,6 +35,7 @@ import { Dialog, DialogContent } from "@/ui/dialog";
 import { ConfirmDialog } from "@/ui/confirm";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { Tooltip } from "@/ui/tooltip";
 import { useToast } from "@/ui/toast";
 import { BACKUPS_RES } from "./shared";
@@ -144,188 +146,213 @@ export function TargetsSection({ targets }: { targets: UseQueryResult<BackupTarg
   });
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-fg text-[15px] font-semibold">{t("backups.targets.title")}</h2>
-          <p className="text-fg-muted mt-0.5 text-[13px]">{t("backups.targets.intro")}</p>
-        </div>
-        {canConfigure && (
-          <Button
-            variant="primary"
-            onClick={() => {
-              setEditing(null);
-              setEditorOpen(true);
-            }}
-          >
-            {t("backups.targets.add")}
-          </Button>
-        )}
-      </div>
+    <Card className="overflow-hidden">
+      <CardHeader
+        title={t("backups.targets.title")}
+        description={t("backups.targets.intro")}
+        actions={
+          canConfigure && (targets.data ?? []).length > 0 ? (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setEditing(null);
+                setEditorOpen(true);
+              }}
+            >
+              {t("backups.targets.add")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {targets.isLoading ? (
-        <SkeletonRows rows={3} />
+        <SkeletonRows rows={3} className="p-4" />
       ) : targets.isError ? (
-        <Card>
-          <ErrorState error={targets.error} onRetry={() => void targets.refetch()} />
-        </Card>
+        <ErrorState error={targets.error} onRetry={() => void targets.refetch()} />
       ) : (targets.data ?? []).length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={DatabaseBackup}
-            title={t("backups.targets.empty.title")}
-            body={t("backups.targets.empty.body")}
-            action={
-              canConfigure ? (
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    setEditing(null);
-                    setEditorOpen(true);
-                  }}
-                >
-                  {t("backups.targets.add")}
-                </Button>
-              ) : undefined
-            }
-          />
-        </Card>
+        <EmptyState
+          icon={DatabaseBackup}
+          title={t("backups.targets.empty.title")}
+          action={
+            canConfigure ? (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setEditing(null);
+                  setEditorOpen(true);
+                }}
+              >
+                {t("backups.targets.add")}
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {targets.data!.map((target) => {
-            const Icon = targetTypeIcon[target.type];
-            const result = testResults[target.id];
-            const testing = test.isPending && test.variables === target.id;
-            const running = runNow.isPending && runNow.variables === target.id;
-            const cap = target.capacity;
-            const hasCapacity =
-              cap != null && !cap.unknown && cap.totalBytes != null && cap.freeBytes != null && cap.totalBytes > 0;
-            const usedFraction = hasCapacity ? (cap.totalBytes! - cap.freeBytes!) / cap.totalBytes! : 0;
-            return (
-              <Card key={target.id} className="flex flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <Icon className="text-fg-subtle mt-0.5 size-4.5 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-fg flex items-center gap-2 text-sm font-semibold">
-                        <span className="truncate">{target.name}</span>
-                        <StatusDot tone={statusTone[target.status]} />
-                      </p>
-                      <p className="text-fg-subtle mt-0.5 text-xs">
-                        {t(`backups.targets.types.${target.type}`)} ·{" "}
-                        {t(`backups.targets.status.${target.status}`)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    {canConfigure && (
-                      <Tooltip label={t("common.edit")}>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={t("common.edit")}
-                          onClick={() => {
-                            setEditing(target);
-                            setEditorOpen(true);
-                          }}
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                      </Tooltip>
-                    )}
-                    {canDelete && (
-                      <Tooltip label={t("common.delete")}>
-                        <Button
-                          size="icon"
-                          variant="danger-ghost"
-                          aria-label={t("common.delete")}
-                          onClick={() => setDeleting(target)}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </Tooltip>
-                    )}
-                  </div>
-                </div>
-
-                {target.status === "error" && target.statusMessage && (
-                  <p className="text-danger-soft-fg bg-danger-soft mt-3 rounded-md px-3 py-2 text-[13px]">
-                    {target.statusMessage}
-                  </p>
-                )}
-
-                {hasCapacity && (
-                  <div className="mt-3">
-                    <div className="bg-bg-subtle h-1.5 overflow-hidden rounded-full">
-                      <div
-                        className={cn(
-                          "h-full rounded-full",
-                          usedFraction > 0.9 ? "bg-danger" : usedFraction > 0.75 ? "bg-warning" : "bg-accent",
+        <Table>
+          <THead>
+            <TR>
+              <TH>{t("common.name")}</TH>
+              <TH>{t("backups.targets.col.type")}</TH>
+              <TH>{t("backups.targets.col.status")}</TH>
+              <TH>{t("backups.targets.col.capacity")}</TH>
+              <TH>{t("backups.targets.col.retention")}</TH>
+              <TH aria-label={t("common.actions")} />
+            </TR>
+          </THead>
+          <TBody>
+            {targets.data!.map((target) => {
+              const result = testResults[target.id];
+              const testing = test.isPending && test.variables === target.id;
+              const running = runNow.isPending && runNow.variables === target.id;
+              const cap = target.capacity;
+              const hasCapacity =
+                cap != null && !cap.unknown && cap.totalBytes != null && cap.freeBytes != null && cap.totalBytes > 0;
+              const usedFraction = hasCapacity ? (cap.totalBytes! - cap.freeBytes!) / cap.totalBytes! : 0;
+              const message = result
+                ? result.message || (result.ok ? t("backups.targets.testOk") : t("backups.targets.testFailed"))
+                : target.status === "error"
+                  ? target.statusMessage
+                  : null;
+              return (
+                <Fragment key={target.id}>
+                  <TR>
+                    <TD>
+                      <div className="text-fg flex items-center gap-2 font-medium whitespace-nowrap">
+                        <span className="max-w-48 truncate" title={target.name}>
+                          {target.name}
+                        </span>
+                        {target.encrypt && <Badge tone="info">{t("backups.targets.encryptedBadge")}</Badge>}
+                      </div>
+                    </TD>
+                    <TD className="text-fg-muted whitespace-nowrap">{t(`backups.targets.types.${target.type}`)}</TD>
+                    <TD>
+                      {target.enabled ? (
+                        <StatusText tone={statusTone[target.status]}>{t(`backups.targets.status.${target.status}`)}</StatusText>
+                      ) : (
+                        <StatusText tone="neutral">{t("backups.targets.disabledBadge")}</StatusText>
+                      )}
+                    </TD>
+                    <TD>
+                      {hasCapacity ? (
+                        <div className="flex items-center gap-2">
+                          <div className="bg-bg-subtle h-1.5 w-20 shrink-0 overflow-hidden rounded-sm">
+                            <div
+                              className={cn(
+                                "h-full rounded-sm",
+                                usedFraction > 0.9 ? "bg-danger" : usedFraction > 0.75 ? "bg-warning" : "bg-accent",
+                              )}
+                              style={{ width: `${Math.min(Math.max(usedFraction, 0) * 100, 100)}%` }}
+                            />
+                          </div>
+                          <span className="text-fg-muted text-xs whitespace-nowrap">
+                            {t("backups.targets.capacityFree", {
+                              free: formatBytes(cap.freeBytes!),
+                              total: formatBytes(cap.totalBytes!),
+                            })}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </TD>
+                    <TD className="text-fg-muted whitespace-nowrap">
+                      {t("backups.targets.retentionBadge", { days: target.retentionDays })}
+                    </TD>
+                    <TD>
+                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                        {canControl && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={!target.enabled}
+                            loading={running}
+                            onClick={() => runNow.mutate(target.id)}
+                          >
+                            <Play className="size-4" />
+                            {t("backups.targets.runNow")}
+                          </Button>
                         )}
-                        style={{ width: `${Math.min(Math.max(usedFraction, 0) * 100, 100)}%` }}
-                      />
-                    </div>
-                    <p className="text-fg-subtle mt-1 text-xs">
-                      {t("backups.targets.capacityFree", {
-                        free: formatBytes(cap.freeBytes!),
-                        total: formatBytes(cap.totalBytes!),
-                      })}
-                    </p>
-                  </div>
-                )}
-
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <Badge tone="neutral">
-                    {t("backups.targets.retentionBadge", { days: target.retentionDays })}
-                  </Badge>
-                  {target.encrypt && <Badge tone="info">{t("backups.targets.encryptedBadge")}</Badge>}
-                  {!target.enabled && <Badge tone="neutral">{t("backups.targets.disabledBadge")}</Badge>}
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {canConfigure && (
-                    <Button size="sm" variant="secondary" loading={testing} onClick={() => test.mutate(target.id)}>
-                      {t("backups.targets.test")}
-                    </Button>
+                        {canConfigure && (
+                          <Tooltip label={t("backups.targets.test")}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={t("backups.targets.test")}
+                              loading={testing}
+                              onClick={() => test.mutate(target.id)}
+                            >
+                              {!testing && <Zap className="size-4" />}
+                            </Button>
+                          </Tooltip>
+                        )}
+                        <Tooltip label={t("backups.targets.browse")}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t("backups.targets.browse")}
+                            onClick={() => setBrowsing(target)}
+                          >
+                            <Archive className="size-4" />
+                          </Button>
+                        </Tooltip>
+                        {canConfigure && (
+                          <Tooltip label={t("common.edit")}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={t("common.edit")}
+                              onClick={() => {
+                                setEditing(target);
+                                setEditorOpen(true);
+                              }}
+                            >
+                              <Pencil className="size-4" />
+                            </Button>
+                          </Tooltip>
+                        )}
+                        {canDelete && (
+                          <Tooltip label={t("common.delete")}>
+                            <Button
+                              size="sm"
+                              variant="danger-ghost"
+                              aria-label={t("common.delete")}
+                              onClick={() => setDeleting(target)}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </Tooltip>
+                        )}
+                      </div>
+                    </TD>
+                  </TR>
+                  {message && (
+                    <TR>
+                      <TD
+                        colSpan={6}
+                        role="status"
+                        className={cn(
+                          "text-xs",
+                          result?.ok ? "text-success-soft-fg bg-success-soft" : "text-danger-soft-fg bg-danger-soft",
+                        )}
+                      >
+                        <span className="flex items-center gap-2">
+                          {result?.ok ? (
+                            <CheckCircle2 className="size-4 shrink-0" />
+                          ) : (
+                            <XCircle className="size-4 shrink-0" />
+                          )}
+                          {message}
+                        </span>
+                      </TD>
+                    </TR>
                   )}
-                  {canControl && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={!target.enabled}
-                      loading={running}
-                      onClick={() => runNow.mutate(target.id)}
-                    >
-                      <Play className="size-3.5" />
-                      {t("backups.targets.runNow")}
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" onClick={() => setBrowsing(target)}>
-                    <Archive className="size-3.5" />
-                    {t("backups.targets.browse")}
-                  </Button>
-                </div>
-
-                {result && (
-                  <p
-                    className={cn(
-                      "mt-2 flex items-center gap-1.5 text-[13px]",
-                      result.ok ? "text-success-soft-fg" : "text-danger-soft-fg",
-                    )}
-                    role="status"
-                  >
-                    {result.ok ? (
-                      <CheckCircle2 className="size-3.5 shrink-0" />
-                    ) : (
-                      <XCircle className="size-3.5 shrink-0" />
-                    )}
-                    {result.message || (result.ok ? t("backups.targets.testOk") : t("backups.targets.testFailed"))}
-                  </p>
-                )}
-              </Card>
-            );
-          })}
-        </div>
+                </Fragment>
+              );
+            })}
+          </TBody>
+        </Table>
       )}
 
       <TargetEditor open={editorOpen} onOpenChange={setEditorOpen} target={editing} />
@@ -341,7 +368,7 @@ export function TargetsSection({ targets }: { targets: UseQueryResult<BackupTarg
         loading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id)}
       />
-    </section>
+    </Card>
   );
 }
 
@@ -517,13 +544,13 @@ function TargetEditor({
                     setValues({});
                     setTestResult(null);
                   }}
-                  className="border-edge hover:border-accent hover:bg-accent-soft/30 cursor-pointer rounded-lg border p-3.5 text-left transition-colors"
+                  className="border-edge hover:bg-surface-hover cursor-pointer rounded-lg border p-3 text-left transition-colors"
                 >
-                  <p className="text-fg flex items-center gap-2 text-sm font-semibold">
+                  <p className="text-fg flex items-center gap-2 text-sm font-medium">
                     <Icon className="text-fg-subtle size-4 shrink-0" />
                     {t(`backups.targets.types.${option}`)}
                   </p>
-                  <p className="text-fg-subtle mt-1 text-[13px]">
+                  <p className="text-fg-muted text-xs">
                     {t(`backups.targets.typeDescriptions.${option}`)}
                   </p>
                 </button>
@@ -573,7 +600,7 @@ function TargetEditor({
                         {...p}
                         type={spec.numeric ? "number" : "text"}
                         placeholder={spec.placeholder}
-                        className={spec.mono ? "font-mono text-[13px]" : undefined}
+                        className={spec.mono ? "font-mono text-sm" : undefined}
                         value={values[spec.key] ?? ""}
                         onChange={onChange}
                       />
@@ -619,7 +646,7 @@ function TargetEditor({
               <div
                 role="status"
                 className={cn(
-                  "rounded-md px-3 py-2.5 text-[13px]",
+                  "rounded-md px-3 py-2 text-sm",
                   testResult.ok
                     ? "bg-success-soft text-success-soft-fg"
                     : "bg-danger-soft text-danger-soft-fg",
@@ -630,7 +657,7 @@ function TargetEditor({
               </div>
             )}
             {!target && !testResult && (
-              <p className="text-fg-subtle text-[13px]">{t("backups.targets.testFirst")}</p>
+              <p className="text-fg-muted text-xs">{t("backups.targets.testFirst")}</p>
             )}
           </div>
         )}

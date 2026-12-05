@@ -18,5 +18,12 @@ companion/dist/
 companion/**/.gradle/
 /homehub
 
-# built caddy-reader artifacts (make build-helper)
-/helper/dist/
+# Private: kept on this machine, never published. The public snapshot is built
+# by .publish/export.sh, which also replaces this network's addresses, domain
+# and names with neutral ones.
+/.publish/
+/docs/handoff-*.md
+/SECURITY-AUDIT.md
+/references/
+/.claude/
+*_live_test.go

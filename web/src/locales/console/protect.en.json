@@ -1,0 +1,196 @@
+{
+  "live": "LIVE",
+  "loading": "Loading",
+  "ongoing": "Live",
+  "apply": "Apply",
+  "cancel": "Cancel",
+  "clearFilters": "Clear Filters",
+  "status": {
+    "pending": "Pending",
+    "connecting": "Connecting",
+    "connected": "Running",
+    "degraded": "Degraded",
+    "unreachable": "Unreachable",
+    "disabled": "Disabled"
+  },
+  "modes": {
+    "continuous": "Continuous",
+    "scheduled": "Scheduled",
+    "motion": "Motion",
+    "never": "Live Only"
+  },
+  "kind": {
+    "person": "Person",
+    "vehicle": "Vehicle",
+    "animal": "Animal",
+    "package": "Package",
+    "motion": "Motion",
+    "audio": "Audio",
+    "allTypes": "All Types"
+  },
+  "time": {
+    "minutesAgo_one": "{{count}} Minute Ago",
+    "minutesAgo_other": "{{count}} Minutes Ago",
+    "today": "Today, {{time}}",
+    "yesterday": "Yesterday, {{time}}"
+  },
+  "errors": {
+    "generic": "Aperture did not answer. Try again in a moment.",
+    "overview": "Aperture could not be reached"
+  },
+  "noNvr": {
+    "title": "No NVR connected",
+    "body": "Connect Aperture as a system to see your cameras here.",
+    "link": "Open Systems"
+  },
+  "tile": {
+    "connecting": "Connecting",
+    "disabled": "Disabled",
+    "offline": "Offline",
+    "noSignal": "No signal"
+  },
+  "overview": {
+    "oldest": "Oldest Continuous Recording",
+    "aperture": "Aperture",
+    "version": "Aperture {{version}}",
+    "devices": "Devices ({{count}})",
+    "online_one": "{{count}} online",
+    "online_other": "{{count}} online",
+    "recording": "Recording",
+    "notRecording_one": "{{count}} camera not recording",
+    "notRecording_other": "{{count}} cameras not recording",
+    "bitrate": "Real-time Bitrate",
+    "currentBitrate": "Current Bitrate",
+    "bitrateHint": "What every camera sends to Aperture together, per minute over the last 30 minutes.",
+    "gathering": "Gathering data",
+    "recent": "Recent Detections",
+    "noDetections": "No detections in the last two days."
+  },
+  "wall": {
+    "allCameras": "All Cameras",
+    "customView": "Custom View",
+    "chooseCameras": "Choose Cameras",
+    "noCameras": "No cameras in Aperture yet",
+    "hideOverview": "Hide overview",
+    "showOverview": "Show overview",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "quality": "Stream quality: {{quality}}",
+    "qualityAuto": "Auto (low-resolution stream)",
+    "qualityHigh": "High (full resolution)",
+    "playback": "Playback",
+    "snapshot": "Snapshot",
+    "recording": "Recording",
+    "notRecording": "Not recording",
+    "notRecordingHint": "This camera should be recording but is not."
+  },
+  "detections": {
+    "camera": "Camera",
+    "allCameras": "All Cameras",
+    "grade": {
+      "smart": "Smart",
+      "basic": "Basic",
+      "all": "All"
+    },
+    "threshold": "Confidence Threshold",
+    "results_one": "{{count}} Result",
+    "results_other": "{{count}} Results",
+    "resultsMore": "{{count}}+ Results",
+    "overlay": "Overlay Labels",
+    "overlays": {
+      "camera": "Camera",
+      "time": "Time",
+      "type": "Type",
+      "confidence": "Confidence"
+    },
+    "emptyTitle": "No detections",
+    "emptyBody": "Nothing matches these filters in this time range."
+  },
+  "devices": {
+    "type": "Device Type",
+    "status": "Status",
+    "mode": "Recording Mode",
+    "kinds": {
+      "console": "NVR",
+      "camera": "Camera"
+    },
+    "statuses": {
+      "online": "Online",
+      "offline": "Offline",
+      "disabled": "Disabled"
+    },
+    "cols": {
+      "type": "Type",
+      "name": "Name",
+      "status": "Status",
+      "model": "Model",
+      "lastEvent": "Last Event",
+      "resolution": "Recording Resolution",
+      "mode": "Recording Mode"
+    },
+    "native": "Native",
+    "noEvents": "None in 30 days",
+    "empty": "No devices match these filters"
+  },
+  "timeline": {
+    "jumpToEvent": "Jump to this event"
+  },
+  "player": {
+    "noHls": "This browser cannot play recorded video.",
+    "forbidden": "Aperture refused the recording. HomeHub's token needs the media:read scope.",
+    "failed": "Playback failed: {{detail}}",
+    "unplayable": "The browser cannot play this footage: the camera uses a format browsers refuse ({{codec}})."
+  },
+  "playback": {
+    "goLive": "Go Live",
+    "showEvents": "Show the events panel",
+    "hideEvents": "Hide the events panel",
+    "zoom": "Timeline zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "pickDay": "Pick a day",
+    "speed": "Playback speed",
+    "prevEvent": "Previous event",
+    "nextEvent": "Next event",
+    "back10": "Back 10 seconds",
+    "forward10": "Forward 10 seconds",
+    "play": "Play",
+    "pause": "Pause",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "fullscreen": "Fullscreen",
+    "liveOnly": "This camera is live only: Aperture does not record it, so there is no footage to play back.",
+    "liveOnlyShort": "Live only",
+    "noFootageDay": "No recordings for this camera on this day.",
+    "noMatch": "No cameras match",
+    "eventKind": "Event kind",
+    "objectType": "Object type",
+    "eventCount_one": "{{count}} event",
+    "eventCount_other": "{{count}} events",
+    "noEvents": "Nothing matches this filter for the day."
+  },
+  "panel": {
+    "overview": "Overview",
+    "yes": "Yes",
+    "no": "No",
+    "connection": "Connection",
+    "recordingNow": "Recording Now",
+    "fps": "FPS",
+    "retention": "Retention",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "motion": "Motion Detection",
+    "audio": "Audio Detection",
+    "lastMotion": "Last Motion",
+    "manage": "Manage in Aperture",
+    "watchLive": "Watch live",
+    "connectedTo": "Connected to {{name}}",
+    "playback": "Playback",
+    "detections": "Detections",
+    "version": "Version",
+    "storage": "Storage",
+    "cameras": "Cameras",
+    "camerasOnline": "{{online}} of {{total}} online",
+    "openAperture": "Open Aperture"
+  }
+}

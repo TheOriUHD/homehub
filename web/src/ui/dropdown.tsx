@@ -21,8 +21,8 @@ export function DropdownContent({
       <DropdownPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          "bg-overlay border-edge z-[70] min-w-44 rounded-lg border p-1 shadow-2",
-          "animate-[hh-pop-in_140ms_var(--ease-out-quick)]",
+          "bg-overlay border-edge shadow-overlay z-[70] min-w-44 rounded-xl border p-1",
+          "animate-[hh-pop-in_120ms_var(--ease-out-quick)]",
           className,
         )}
         {...props}
@@ -39,7 +39,7 @@ export function DropdownItem({
   return (
     <DropdownPrimitive.Item
       className={cn(
-        "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none select-none",
+        "flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm outline-none select-none",
         destructive
           ? "text-danger data-highlighted:bg-danger-soft"
           : "text-fg data-highlighted:bg-surface-hover",
@@ -64,7 +64,7 @@ export function DropdownSubTrigger({
   return (
     <DropdownPrimitive.SubTrigger
       className={cn(
-        "text-fg flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none select-none",
+        "text-fg flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm outline-none select-none",
         "data-highlighted:bg-surface-hover data-[state=open]:bg-surface-hover",
         "data-disabled:pointer-events-none data-disabled:opacity-50",
         className,
@@ -83,8 +83,8 @@ export function DropdownSubContent({
       <DropdownPrimitive.SubContent
         sideOffset={4}
         className={cn(
-          "bg-overlay border-edge z-[70] min-w-44 rounded-lg border p-1 shadow-2",
-          "animate-[hh-pop-in_140ms_var(--ease-out-quick)]",
+          "bg-overlay border-edge shadow-overlay z-[70] min-w-44 rounded-xl border p-1",
+          "animate-[hh-pop-in_120ms_var(--ease-out-quick)]",
           className,
         )}
         {...props}
@@ -96,7 +96,7 @@ export function DropdownSubContent({
 export function DropdownLabel({ className, ...props }: ComponentPropsWithoutRef<typeof DropdownPrimitive.Label>) {
   return (
     <DropdownPrimitive.Label
-      className={cn("text-fg-subtle px-2.5 py-1.5 text-xs font-medium", className)}
+      className={cn("text-fg-subtle px-2 py-1 text-xs font-medium", className)}
       {...props}
     />
   );

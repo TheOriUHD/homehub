@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Ban, Clock, Globe, ListFilter, MonitorSmartphone, Server, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Ban, Clock, Globe, ListFilter, MonitorSmartphone, Percent, Server, ShieldCheck } from "lucide-react";
 import { api, unwrap, isApiError, type DnsBlocking, type DnsInstance, type DnsTopItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMetricSeries } from "@/lib/metrics";
@@ -11,6 +11,7 @@ import { Button } from "@/ui/button";
 import { ErrorState } from "@/ui/states";
 import { Skeleton } from "@/ui/skeleton";
 import { useToast } from "@/ui/toast";
+import { MiniStat } from "@/components/mini-stat";
 import { TimeSeriesChart } from "@/components/time-series-chart";
 import { MultiSeriesChart } from "@/components/multi-series-chart";
 import { statusTone } from "@/lib/systems";
@@ -32,11 +33,11 @@ export function DnsOverviewPage() {
 
   if (instances.isLoading) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <Card key={i} className="p-5">
+          <Card key={i} className="p-3">
             <Skeleton className="h-4 w-24" />
-            <Skeleton className="mt-3 h-7 w-32" />
+            <Skeleton className="mt-2 h-7 w-32 max-w-full" />
           </Card>
         ))}
       </div>
@@ -60,15 +61,16 @@ export function DnsOverviewPage() {
   const online = list.filter((i) => i.status === "connected").length;
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label={t("dns.overview.queriesToday")} value={totalQueries.toLocaleString()} />
-        <StatTile label={t("dns.overview.blockedToday")} value={totalBlocked.toLocaleString()} />
-        <StatTile
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MiniStat icon={Globe} label={t("dns.overview.queriesToday")} value={totalQueries.toLocaleString()} />
+        <MiniStat icon={Ban} label={t("dns.overview.blockedToday")} value={totalBlocked.toLocaleString()} />
+        <MiniStat
+          icon={Percent}
           label={t("dns.overview.blockedPct")}
           value={totalQueries > 0 ? formatPct(totalBlocked / totalQueries) : "—"}
         />
-        <StatTile label={t("dns.overview.instancesOnline")} value={`${online}/${list.length}`} />
+        <MiniStat icon={Server} label={t("dns.overview.instancesOnline")} value={`${online}/${list.length}`} />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -118,21 +120,23 @@ function SingleInstanceDashboard({ instance }: { instance: DnsInstance }) {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Identity + blocking controls */}
-      <div className="flex flex-wrap items-center gap-3">
-        <StatusDot tone={statusTone[instance.status]} pulse={instance.status !== "connected"} />
-        <h2 className="text-fg text-lg font-semibold tracking-tight">{instance.name}</h2>
-        <Badge tone="neutral">{dnsTypeLabel[instance.type]}</Badge>
-        {stats?.version && <span className="text-fg-subtle text-[12.5px]">{stats.version}</span>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <StatusDot tone={statusTone[instance.status]} />
+        <h2 className="text-fg text-base font-semibold">{instance.name}</h2>
+        <span className="text-fg-muted text-xs">
+          {dnsTypeLabel[instance.type]}
+          {stats?.version && ` ${stats.version}`}
+        </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {stats && <BlockingControls instance={instance} compact />}
+          {stats && <BlockingControls instance={instance} />}
           <OpenSystemLink instanceId={instance.id} />
         </div>
       </div>
 
       {instance.status !== "connected" && instance.statusMessage && (
-        <div className="bg-danger-soft text-danger-soft-fg flex items-start gap-2.5 rounded-lg px-4 py-3 text-[13px]" role="alert">
+        <div className="bg-danger-soft text-danger-soft-fg flex items-start gap-2 rounded-lg px-4 py-3 text-sm" role="alert">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           {instance.statusMessage}
         </div>
@@ -140,25 +144,25 @@ function SingleInstanceDashboard({ instance }: { instance: DnsInstance }) {
 
       {/* Stat tiles */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <IconTile icon={Globe} label={t("dns.overview.queriesToday")} value={(stats?.queriesToday ?? 0).toLocaleString()} />
-        <IconTile
+        <MiniStat icon={Globe} label={t("dns.overview.queriesToday")} value={(stats?.queriesToday ?? 0).toLocaleString()} />
+        <MiniStat
           icon={Ban}
           label={t("dns.overview.blockedToday")}
           value={(stats?.blockedToday ?? 0).toLocaleString()}
           sub={stats && stats.queriesToday > 0 ? formatPct(stats.blockedToday / stats.queriesToday) : undefined}
           tone="danger"
         />
-        <IconTile icon={MonitorSmartphone} label={t("dns.overview.clients")} value={(stats?.clientsSeen ?? 0).toLocaleString()} />
-        <IconTile icon={ListFilter} label={t("dns.overview.rules")} value={(stats?.domainsOnLists ?? 0).toLocaleString()} />
-        <IconTile
+        <MiniStat icon={MonitorSmartphone} label={t("dns.overview.clients")} value={(stats?.clientsSeen ?? 0).toLocaleString()} />
+        <MiniStat icon={ListFilter} label={t("dns.overview.rules")} value={(stats?.domainsOnLists ?? 0).toLocaleString()} />
+        <MiniStat
           icon={Clock}
           label={t("dns.overview.avgResponse")}
           value={ov?.avgProcessingMs != null ? `${ov.avgProcessingMs.toFixed(1)} ms` : "—"}
         />
-        <IconTile
+        <MiniStat
           icon={ShieldCheck}
           label={t("dns.blocking.title")}
-          value={stats?.enabled ? t("dns.blocking.active") : t("dns.blocking.disabled")}
+          value={stats?.enabled ? t("common.enabled") : t("common.disabled")}
           tone={stats?.enabled ? "success" : "warning"}
         />
       </div>
@@ -171,7 +175,7 @@ function SingleInstanceDashboard({ instance }: { instance: DnsInstance }) {
             {history.length > 1 ? (
               <MultiSeriesChart series={historySeries} height={220} />
             ) : (
-              <p className="text-fg-subtle py-10 text-center text-[13px]">{t("dns.overview.noHistory")}</p>
+              <p className="text-fg-muted py-8 text-center text-sm">{t("dns.overview.noHistory")}</p>
             )}
           </CardBody>
         </Card>
@@ -179,11 +183,11 @@ function SingleInstanceDashboard({ instance }: { instance: DnsInstance }) {
           <CardHeader title={t("dns.overview.liveTitle")} description={t("dns.overview.liveBody")} />
           <CardBody className="space-y-4">
             <div>
-              <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{t("dns.overview.chartQueries")}</p>
+              <p className="text-fg-muted mb-1 text-xs">{t("dns.overview.chartQueries")}</p>
               <TimeSeriesChart points={queriesPerMin} kind="count" height={84} />
             </div>
             <div>
-              <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{t("dns.overview.chartBlocked")}</p>
+              <p className="text-fg-muted mb-1 text-xs">{t("dns.overview.chartBlocked")}</p>
               <TimeSeriesChart points={blockedPct} kind="percent" height={84} />
             </div>
           </CardBody>
@@ -193,90 +197,38 @@ function SingleInstanceDashboard({ instance }: { instance: DnsInstance }) {
       {/* Leaderboards */}
       {ov && (ov.topDomains.length > 0 || ov.topBlocked.length > 0 || ov.topClients.length > 0 || ov.topUpstreams.length > 0) && (
         <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <TopPanel icon={Globe} title={t("dns.overview.topDomains")} items={ov.topDomains} />
-          <TopPanel icon={Ban} title={t("dns.overview.topBlocked")} items={ov.topBlocked} barClass="bg-danger/60" />
-          <TopPanel icon={MonitorSmartphone} title={t("dns.overview.topClients")} items={ov.topClients} />
-          <TopPanel icon={Server} title={t("dns.overview.upstreams")} items={ov.topUpstreams} />
+          <TopPanel title={t("dns.overview.topDomains")} items={ov.topDomains} />
+          <TopPanel title={t("dns.overview.topBlocked")} items={ov.topBlocked} />
+          <TopPanel title={t("dns.overview.topClients")} items={ov.topClients} />
+          <TopPanel title={t("dns.overview.upstreams")} items={ov.topUpstreams} />
         </div>
       )}
     </div>
   );
 }
 
-function IconTile({
-  icon: Icon,
-  label,
-  value,
-  sub,
-  tone,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: string;
-  sub?: string;
-  tone?: "danger" | "success" | "warning";
-}) {
-  return (
-    <Card className="p-4">
-      <div className="flex items-center gap-2">
-        <Icon
-          className={
-            tone === "danger"
-              ? "text-danger size-4"
-              : tone === "success"
-                ? "text-success size-4"
-                : tone === "warning"
-                  ? "text-warning size-4"
-                  : "text-fg-subtle size-4"
-          }
-        />
-        <p className="text-fg-subtle truncate text-[11px] font-semibold tracking-wide uppercase">{label}</p>
-      </div>
-      <p className="text-fg mt-1.5 truncate text-xl font-semibold tracking-tight tabular-nums">
-        {value}
-        {sub && <span className="text-fg-subtle ml-1.5 text-[13px] font-normal">{sub}</span>}
-      </p>
-    </Card>
-  );
-}
-
-/** TopPanel renders a leaderboard with proportional bars behind each row. */
-function TopPanel({
-  icon: Icon,
-  title,
-  items,
-  barClass = "bg-accent/45",
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  items: DnsTopItem[];
-  barClass?: string;
-}) {
+/** TopPanel renders a leaderboard with a proportional bar behind each row. */
+function TopPanel({ title, items }: { title: string; items: DnsTopItem[] }) {
   const { t } = useTranslation();
   const max = items.reduce((m, i) => Math.max(m, i.count), 0);
   return (
     <Card>
-      <div className="border-edge flex items-center gap-2 border-b px-4 py-2.5">
-        <Icon className="text-fg-subtle size-4" />
-        <span className="text-fg text-[13px] font-semibold">{title}</span>
-      </div>
+      <CardHeader title={title} />
       <div className="p-2">
         {items.length === 0 ? (
-          <p className="text-fg-subtle px-2 py-6 text-center text-[12.5px]">{t("dns.overview.noData")}</p>
+          <p className="text-fg-muted px-2 py-4 text-center text-sm">{t("dns.overview.noData")}</p>
         ) : (
           items.slice(0, 8).map((item) => (
-            <div key={item.name} className="relative overflow-hidden rounded-md px-2.5 py-1.5">
+            <div key={item.name} className="relative overflow-hidden rounded-sm px-2 py-1.5">
               <div
-                className={`absolute inset-y-0 left-0 rounded-md opacity-25 ${barClass}`}
+                className="bg-fg-subtle/15 absolute inset-y-0 left-0 rounded-sm"
                 style={{ width: max > 0 ? `${Math.max(3, (item.count / max) * 100)}%` : 0 }}
               />
               <div className="relative flex items-center justify-between gap-2">
-                <span className="text-fg truncate font-mono text-[12px]" title={item.name}>
+                <span className="text-fg truncate font-mono text-xs" title={item.name}>
                   {item.name}
                 </span>
-                <span className="text-fg-muted shrink-0 text-[12px] font-semibold tabular-nums">
-                  {item.count.toLocaleString()}
-                </span>
+                <span className="text-fg-muted shrink-0 text-xs tabular-nums">{item.count.toLocaleString()}</span>
               </div>
             </div>
           ))
@@ -286,19 +238,8 @@ function TopPanel({
   );
 }
 
-// ---- shared bits ----------------------------------------------------------------
-
-function StatTile({ label, value }: { label: string; value: string }) {
-  return (
-    <Card className="p-5">
-      <p className="text-fg-subtle text-xs font-semibold tracking-wide uppercase">{label}</p>
-      <p className="text-fg mt-1.5 truncate text-xl font-semibold tracking-tight">{value}</p>
-    </Card>
-  );
-}
-
 /** BlockingControls is the enable / timed-disable row, shared by both layouts. */
-function BlockingControls({ instance, compact }: { instance: DnsInstance; compact?: boolean }) {
+function BlockingControls({ instance }: { instance: DnsInstance }) {
   const { t } = useTranslation();
   const { can } = useAuth();
   const toast = useToast();
@@ -337,7 +278,7 @@ function BlockingControls({ instance, compact }: { instance: DnsInstance; compac
           <Badge tone="success">{t("dns.blocking.active")}</Badge>
           {canControl && (
             <span className="flex flex-wrap items-center gap-1.5">
-              {!compact && <span className="text-fg-subtle text-[13px]">{t("dns.blocking.disableFor")}</span>}
+              <span className="text-fg-muted text-sm">{t("dns.blocking.disableFor")}</span>
               <Button size="sm" variant="secondary" loading={setBlocking.isPending} onClick={() => setBlocking.mutate({ enabled: false, seconds: 300 })}>
                 {t("dns.blocking.for5m")}
               </Button>
@@ -381,23 +322,22 @@ function InstanceCard({ instance }: { instance: DnsInstance }) {
       <CardHeader
         title={
           <span className="flex items-center gap-2">
-            <StatusDot tone={statusTone[instance.status]} pulse={instance.status !== "connected"} />
+            <StatusDot tone={statusTone[instance.status]} />
             {instance.name}
-            <Badge tone="neutral">{dnsTypeLabel[instance.type]}</Badge>
           </span>
         }
         description={
           stats
-            ? `${stats.version} · ${t("dns.overview.instanceSummary", {
+            ? `${dnsTypeLabel[instance.type]} ${stats.version} · ${t("dns.overview.instanceSummary", {
                 queries: stats.queriesToday.toLocaleString(),
                 pct: stats.queriesToday > 0 ? formatPct(stats.blockedToday / stats.queriesToday) : "—",
               })}`
-            : t(`integrations.status.${instance.status}`)
+            : `${dnsTypeLabel[instance.type]} · ${t(`integrations.status.${instance.status}`)}`
         }
       />
       <CardBody className="space-y-4">
         {instance.status !== "connected" && instance.statusMessage && (
-          <div className="bg-danger-soft text-danger-soft-fg flex items-start gap-2.5 rounded-lg px-4 py-3 text-[13px]" role="alert">
+          <div className="bg-danger-soft text-danger-soft-fg flex items-start gap-2 rounded-lg px-4 py-3 text-sm" role="alert">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             {instance.statusMessage}
           </div>
@@ -407,11 +347,11 @@ function InstanceCard({ instance }: { instance: DnsInstance }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{t("dns.overview.chartQueries")}</p>
+            <p className="text-fg-muted mb-1 text-xs">{t("dns.overview.chartQueries")}</p>
             <TimeSeriesChart points={queriesPerMin} kind="count" height={120} />
           </div>
           <div>
-            <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">{t("dns.overview.chartBlocked")}</p>
+            <p className="text-fg-muted mb-1 text-xs">{t("dns.overview.chartBlocked")}</p>
             <TimeSeriesChart points={blockedPct} kind="percent" height={120} />
           </div>
         </div>
@@ -453,7 +393,7 @@ function Countdown({ until }: { until: string }) {
       : `${minutes}:${String(seconds).padStart(2, "0")}`;
 
   return (
-    <span className="text-fg-muted text-[13px] tabular-nums">
+    <span className="text-fg-muted text-sm tabular-nums">
       {t("dns.blocking.resumesIn", { time })}
     </span>
   );

@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, Film, Gauge, HardDrive, Info, Music, Timer } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Switch } from "@/ui/switch";
-import { CopyIconButton, ResultRow, ToolCard } from "../kit";
+import { CopyIconButton, ResultRow, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * Bitrate calculator for video exports (DaVinci Resolve & friends). Two linked
@@ -111,7 +111,6 @@ function Stat({
   unit,
   sub,
   copy,
-  tone = "neutral",
   icon,
 }: {
   label: string;
@@ -119,27 +118,22 @@ function Stat({
   unit?: string;
   sub?: ReactNode;
   copy?: string;
-  tone?: "neutral" | "accent";
   icon?: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
-    <div
-      className={cn(
-        "rounded-lg border p-3",
-        tone === "accent" ? "border-accent/40 bg-accent-soft/40" : "border-edge bg-bg-subtle",
-      )}
-    >
-      <div className="text-fg-subtle mb-1.5 flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
+    <div className="border-edge bg-bg-subtle rounded-lg border p-3">
+      <div className="text-fg-muted mb-1 flex items-center gap-1.5 text-xs font-medium">
         {icon}
         {label}
       </div>
       <div className="flex items-baseline gap-2">
-        <span className="text-fg font-mono text-[26px] leading-none font-semibold tabular-nums">{value}</span>
-        {unit && <span className="text-fg-muted text-[13px] font-medium">{unit}</span>}
+        <span className="text-fg font-mono text-xl leading-none font-semibold tabular-nums">{value}</span>
+        {unit && <span className="text-fg-muted text-sm font-medium">{unit}</span>}
         <span className="flex-1" />
-        {copy !== undefined && <CopyIconButton value={copy} label={`Copy ${label}`} />}
+        {copy !== undefined && <CopyIconButton value={copy} label={t("tools.utility.bitrate.copyLabel", { label })} />}
       </div>
-      {sub !== undefined && <div className="text-fg-muted mt-1.5 text-[12.5px] tabular-nums">{sub}</div>}
+      {sub !== undefined && <div className="text-fg-muted mt-1 text-xs tabular-nums">{sub}</div>}
     </div>
   );
 }
@@ -148,26 +142,15 @@ function Segmented<T extends string>({
   value,
   onChange,
   options,
-  size = "md",
 }: {
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: ReactNode }[];
-  size?: "sm" | "md";
 }) {
   return (
-    <div className="border-edge bg-bg-subtle inline-flex gap-1 rounded-lg border p-1">
+    <div className={SEGMENTS}>
       {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "rounded-md font-medium transition-colors",
-            size === "sm" ? "px-2.5 py-1 text-[12px]" : "px-3 py-1.5 text-[13px]",
-            value === o.value ? "bg-surface text-fg shadow-1" : "text-fg-muted hover:text-fg",
-          )}
-        >
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={segment(value === o.value)}>
           {o.label}
         </button>
       ))}
@@ -178,6 +161,7 @@ function Segmented<T extends string>({
 // ---- tool -----------------------------------------------------------------
 
 export default function Tool() {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<Mode>("size2rate");
   const [system, setSystem] = useState<UnitSystem>("decimal");
   const [duration, setDuration] = useState("10:00");
@@ -193,9 +177,9 @@ export default function Tool() {
     duration.trim() === ""
       ? null
       : seconds === null
-        ? "Use H:MM:SS, MM:SS, or a number of seconds."
+        ? t("tools.utility.bitrate.durationFormat")
         : seconds <= 0
-          ? "Duration must be greater than zero."
+          ? t("tools.utility.bitrate.durationPositive")
           : null;
 
   const audioVal = parseNum(audioKbps);
@@ -203,9 +187,9 @@ export default function Tool() {
     !audioOn || audioKbps.trim() === ""
       ? null
       : audioVal === null
-        ? "Enter the audio bitrate in kbps."
+        ? t("tools.utility.bitrate.audioRequired")
         : audioVal < 0
-          ? "Audio bitrate can't be negative."
+          ? t("tools.utility.bitrate.audioNegative")
           : null;
   const audioBps = audioOn && audioVal !== null && audioVal > 0 ? audioVal * KBPS : 0;
 
@@ -214,9 +198,9 @@ export default function Tool() {
     mode !== "size2rate" || sizeInput.trim() === ""
       ? null
       : sizeVal === null
-        ? "Enter a target file size."
+        ? t("tools.utility.bitrate.sizeRequired")
         : sizeVal <= 0
-          ? "File size must be greater than zero."
+          ? t("tools.utility.bitrate.sizePositive")
           : null;
 
   const rateVal = parseNum(rateInput);
@@ -224,9 +208,9 @@ export default function Tool() {
     mode !== "rate2size" || rateInput.trim() === ""
       ? null
       : rateVal === null
-        ? "Enter a bitrate."
+        ? t("tools.utility.bitrate.rateRequired")
         : rateVal <= 0
-          ? "Bitrate must be greater than zero."
+          ? t("tools.utility.bitrate.ratePositive")
           : null;
 
   // ── derived results (null until every required input is valid) ──────────
@@ -260,35 +244,32 @@ export default function Tool() {
                 {
                   value: "size2rate",
                   label: (
-                    <span className="flex items-center gap-1.5">
-                      <Gauge className="size-3.5" />
-                      Size → Bitrate
-                    </span>
+                    <>
+                      <Gauge className="size-4" />
+                      {t("tools.utility.bitrate.modeSizeToRate")}
+                    </>
                   ),
                 },
                 {
                   value: "rate2size",
                   label: (
-                    <span className="flex items-center gap-1.5">
-                      <HardDrive className="size-3.5" />
-                      Bitrate → Size
-                    </span>
+                    <>
+                      <HardDrive className="size-4" />
+                      {t("tools.utility.bitrate.modeRateToSize")}
+                    </>
                   ),
                 },
               ]}
             />
-            <p className="text-fg-subtle mt-2 text-[12.5px]">
-              {mode === "size2rate"
-                ? "Pick a target file size and clip length to get the bitrate to set in your encoder."
-                : "Set a bitrate and clip length to see how large the export will be."}
+            <p className="text-fg-subtle mt-2 text-xs">
+              {mode === "size2rate" ? t("tools.utility.bitrate.modeSizeToRateHint") : t("tools.utility.bitrate.modeRateToSizeHint")}
             </p>
           </div>
           <div className="flex flex-col items-start gap-1.5 sm:items-end">
-            <span className="text-fg-subtle text-[11px] font-semibold tracking-wide uppercase">Size units</span>
+            <span className="text-fg-muted text-xs font-medium">{t("tools.utility.bitrate.sizeUnits")}</span>
             <Segmented<UnitSystem>
               value={system}
               onChange={setSystem}
-              size="sm"
               options={[
                 { value: "decimal", label: "MB · GB" },
                 { value: "binary", label: "MiB · GiB" },
@@ -303,20 +284,20 @@ export default function Tool() {
         title={
           <span className="flex items-center gap-2">
             <Timer className="text-fg-muted size-4" />
-            Inputs
+            {t("tools.utility.bitrate.inputs")}
           </span>
         }
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
-            label="Duration"
+            label={t("tools.utility.bitrate.duration")}
             error={durationErr}
             hint={
               durationErr
                 ? undefined
                 : seconds !== null && seconds > 0
-                  ? `= ${fmtClock(seconds)} · ${plain(seconds, 3)} seconds`
-                  : "H:MM:SS, MM:SS, or seconds (e.g. 600)"
+                  ? t("tools.utility.bitrate.durationParsed", { clock: fmtClock(seconds), seconds: plain(seconds, 3) })
+                  : t("tools.utility.bitrate.durationHint")
             }
           >
             {(p) => (
@@ -334,9 +315,9 @@ export default function Tool() {
 
           {mode === "size2rate" ? (
             <Field
-              label="Target file size"
+              label={t("tools.utility.bitrate.targetSize")}
               error={sizeErr}
-              hint={sizeErr ? undefined : `${UNIT_LABEL[system][sizeMag]} — ${system} units`}
+              hint={sizeErr ? undefined : system === "decimal" ? t("tools.utility.bitrate.unitsDecimal") : t("tools.utility.bitrate.unitsBinary")}
             >
               {(p) => (
                 <div className="flex gap-2">
@@ -364,9 +345,9 @@ export default function Tool() {
             </Field>
           ) : (
             <Field
-              label="Video bitrate"
+              label={t("tools.utility.bitrate.videoBitrate")}
               error={rateErr}
-              hint={rateErr ? undefined : "The bitrate you set in the encoder; audio is added below."}
+              hint={rateErr ? undefined : t("tools.utility.bitrate.videoBitrateHint")}
             >
               {(p) => (
                 <div className="flex gap-2">
@@ -399,18 +380,18 @@ export default function Tool() {
         <div className="mt-4">
           <div className="flex items-center gap-2.5">
             <Switch id="bitrate-audio" checked={audioOn} onCheckedChange={setAudioOn} />
-            <label htmlFor="bitrate-audio" className="text-fg flex cursor-pointer items-center gap-1.5 text-[13px] font-medium">
-              <Music className="text-fg-muted size-3.5" />
-              Include an audio track
+            <label htmlFor="bitrate-audio" className="text-fg flex cursor-pointer items-center gap-1.5 text-sm font-medium">
+              <Music className="text-fg-muted size-4" />
+              {t("tools.utility.bitrate.includeAudio")}
             </label>
           </div>
 
           {audioOn && (
-            <div className="border-edge mt-3 rounded-lg border border-dashed p-3">
+            <div className="border-edge mt-3 rounded-lg border p-3">
               <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
                 <div className="w-40">
-                  <label htmlFor="bitrate-audio-kbps" className="text-fg mb-1.5 block text-[13px] font-medium">
-                    Audio bitrate
+                  <label htmlFor="bitrate-audio-kbps" className="text-fg mb-1 block text-sm font-medium">
+                    {t("tools.utility.bitrate.audioBitrate")}
                   </label>
                   <div className="relative">
                     <Input
@@ -424,19 +405,19 @@ export default function Tool() {
                       aria-invalid={audioErr ? true : undefined}
                       className="pr-12 font-mono tabular-nums"
                     />
-                    <span className="text-fg-subtle pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12px]">
+                    <span className="text-fg-subtle pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs">
                       kbps
                     </span>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 pb-1.5">
-                  <span className="text-fg-subtle mr-0.5 text-[12px]">Common</span>
+                  <span className="text-fg-muted mr-0.5 text-xs">{t("tools.utility.bitrate.common")}</span>
                   {AUDIO_PRESETS.map((k) => (
                     <Button
                       key={k}
                       size="sm"
                       variant="ghost"
-                      className={cn("font-mono text-[12px]", String(k) === audioKbps.trim() && "text-accent")}
+                      className={cn("font-mono text-xs", String(k) === audioKbps.trim() && "text-accent")}
                       onClick={() => setAudioKbps(String(k))}
                     >
                       {k}
@@ -444,9 +425,9 @@ export default function Tool() {
                   ))}
                 </div>
               </div>
-              {audioErr && <p className="text-danger mt-2 text-[12.5px]">{audioErr}</p>}
-              <p className="text-fg-subtle mt-2 text-[12px]">
-                AAC ~128–320 · AC-3 384–640 · PCM/WAV 1536 (48 kHz, 16-bit stereo). Bitrates are SI: 1 kbps = 1,000 bit/s.
+              {audioErr && <p className="text-danger mt-2 text-sm">{audioErr}</p>}
+              <p className="text-fg-subtle mt-2 text-xs">
+                AAC ~128–320 · AC-3 384–640 · PCM/WAV 1536 (48 kHz, 16-bit stereo)
               </p>
             </div>
           )}
@@ -456,20 +437,16 @@ export default function Tool() {
       {/* ── Results ────────────────────────────────────────────────────── */}
       {!aData && !bData ? (
         <ToolCard>
-          <div className="text-fg-muted flex items-center gap-2 text-[13px]">
+          <div className="text-fg-muted flex items-center gap-2 text-sm">
             {anyError ? (
-              <AlertTriangle className="size-4 shrink-0 text-amber-400" />
+              <AlertTriangle className="text-warning size-4 shrink-0" />
             ) : mode === "size2rate" ? (
               <Gauge className="text-fg-subtle size-4 shrink-0" />
             ) : (
               <HardDrive className="text-fg-subtle size-4 shrink-0" />
             )}
             <span>
-              {anyError
-                ? "Fix the highlighted field above to see the result."
-                : mode === "size2rate"
-                  ? "Enter a target size and duration to get the bitrate to set."
-                  : "Enter a bitrate and duration to get the resulting file size."}
+              {anyError ? t("tools.utility.bitrate.fixField") : mode === "size2rate" ? t("tools.utility.bitrate.emptySizeToRate") : t("tools.utility.bitrate.emptyRateToSize")}
             </span>
           </div>
         </ToolCard>
@@ -506,22 +483,17 @@ export default function Tool() {
         title={
           <span className="flex items-center gap-2">
             <Info className="text-fg-muted size-4" />
-            How it&apos;s calculated
+            {t("tools.utility.bitrate.howTitle")}
           </span>
         }
       >
-        <div className="text-fg-muted space-y-1.5 text-[12.5px]">
+        <div className="text-fg-muted space-y-1 text-xs">
           <p>
-            <span className="text-fg font-mono">bits = bytes × 8</span> and{" "}
-            <span className="text-fg font-mono">bitrate = bits ÷ seconds</span> — file size is the total (video + audio)
-            bitrate carried across the whole clip. Container overhead is ignored, so real exports land a hair larger.
+            <span className="text-fg font-mono">bits = bytes × 8</span> · <span className="text-fg font-mono">bitrate = bits ÷ seconds</span>
           </p>
-          <p>
-            Bitrates always use SI: <span className="text-fg">1 kbps = 1,000 bit/s</span>,{" "}
-            <span className="text-fg">1 Mbps = 1,000,000 bit/s</span>. File sizes follow the toggle above — decimal (1 MB =
-            1,000,000 B, how macOS and drive makers count) or binary (1 MiB = 1,048,576 B, what Windows shows under the
-            &ldquo;MB&rdquo; label).
-          </p>
+          <p>{t("tools.utility.bitrate.howTotal")}</p>
+          <p>{t("tools.utility.bitrate.howSi")}</p>
+          <p>{t("tools.utility.bitrate.howUnits")}</p>
         </div>
       </ToolCard>
     </div>
@@ -545,6 +517,7 @@ function ResultsSizeToRate({
   audioOn: boolean;
   onSendToSize: (mbps: number) => void;
 }) {
+  const { t } = useTranslation();
   const total = rate(data.totalBps);
   const video = rate(Math.max(data.videoBps, 0));
   const audio = rate(audioBps);
@@ -571,41 +544,34 @@ function ResultsSizeToRate({
       title={
         <span className="flex items-center gap-2">
           <Gauge className="text-fg-muted size-4" />
-          Required bitrate
+          {t("tools.utility.bitrate.requiredBitrate")}
         </span>
       }
-      right={
-        <div className="flex items-center gap-2">
-          <Badge tone="accent">{fmt((hasAudio ? video : total).mbps, 2)} Mbps</Badge>
-          <CopyIconButton value={summary} label="Copy summary" />
-        </div>
-      }
+      right={<CopyIconButton value={summary} label={t("tools.utility.bitrate.copySummary")} />}
     >
       {hasAudio ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Stat
-            label="Total bitrate"
-            icon={<Gauge className="size-3.5" />}
+            label={t("tools.utility.bitrate.totalBitrate")}
+            icon={<Gauge className="size-4" />}
             value={fmt(total.mbps, 3)}
             unit="Mbps"
-            sub={`${fmt(total.kbps, 0)} kbps · video + audio`}
+            sub={`${fmt(total.kbps, 0)} kbps · ${t("tools.utility.bitrate.videoPlusAudio")}`}
             copy={plain(total.mbps, 4)}
           />
           <Stat
-            tone="accent"
-            label="Video bitrate"
-            icon={<Film className="size-3.5" />}
+            label={t("tools.utility.bitrate.videoBitrate")}
+            icon={<Film className="size-4" />}
             value={videoNegative ? "0" : fmt(video.mbps, 3)}
             unit="Mbps"
-            sub={videoNegative ? "audio alone exceeds the budget" : `${fmt(video.kbps, 0)} kbps · set this in your encoder`}
+            sub={videoNegative ? t("tools.utility.bitrate.audioExceedsShort") : `${fmt(video.kbps, 0)} kbps · ${t("tools.utility.bitrate.setInEncoder")}`}
             copy={plain(video.mbps, 4)}
           />
         </div>
       ) : (
         <Stat
-          tone="accent"
-          label="Required bitrate"
-          icon={<Gauge className="size-3.5" />}
+          label={t("tools.utility.bitrate.requiredBitrate")}
+          icon={<Gauge className="size-4" />}
           value={fmt(total.mbps, 3)}
           unit="Mbps"
           sub={`${fmt(total.kbps, 0)} kbps`}
@@ -614,31 +580,26 @@ function ResultsSizeToRate({
       )}
 
       {videoNegative && (
-        <div className="border-danger/30 bg-danger-soft/40 text-fg mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px]">
+        <div className="bg-danger-soft text-danger-soft-fg mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm">
           <AlertTriangle className="text-danger mt-0.5 size-4 shrink-0" />
-          <span>
-            The audio track ({fmt(audio.kbps, 0)} kbps) meets or exceeds the whole budget — raise the target size or
-            duration, or lower the audio bitrate, to leave room for video.
-          </span>
+          <span>{t("tools.utility.bitrate.audioExceeds", { kbps: fmt(audio.kbps, 0) })}</span>
         </div>
       )}
 
       <div className="mt-4 grid grid-cols-1 gap-x-8 lg:grid-cols-2">
-        <ResultRow label="Total bitrate (Mbps)" value={plain(total.mbps, 4)} />
-        <ResultRow label="Total bitrate (kbps)" value={plain(total.kbps, 2)} />
-        {hasAudio && <ResultRow label="Video bitrate (Mbps)" value={plain(Math.max(video.mbps, 0), 4)} />}
-        {hasAudio && <ResultRow label="Video bitrate (kbps)" value={plain(Math.max(video.kbps, 0), 2)} />}
-        {hasAudio && <ResultRow label="Audio bitrate (kbps)" value={plain(audio.kbps, 2)} />}
-        <ResultRow label="Total bits / second" value={plain(total.bps, 0)} />
-        <ResultRow label="Target size" value={`${fmt(data.sizeVal, 4)} ${sizeLabel} · ${plain(data.bytes, 0)} bytes`} />
-        <ResultRow label="Duration" value={`${fmtClock(data.seconds)} · ${plain(data.seconds, 3)} s`} />
+        <ResultRow label={t("tools.utility.bitrate.totalMbps")} value={plain(total.mbps, 4)} />
+        <ResultRow label={t("tools.utility.bitrate.totalKbps")} value={plain(total.kbps, 2)} />
+        {hasAudio && <ResultRow label={t("tools.utility.bitrate.videoMbps")} value={plain(Math.max(video.mbps, 0), 4)} />}
+        {hasAudio && <ResultRow label={t("tools.utility.bitrate.videoKbps")} value={plain(Math.max(video.kbps, 0), 2)} />}
+        {hasAudio && <ResultRow label={t("tools.utility.bitrate.audioKbps")} value={plain(audio.kbps, 2)} />}
+        <ResultRow label={t("tools.utility.bitrate.totalBps")} value={plain(total.bps, 0)} />
+        <ResultRow label={t("tools.utility.bitrate.targetSizeShort")} value={`${fmt(data.sizeVal, 4)} ${sizeLabel} · ${t("tools.utility.bitrate.bytes", { n: plain(data.bytes, 0) })}`} />
+        <ResultRow label={t("tools.utility.bitrate.duration")} value={`${fmtClock(data.seconds)} · ${plain(data.seconds, 3)} s`} />
       </div>
 
       <div className="border-edge mt-4 flex items-center justify-between gap-3 border-t pt-3">
-        <p className="text-fg-subtle text-[12px]">
-          {hasAudio
-            ? "The Video figure is what to type into your encoder; the total already includes the audio track."
-            : "Turn on an audio track above to split this into video + audio."}
+        <p className="text-fg-subtle text-xs">
+          {hasAudio ? t("tools.utility.bitrate.footVideo") : t("tools.utility.bitrate.footNoAudio")}
         </p>
         <Button
           size="sm"
@@ -647,8 +608,8 @@ function ResultsSizeToRate({
           className="shrink-0"
           onClick={() => onSendToSize(hasAudio ? video.mbps : total.mbps)}
         >
-          Check the file size
-          <ArrowRight className="size-3.5" />
+          {t("tools.utility.bitrate.checkSize")}
+          <ArrowRight className="size-4" />
         </Button>
       </div>
     </ToolCard>
@@ -670,6 +631,7 @@ function ResultsRateToSize({
   audioOn: boolean;
   onSendToRate: (bytes: number) => void;
 }) {
+  const { t } = useTranslation();
   const total = rate(data.totalBps);
   const video = rate(data.videoBps);
   const audio = rate(audioBps);
@@ -698,59 +660,49 @@ function ResultsRateToSize({
       title={
         <span className="flex items-center gap-2">
           <HardDrive className="text-fg-muted size-4" />
-          Resulting file size
+          {t("tools.utility.bitrate.resultingSize")}
         </span>
       }
-      right={
-        <div className="flex items-center gap-2">
-          <Badge tone="accent">
-            {fmt(heroVal, 2)} {heroLabel}
-          </Badge>
-          <CopyIconButton value={summary} label="Copy summary" />
-        </div>
-      }
+      right={<CopyIconButton value={summary} label={t("tools.utility.bitrate.copySummary")} />}
     >
       <Stat
-        tone="accent"
-        label="File size"
-        icon={<HardDrive className="size-3.5" />}
+        label={t("tools.utility.bitrate.fileSize")}
+        icon={<HardDrive className="size-4" />}
         value={fmt(heroVal, 3)}
         unit={heroLabel}
-        sub={`${fmt(otherVal, 3)} ${otherLabel} · ${plain(b.bytes, 0)} bytes`}
+        sub={`${fmt(otherVal, 3)} ${otherLabel} · ${t("tools.utility.bitrate.bytes", { n: plain(b.bytes, 0) })}`}
         copy={plain(heroVal, 4)}
       />
 
-      <div className="border-edge bg-bg-subtle/50 mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-[12.5px]">
-        <span className="text-fg-muted">
-          At <span className="text-fg font-mono">{fmt(total.mbps, 3)} Mbps</span> total
-        </span>
-        {hasAudio && (
-          <span className="text-fg-subtle">
-            = video <span className="font-mono">{fmt(video.mbps, 3)}</span> + audio{" "}
-            <span className="font-mono">{fmt(audio.kbps, 0)} kbps</span>
-          </span>
-        )}
-        <span className="text-fg-subtle">over {fmtClock(data.seconds)}</span>
-      </div>
+      <p className="text-fg-muted mt-3 text-sm">
+        {hasAudio
+          ? t("tools.utility.bitrate.breakdownAudio", {
+              total: fmt(total.mbps, 3),
+              video: fmt(video.mbps, 3),
+              audio: fmt(audio.kbps, 0),
+              clock: fmtClock(data.seconds),
+            })
+          : t("tools.utility.bitrate.breakdown", { total: fmt(total.mbps, 3), clock: fmtClock(data.seconds) })}
+      </p>
 
       <div className="mt-4 grid grid-cols-1 gap-x-8 lg:grid-cols-2">
-        <ResultRow label="File size (MB, decimal)" value={plain(b.MB, 3)} />
-        <ResultRow label="File size (GB, decimal)" value={plain(b.GB, 4)} />
-        <ResultRow label="File size (MiB, binary)" value={plain(b.MiB, 3)} />
-        <ResultRow label="File size (GiB, binary)" value={plain(b.GiB, 4)} />
-        <ResultRow label="File size (bytes)" value={plain(b.bytes, 0)} />
-        <ResultRow label="Total bitrate (Mbps)" value={plain(total.mbps, 4)} />
-        <ResultRow label="Total bitrate (kbps)" value={plain(total.kbps, 2)} />
-        {hasAudio && <ResultRow label="Video bitrate (Mbps)" value={plain(video.mbps, 4)} />}
-        {hasAudio && <ResultRow label="Audio bitrate (kbps)" value={plain(audio.kbps, 2)} />}
-        <ResultRow label="Duration" value={`${fmtClock(data.seconds)} · ${plain(data.seconds, 3)} s`} />
+        <ResultRow label={t("tools.utility.bitrate.sizeMb")} value={plain(b.MB, 3)} />
+        <ResultRow label={t("tools.utility.bitrate.sizeGb")} value={plain(b.GB, 4)} />
+        <ResultRow label={t("tools.utility.bitrate.sizeMib")} value={plain(b.MiB, 3)} />
+        <ResultRow label={t("tools.utility.bitrate.sizeGib")} value={plain(b.GiB, 4)} />
+        <ResultRow label={t("tools.utility.bitrate.sizeBytes")} value={plain(b.bytes, 0)} />
+        <ResultRow label={t("tools.utility.bitrate.totalMbps")} value={plain(total.mbps, 4)} />
+        <ResultRow label={t("tools.utility.bitrate.totalKbps")} value={plain(total.kbps, 2)} />
+        {hasAudio && <ResultRow label={t("tools.utility.bitrate.videoMbps")} value={plain(video.mbps, 4)} />}
+        {hasAudio && <ResultRow label={t("tools.utility.bitrate.audioKbps")} value={plain(audio.kbps, 2)} />}
+        <ResultRow label={t("tools.utility.bitrate.duration")} value={`${fmtClock(data.seconds)} · ${plain(data.seconds, 3)} s`} />
       </div>
 
       <div className="border-edge mt-4 flex items-center justify-between gap-3 border-t pt-3">
-        <p className="text-fg-subtle text-[12px]">Sizes shown in both decimal (MB/GB) and binary (MiB/GiB).</p>
+        <p className="text-fg-subtle text-xs">{t("tools.utility.bitrate.bothUnits")}</p>
         <Button size="sm" variant="ghost" className="shrink-0" onClick={() => onSendToRate(data.bytes)}>
-          Use as a target size
-          <ArrowRight className="size-3.5" />
+          {t("tools.utility.bitrate.useAsTarget")}
+          <ArrowRight className="size-4" />
         </Button>
       </div>
     </ToolCard>

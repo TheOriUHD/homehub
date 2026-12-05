@@ -5,29 +5,23 @@ import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   ChevronRight,
-  Clock,
-  Cpu,
   Loader2,
-  MemoryStick,
   MoreHorizontal,
   Play,
-  Power,
   RotateCw,
   Skull,
   Square,
-  Users,
 } from "lucide-react";
 import { api, isApiError, unwrap, type AmpConsoleLine } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { live } from "@/lib/ws";
-import { cn } from "@/lib/utils";
 import { Badge, StatusDot } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/ui/dropdown";
 import { PageLoader } from "@/ui/misc";
-import { ErrorState } from "@/ui/states";
+import { EmptyState, ErrorState } from "@/ui/states";
 import { useToast } from "@/ui/toast";
 import { ampResource, ampStateBusy, ampStateTone, ampTopic, useAmpOverview } from "./shared";
 
@@ -141,15 +135,15 @@ export function AmpInstancePage() {
         <Link
           to="/amp/$instanceId"
           params={{ instanceId }}
-          className="text-fg-muted hover:text-fg flex items-center gap-1 text-[13px] transition-colors"
+          className="text-fg-muted hover:text-fg flex items-center gap-1 text-sm transition-colors"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           {t("amp.instance.back")}
         </Link>
-        <h2 className="text-fg flex min-w-0 items-center gap-2.5 text-lg font-semibold tracking-tight">
+        <h2 className="text-fg flex min-w-0 items-center gap-2 text-base font-semibold">
           <span className="truncate">{inst?.friendlyName ?? serverId}</span>
           <Badge tone={tone}>
-            <StatusDot tone={tone} pulse={ampStateBusy(state)} />
+            <StatusDot tone={tone} />
             {t(`amp.state.${state}`, { defaultValue: state })}
           </Badge>
         </h2>
@@ -157,8 +151,8 @@ export function AmpInstancePage() {
         {controllable && !offline && (
           <div className="ml-auto flex items-center gap-2">
             {state === "stopped" || state === "failed" ? (
-              <Button size="sm" onClick={() => act.mutate({ kind: "app", action: "start" })} disabled={busy}>
-                <Play className="size-3.5" />
+              <Button size="sm" variant="primary" onClick={() => act.mutate({ kind: "app", action: "start" })} disabled={busy}>
+                <Play className="size-4" />
                 {t("amp.instance.start")}
               </Button>
             ) : (
@@ -169,7 +163,7 @@ export function AmpInstancePage() {
                   onClick={() => act.mutate({ kind: "app", action: "restart" })}
                   disabled={busy}
                 >
-                  <RotateCw className="size-3.5" />
+                  <RotateCw className="size-4" />
                   {t("amp.instance.restart")}
                 </Button>
                 <Button
@@ -178,7 +172,7 @@ export function AmpInstancePage() {
                   onClick={() => act.mutate({ kind: "app", action: "stop" })}
                   disabled={busy}
                 >
-                  <Square className="size-3.5" />
+                  <Square className="size-4" />
                   {t("amp.instance.stop")}
                 </Button>
               </>
@@ -191,23 +185,23 @@ export function AmpInstancePage() {
               </DropdownTrigger>
               <DropdownContent align="end">
               <DropdownItem onSelect={() => setConfirmKill(true)}>
-                <Skull className="size-3.5" />
+                <Skull className="size-4" />
                 {t("amp.instance.kill")}
               </DropdownItem>
               <DropdownItem onSelect={() => act.mutate({ kind: "app", action: "update" })}>
-                <RotateCw className="size-3.5" />
+                <RotateCw className="size-4" />
                 {t("amp.instance.update")}
               </DropdownItem>
               <DropdownItem onSelect={() => act.mutate({ kind: "lifecycle", action: "start" })}>
-                <Play className="size-3.5" />
+                <Play className="size-4" />
                 {t("amp.instance.lifecycleStart")}
               </DropdownItem>
               <DropdownItem onSelect={() => act.mutate({ kind: "lifecycle", action: "stop" })}>
-                <Square className="size-3.5" />
+                <Square className="size-4" />
                 {t("amp.instance.lifecycleStop")}
               </DropdownItem>
               <DropdownItem onSelect={() => act.mutate({ kind: "lifecycle", action: "restart" })}>
-                <RotateCw className="size-3.5" />
+                <RotateCw className="size-4" />
                 {t("amp.instance.lifecycleRestart")}
               </DropdownItem>
               </DropdownContent>
@@ -216,40 +210,41 @@ export function AmpInstancePage() {
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <StatChip icon={Clock} label={t("amp.instance.uptime")} value={status.data?.uptime ?? "—"} />
-        <StatChip
-          icon={Users}
-          label={t("amp.overview.players")}
-          value={players != null ? `${players}/${maxPlayers ?? "?"}` : "—"}
-        />
-        <StatChip icon={Cpu} label="CPU" value={cpu != null ? `${cpu.toFixed(0)}%` : "—"} />
-        <StatChip
-          icon={MemoryStick}
-          label={t("amp.overview.memory")}
-          value={
-            memUsed != null && memMax ? `${(memUsed / 1024).toFixed(1)} / ${(memMax / 1024).toFixed(0)} GB` : "—"
-          }
-        />
-      </div>
+      <Card>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 px-4 py-3">
+          <Stat label={t("amp.instance.uptime")} value={status.data?.uptime ?? "—"} />
+          <Stat
+            label={t("amp.overview.players")}
+            value={players != null ? `${players}/${maxPlayers ?? "?"}` : "—"}
+          />
+          <Stat label="CPU" value={cpu != null ? `${cpu.toFixed(0)}%` : "—"} />
+          <Stat
+            label={t("amp.overview.memory")}
+            value={
+              memUsed != null && memMax ? `${(memUsed / 1024).toFixed(1)} / ${(memMax / 1024).toFixed(0)} GB` : "—"
+            }
+          />
+        </dl>
+      </Card>
 
       {offline ? (
         <Card>
-          <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-            <Power className="text-fg-subtle size-8" />
-            <p className="text-fg text-[15px] font-semibold">{t("amp.instance.offlineTitle")}</p>
-            <p className="text-fg-muted max-w-md text-[13px]">{t("amp.instance.offlineBody")}</p>
-            {controllable && (
-              <Button
-                className="mt-1"
-                onClick={() => act.mutate({ kind: "lifecycle", action: "start" })}
-                loading={act.isPending}
-              >
-                <Play className="size-4" />
-                {t("amp.instance.lifecycleStart")}
-              </Button>
-            )}
-          </div>
+          <EmptyState
+            title={t("amp.instance.offlineTitle")}
+            body={t("amp.instance.offlineBody")}
+            action={
+              controllable ? (
+                <Button
+                  variant="primary"
+                  onClick={() => act.mutate({ kind: "lifecycle", action: "start" })}
+                  loading={act.isPending}
+                >
+                  <Play className="size-4" />
+                  {t("amp.instance.lifecycleStart")}
+                </Button>
+              ) : undefined
+            }
+          />
         </Card>
       ) : (
         <AmpConsolePane panelId={instanceId} serverId={serverId} controllable={controllable} />
@@ -268,13 +263,12 @@ export function AmpInstancePage() {
   );
 }
 
-function StatChip({ icon: Icon, label, value }: { icon: typeof Clock; label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <span className="border-edge bg-surface text-fg-muted flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px]">
-      <Icon className="size-3.5" />
-      {label}
-      <span className="text-fg font-medium">{value}</span>
-    </span>
+    <div className="min-w-0">
+      <dt className="text-fg-muted text-xs">{label}</dt>
+      <dd className="text-fg text-sm font-medium tabular-nums">{value}</dd>
+    </div>
   );
 }
 
@@ -377,12 +371,12 @@ function AmpConsolePane({
     >
       <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-3 py-2">
         {phase === "loading" && (
-          <p className="font-mono text-[12px]" style={{ color: PANE.dim }}>
+          <p className="font-mono text-xs" style={{ color: PANE.dim }}>
             {t("amp.console.loading")}
           </p>
         )}
         {phase === "error" && (
-          <p className="font-mono text-[12px]" style={{ color: PANE.error }}>
+          <p className="font-mono text-xs" style={{ color: PANE.error }}>
             {t("amp.console.loadFailed")}{" "}
             <button className="underline" onClick={() => setRetryToken((n) => n + 1)}>
               {t("common.retry")}
@@ -390,12 +384,12 @@ function AmpConsolePane({
           </p>
         )}
         {phase === "ready" && lines.length === 0 && (
-          <p className="font-mono text-[12px]" style={{ color: PANE.dim }}>
+          <p className="font-mono text-xs" style={{ color: PANE.dim }}>
             {t("amp.console.empty")}
           </p>
         )}
         {lines.map((line) => (
-          <div key={line.seq} className="flex gap-2 font-mono text-[12.5px] leading-5">
+          <div key={line.seq} className="flex gap-2 font-mono text-xs leading-5">
             <span className="shrink-0 select-none" style={{ color: PANE.dim }}>
               {fmtTime(line.ts)}
             </span>
@@ -477,8 +471,8 @@ function AmpCommandBar({ panelId, serverId }: { panelId: string; serverId: strin
   return (
     <div style={{ background: PANE.chrome }}>
       {feedback && (
-        <p className="border-t px-3 py-1 font-mono text-[12px]" style={{ borderColor: PANE.edge, color: "var(--hh-warning)" }}>
-          ! {feedback}
+        <p className="border-t px-3 py-1 font-mono text-xs" style={{ borderColor: PANE.edge, color: "var(--hh-warning)" }}>
+          {feedback}
         </p>
       )}
       <div className="flex items-center gap-1.5 border-t px-3" style={{ borderColor: PANE.edge }}>
@@ -500,7 +494,7 @@ function AmpCommandBar({ panelId, serverId }: { panelId: string; serverId: strin
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          className={cn("h-10 w-full bg-transparent font-mono text-[13px] placeholder:text-[#5b6272] focus:outline-none")}
+          className="h-8 w-full bg-transparent font-mono text-xs placeholder:text-[#5b6272] focus:outline-none"
           style={{ color: PANE.accentText, caretColor: PANE.accentText }}
         />
       </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { CircleCheck, CircleX, Radar, Send, Settings2, Sparkles } from "lucide-react";
+import { CircleCheck, CircleX, Radar, Send, Settings2 } from "lucide-react";
 import { api, isApiError, unwrap } from "@/lib/api";
 import { AssistantChatPane } from "@/components/assistant-chat";
 import { TelegramDialog } from "./assistant-telegram";
@@ -12,6 +12,7 @@ import { Dialog, DialogContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { PageLoader } from "@/ui/misc";
+import { PageHeader } from "@/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { Switch } from "@/ui/switch";
@@ -46,40 +47,37 @@ export function AssistantPage() {
   const info = state.data!;
 
   return (
-    // Locked to the viewport (screen minus the 3.5rem header and the main
-    // area's py-6): the page never scrolls; past messages scroll inside
+    // Locked to the viewport (screen minus the 3rem header and the main
+    // area's padding): the page never scrolls; past messages scroll inside
     // the conversation card.
-    <div className="flex h-[calc(100dvh-6.5rem)] min-h-0 flex-col space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <Sparkles className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("assistant.title")}</h1>
-          <p className="text-fg-muted text-sm">
-            {info.enabled
-              ? t("assistant.subtitle", {
-                  // The header names whatever is answering: a pinned model,
-                  // or Auto when the composer is routing per message.
-                  model: autoRouting
-                    ? t("assistant.model.auto")
-                    : (activeModel?.label ?? info.model),
-                  provider: info.providers.find((p) => p.id === info.provider)?.label ?? info.provider,
-                })
-              : t("assistant.disabledSubtitle")}
-          </p>
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => setTelegramOpen(true)}>
-          <Send className="size-3.5" />
-          {t("assistant.telegram.button")}
-        </Button>
-        {info.canConfigure && (
-          <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)}>
-            <Settings2 className="size-3.5" />
-            {t("assistant.settings")}
-          </Button>
-        )}
-      </div>
+    <div className="flex h-[calc(100dvh-5rem)] min-h-0 flex-col">
+      <PageHeader
+        title={t("assistant.title")}
+        context={
+          info.enabled
+            ? t("assistant.subtitle", {
+                // The header names whatever is answering: a pinned model,
+                // or Auto when the composer is routing per message.
+                model: autoRouting ? t("assistant.model.auto") : (activeModel?.label ?? info.model),
+                provider: info.providers.find((p) => p.id === info.provider)?.label ?? info.provider,
+              })
+            : t("assistant.disabledSubtitle")
+        }
+        actions={
+          <>
+            <Button size="sm" variant="ghost" onClick={() => setTelegramOpen(true)}>
+              <Send className="size-4" />
+              {t("assistant.telegram.button")}
+            </Button>
+            {info.canConfigure && (
+              <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)}>
+                <Settings2 className="size-4" />
+                {t("assistant.settings")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {info.enabled ? (
         <Card className="flex min-h-0 flex-1 flex-col">
@@ -90,7 +88,6 @@ export function AssistantPage() {
       ) : (
         <Card>
           <EmptyState
-            icon={Sparkles}
             title={t("assistant.offTitle")}
             body={info.canConfigure ? t("assistant.offBodyAdmin") : t("assistant.offBody")}
             action={
@@ -224,7 +221,7 @@ function AssistantSettingsDialog({
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-fg text-sm font-medium">{t("assistant.enable")}</p>
-              <p className="text-fg-muted text-[13px]">{t("assistant.enableHint")}</p>
+              <p className="text-fg-muted text-xs">{t("assistant.enableHint")}</p>
             </div>
             <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={t("assistant.enable")} />
           </div>
@@ -235,7 +232,7 @@ function AssistantSettingsDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <p className="text-fg-subtle px-2 pt-1.5 pb-1 text-[10.5px] font-semibold tracking-wide uppercase">
+                  <p className="text-fg-subtle px-2 pt-1 pb-1 text-xs">
                     {t("assistant.groupCloud")}
                   </p>
                   {info.providers
@@ -245,7 +242,7 @@ function AssistantSettingsDialog({
                         {entry.label}
                       </SelectItem>
                     ))}
-                  <p className="text-fg-subtle px-2 pt-2 pb-1 text-[10.5px] font-semibold tracking-wide uppercase">
+                  <p className="text-fg-subtle px-2 pt-2 pb-1 text-xs">
                     {t("assistant.groupLocal")}
                   </p>
                   {info.providers
@@ -309,10 +306,10 @@ function AssistantSettingsDialog({
               can offer itself in the composer. */}
           {!selected?.models?.some((m) => m.autoLane) && (
             <div className="border-edge space-y-3 rounded-lg border p-3">
-              <p className="text-fg text-[13px] font-medium">{t("assistant.autoLanes.title")}</p>
-              <p className="text-fg-muted text-[12.5px] leading-relaxed">
-                {t("assistant.autoLanes.intro")}
-              </p>
+              <div>
+                <p className="text-fg text-sm font-medium">{t("assistant.autoLanes.title")}</p>
+                <p className="text-fg-muted text-xs">{t("assistant.autoLanes.intro")}</p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={t("assistant.autoLanes.basic")} hint={t("assistant.autoLanes.basicHint")}>
                   {(p) => (
@@ -378,7 +375,7 @@ function AssistantSettingsDialog({
               />
             )}
           </Field>
-          <p className="text-fg-muted text-[12.5px]">{t("assistant.scopeNote")}</p>
+          <p className="text-fg-muted text-xs">{t("assistant.scopeNote")}</p>
         </div>
       </DialogContent>
     </Dialog>
@@ -400,11 +397,11 @@ function LmStudioFinder({ onPick }: { onPick: (baseUrl: string, model?: string) 
   return (
     <div className="space-y-2">
       <Button size="sm" variant="secondary" loading={scan.isPending} onClick={() => scan.mutate()}>
-        <Radar className="size-3.5" />
+        <Radar className="size-4" />
         {scan.isPending ? t("assistant.scanning") : t("assistant.scanNetwork")}
       </Button>
       {scan.isSuccess && scan.data.instances.length === 0 && (
-        <p className="text-fg-muted text-[12.5px]">{t("assistant.scanEmpty")}</p>
+        <p className="text-fg-muted text-xs">{t("assistant.scanEmpty")}</p>
       )}
       {scan.isSuccess &&
         scan.data.instances.map((inst) => (
@@ -412,10 +409,10 @@ function LmStudioFinder({ onPick }: { onPick: (baseUrl: string, model?: string) 
             key={inst.baseUrl}
             type="button"
             onClick={() => onPick(inst.baseUrl, inst.models[0])}
-            className="border-edge bg-surface hover:border-accent/60 hover:bg-surface-hover block w-full rounded-lg border px-3 py-2 text-left transition-colors"
+            className="border-edge bg-surface hover:border-edge-strong hover:bg-surface-hover block w-full cursor-pointer rounded-md border px-3 py-1 text-left transition-colors"
           >
-            <p className="text-fg font-mono text-[12.5px]">{inst.baseUrl}</p>
-            <p className={inst.requiresKey ? "text-warning truncate text-[11.5px]" : "text-fg-muted truncate text-[11.5px]"}>
+            <p className="text-fg truncate font-mono text-xs">{inst.baseUrl}</p>
+            <p className={inst.requiresKey ? "text-warning truncate text-xs" : "text-fg-muted truncate text-xs"}>
               {inst.requiresKey
                 ? t("assistant.scanLocked")
                 : inst.models.length > 0
@@ -425,7 +422,7 @@ function LmStudioFinder({ onPick }: { onPick: (baseUrl: string, model?: string) 
           </button>
         ))}
       {scan.isError && (
-        <p className="text-danger text-[12.5px]">
+        <p className="text-danger text-xs">
           {isApiError(scan.error) ? scan.error.message : t("common.unknownError")}
         </p>
       )}
@@ -465,12 +462,12 @@ function EndpointVerify({
   return (
     <div className="space-y-1.5">
       <Button size="sm" variant="secondary" loading={verify.isPending} disabled={!baseUrl.trim()} onClick={() => verify.mutate()}>
-        <CircleCheck className="size-3.5" />
+        <CircleCheck className="size-4" />
         {t("assistant.testEndpoint")}
       </Button>
       {verify.isSuccess && verify.data.ok && (
-        <p className="text-success flex items-start gap-1.5 text-[12.5px]">
-          <CircleCheck className="mt-0.5 size-3.5 shrink-0" />
+        <p className="text-success flex items-start gap-1.5 text-xs">
+          <CircleCheck className="mt-0.5 size-4 shrink-0" />
           <span>
             {verify.data.models.length > 0
               ? t("assistant.endpointOkModels", { models: verify.data.models.join(", ") })
@@ -478,7 +475,7 @@ function EndpointVerify({
             {verify.data.models.length > 0 && (
               <button
                 type="button"
-                className="text-accent ml-1 underline underline-offset-2"
+                className="text-accent ml-1 cursor-pointer underline underline-offset-2"
                 onClick={() => onModel(verify.data.models[0])}
               >
                 {t("assistant.useModel", { model: verify.data.models[0] })}
@@ -488,8 +485,8 @@ function EndpointVerify({
         </p>
       )}
       {verify.isSuccess && !verify.data.ok && (
-        <p className="text-danger flex items-start gap-1.5 text-[12.5px]">
-          <CircleX className="mt-0.5 size-3.5 shrink-0" />
+        <p className="text-danger flex items-start gap-1.5 text-xs">
+          <CircleX className="mt-0.5 size-4 shrink-0" />
           {verify.data.message}
         </p>
       )}

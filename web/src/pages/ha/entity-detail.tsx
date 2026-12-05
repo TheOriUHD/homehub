@@ -8,7 +8,7 @@ import { Dialog, DialogContent } from "@/ui/dialog";
 import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { TimeSeriesChart, type ChartKind } from "@/components/time-series-chart";
 import { stateLabel } from "./entity-card";
-import { haEntityResource, haResource, isUnknownState } from "./shared";
+import { haEntityResource, haResource, isUnknownState, sentenceCase } from "./shared";
 
 /** Domains whose recent history the metrics engine records. */
 const CHARTED_DOMAINS = ["sensor", "binary_sensor", "climate"];
@@ -36,16 +36,16 @@ export function EntityDetailDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent wide title={entity.name} description={<span className="font-mono">{entity.entityId}</span>}>
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Badge tone={isUnknownState(entity.state) ? "neutral" : "accent"}>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Badge tone={isUnknownState(entity.state) ? "neutral" : "info"}>
               {stateLabel(t, entity.state)}
               {unit && ` ${unit}`}
             </Badge>
-            <span className="text-fg-subtle text-xs">
+            <span className="text-fg-muted text-xs">
               {t("ha.detail.lastChanged", { time: formatRelative(entity.lastChanged) })}
             </span>
-            <span className="text-fg-subtle text-xs">
+            <span className="text-fg-muted text-xs">
               {t("ha.detail.lastUpdated", { time: formatRelative(entity.lastUpdated) })}
             </span>
           </div>
@@ -55,11 +55,11 @@ export function EntityDetailDialog({
           )}
 
           <div>
-            <p className="text-fg-subtle mb-2 text-xs font-semibold tracking-wide uppercase">
+            <p className="text-fg mb-2 text-sm font-semibold">
               {t("ha.detail.attributes")}
             </p>
             {attributes.length === 0 ? (
-              <p className="text-fg-subtle text-[13px]">{t("ha.detail.noAttributes")}</p>
+              <p className="text-fg-muted text-sm">{t("ha.detail.noAttributes")}</p>
             ) : (
               <div className="border-edge overflow-hidden rounded-lg border">
                 <Table>
@@ -123,7 +123,7 @@ function EntityHistory({ instanceId, entity }: { instanceId: string; entity: HaE
 
   if (series.length === 0) {
     return (
-      <p className="text-fg-subtle text-[13px]">
+      <p className="text-fg-muted text-sm">
         {catalog.isLoading ? t("common.loading") : t("ha.detail.noHistory")}
       </p>
     );
@@ -166,9 +166,9 @@ function MetricChart({
   const points = useMetricSeries(`metrics:${haResource(instanceId)}`, resource, metric);
   return (
     <div>
-      <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
-        {metric.replace(/_/g, " ")}
-        {unit && <span className="text-fg-subtle font-normal normal-case"> · {unit}</span>}
+      <p className="text-fg mb-1 text-sm font-medium">
+        {sentenceCase(metric)}
+        {unit && <span className="text-fg-muted text-xs font-normal"> · {unit}</span>}
       </p>
       <TimeSeriesChart points={points} kind={chartKind(unit)} height={140} />
     </div>

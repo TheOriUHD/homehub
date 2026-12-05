@@ -1,11 +1,9 @@
 import { useMemo } from "react";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { FolderTree } from "lucide-react";
 import type { TruenasDataset } from "@/lib/api";
 import { formatBytes } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
-import { Card } from "@/ui/card";
+import { Card, CardHeader } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
@@ -48,64 +46,47 @@ export function TruenasDatasetsPage() {
   if (groups.length === 0) {
     return (
       <Card>
-        <EmptyState
-          icon={FolderTree}
-          title={t("truenas.datasets.empty.title")}
-          body={t("truenas.datasets.empty.body")}
-        />
+        <EmptyState title={t("truenas.datasets.empty.title")} />
       </Card>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {groups.map((group) => (
-        <section key={group.pool} className="space-y-2.5">
-          <h2 className="text-fg text-[15px] font-semibold">{group.pool}</h2>
-          <Card className="overflow-hidden">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>{t("truenas.datasets.columns.name")}</TH>
-                  <TH>{t("truenas.datasets.columns.type")}</TH>
-                  <TH className="text-right">{t("truenas.datasets.columns.used")}</TH>
-                  <TH className="text-right">{t("truenas.datasets.columns.available")}</TH>
-                  <TH>{t("truenas.datasets.columns.compression")}</TH>
-                  <TH>{t("truenas.datasets.columns.mountpoint")}</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {group.rows.map((ds) => {
-                  const depth = datasetDepth(ds.name);
-                  const leaf = ds.name.split("/").slice(-1)[0];
-                  const isVolume = ds.type.toUpperCase() === "VOLUME";
-                  return (
-                    <TR key={ds.name}>
-                      <TD className="text-fg font-medium">
-                        <span style={{ paddingLeft: `${depth * 1.25}rem` }}>{leaf}</span>
-                      </TD>
-                      <TD>
-                        <Badge tone={isVolume ? "accent" : "neutral"}>{ds.type}</Badge>
-                      </TD>
-                      <TD className="text-fg-muted text-right tabular-nums">{formatBytes(ds.usedBytes)}</TD>
-                      <TD className="text-fg-muted text-right tabular-nums">
-                        {formatBytes(ds.availableBytes)}
-                      </TD>
-                      <TD>
-                        {ds.compression ? (
-                          <Badge tone="neutral">{ds.compression}</Badge>
-                        ) : (
-                          <span className="text-fg-subtle">—</span>
-                        )}
-                      </TD>
-                      <TD className="text-fg-subtle font-mono text-xs">{ds.mountpoint || "—"}</TD>
-                    </TR>
-                  );
-                })}
-              </TBody>
-            </Table>
-          </Card>
-        </section>
+        <Card key={group.pool} className="overflow-hidden">
+          <CardHeader title={group.pool} />
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("truenas.datasets.columns.name")}</TH>
+                <TH>{t("truenas.datasets.columns.type")}</TH>
+                <TH className="text-right">{t("truenas.datasets.columns.used")}</TH>
+                <TH className="text-right">{t("truenas.datasets.columns.available")}</TH>
+                <TH>{t("truenas.datasets.columns.compression")}</TH>
+                <TH>{t("truenas.datasets.columns.mountpoint")}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {group.rows.map((ds) => {
+                const depth = datasetDepth(ds.name);
+                const leaf = ds.name.split("/").slice(-1)[0];
+                return (
+                  <TR key={ds.name}>
+                    <TD className="text-fg font-medium whitespace-nowrap">
+                      <span style={{ paddingLeft: `${depth}rem` }}>{leaf}</span>
+                    </TD>
+                    <TD className="text-fg-muted">{ds.type}</TD>
+                    <TD className="text-fg-muted text-right whitespace-nowrap">{formatBytes(ds.usedBytes)}</TD>
+                    <TD className="text-fg-muted text-right whitespace-nowrap">{formatBytes(ds.availableBytes)}</TD>
+                    <TD className="text-fg-muted">{ds.compression || "—"}</TD>
+                    <TD className="text-fg-muted font-mono text-xs">{ds.mountpoint || "—"}</TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
+        </Card>
       ))}
     </div>
   );

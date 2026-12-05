@@ -78,7 +78,7 @@ func status(_ []string) int {
 
 	access := "read-only"
 	if currentlyWritable() {
-		access = "writable — HomeHub can change sites"
+		access = "writable — devtracker can change sites"
 	}
 
 	banner("caddy-reader "+Version, "")
@@ -129,7 +129,7 @@ func uninstall(args []string) int {
 		"  " + envPath + "\n" +
 		"  /usr/local/bin/caddy-reader\n\n" +
 		"Your Caddyfile, your sites and Caddy itself are left exactly as they are.\n" +
-		"HomeHub will report this host as unreachable.")
+		"devtracker will report this host as unreachable.")
 	fmt.Println()
 
 	if !force {
@@ -172,7 +172,7 @@ func uninstall(args []string) int {
 
 	// Backups are the user's, not ours. Removing someone's only copy of a
 	// working config during an uninstall would be unforgivable.
-	if matches, _ := filepath.Glob(valueFromEnvFile("CADDYFILE", "/etc/caddy/Caddyfile") + ".homehub-*.bak"); len(matches) > 0 {
+	if matches, _ := filepath.Glob(valueFromEnvFile("CADDYFILE", "/etc/caddy/Caddyfile") + ".devtracker-*.bak"); len(matches) > 0 {
 		fmt.Println()
 		note(fmt.Sprintf("%d Caddyfile backup(s) were left in place. Delete them yourself if\n"+
 			"you no longer want them.", len(matches)))

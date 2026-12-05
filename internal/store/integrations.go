@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 type Integration struct {
@@ -14,6 +15,7 @@ type Integration struct {
 	Name            string          `db:"name"`
 	Config          json.RawMessage `db:"config"`
 	Enabled         bool            `db:"enabled"`
+	WebURL          *string         `db:"web_url"`
 	Status          string          `db:"status"`
 	StatusMessage   string          `db:"status_message"`
 	StatusChangedAt time.Time       `db:"status_changed_at"`
@@ -21,7 +23,7 @@ type Integration struct {
 	UpdatedAt       time.Time       `db:"updated_at"`
 }
 
-const integrationCols = `id, type, name, config, enabled, status, status_message, status_changed_at, created_at, updated_at`
+const integrationCols = `id, type, name, config, enabled, web_url, status, status_message, status_changed_at, created_at, updated_at`
 
 func (s *Store) CreateIntegration(ctx context.Context, typ, name string, config any) (*Integration, error) {
 	raw, err := json.Marshal(config)
@@ -60,6 +62,23 @@ func (s *Store) UpdateIntegration(ctx context.Context, id uuid.UUID, name string
 	return nil
 }
 
+// SetIntegrationWebURL stores a system's service URL; empty clears it. Its own
+// statement because it is not connection config: nothing here reconnects.
+func (s *Store) SetIntegrationWebURL(ctx context.Context, id uuid.UUID, webURL string) error {
+	var value *string
+	if webURL != "" {
+		value = &webURL
+	}
+	tag, err := s.pool.Exec(ctx, `update integrations set web_url = $2, updated_at = now() where id = $1`, id, value)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // SetIntegrationStatus records a health transition; returns true when the
 // status actually changed (callers use this to publish/notify only on edges).
 func (s *Store) SetIntegrationStatus(ctx context.Context, id uuid.UUID, status, message string) (bool, error) {
@@ -83,4 +102,14 @@ func (s *Store) DeleteIntegration(ctx context.Context, id uuid.UUID) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// SecretNames lists the names sealed under a vault scope, without opening
+// them — enough to know which stored secrets an edit would carry over.
+func (s *Store) SecretNames(ctx context.Context, scope string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `select name from secrets where scope = $1 order by name`, scope)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }

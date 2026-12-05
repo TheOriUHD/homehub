@@ -113,9 +113,12 @@ func ConfigFromJSON(raw json.RawMessage) map[string]any {
 
 // Supervision cadence.
 const (
-	healthInterval   = 15 * time.Second
-	collectInterval  = 30 * time.Second
-	reconnectMin     = 5 * time.Second
-	reconnectMax     = 2 * time.Minute
-	upstreamCallTime = 10 * time.Second
+	healthInterval  = 15 * time.Second
+	collectInterval = 30 * time.Second
+	reconnectMin    = 5 * time.Second
+	reconnectMax    = 2 * time.Minute
 )
+
+// UpstreamCallTime bounds one round of calls to an upstream, so a slow system
+// costs its own page and nothing else.
+const UpstreamCallTime = 10 * time.Second

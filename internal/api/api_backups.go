@@ -174,6 +174,11 @@ func (s *Server) UpdateBackupTarget(ctx context.Context, req UpdateBackupTargetR
 	if req.Body.Enabled != nil {
 		enabled = *req.Body.Enabled
 	}
+	var prevConfig map[string]any
+	_ = json.Unmarshal(row.Config, &prevConfig)
+	if missing := s.storedSecretsToReenter(ctx, "target:"+row.ID.String(), nil, prevConfig, req.Body.Config, req.Body.Secrets); len(missing) > 0 {
+		return UpdateBackupTarget400JSONResponse{BadRequestJSONResponse(secretsRequired(missing))}, nil
+	}
 	if err := s.store.UpdateBackupTarget(ctx, row.ID, name, req.Body.Config, retention, encrypt, enabled); err != nil {
 		return nil, err
 	}
@@ -360,7 +365,10 @@ func (s *Server) RestoreBackup(ctx context.Context, req RestoreBackupRequestObje
 		}
 		return nil, err
 	}
-	job, err := s.jobs.Enqueue(ctx, "backup.restore", backup.JobPayload{
+	// Never retried: a restore that failed left the database unchanged and
+	// said why, and repeating it unattended minutes later would replace
+	// whatever was written in between.
+	job, err := s.jobs.EnqueueOnce(ctx, "backup.restore", backup.JobPayload{
 		TargetID: req.Body.TargetId, UserID: id.User.ID, Path: req.Body.Path,
 	})
 	if err != nil {

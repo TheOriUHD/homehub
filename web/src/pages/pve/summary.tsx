@@ -2,25 +2,24 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Boxes, Cpu, MemoryStick, Network, Server } from "lucide-react";
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
 import { api, unwrap, type PveNode } from "@/lib/api";
-import { capacityBarClass, capacityTextClass, capacityTone } from "@/lib/capacity";
+import { capacityBarClass } from "@/lib/capacity";
 import { useMetricSeries } from "@/lib/metrics";
 import { cn, formatBytes, formatDuration } from "@/lib/utils";
-import { Card } from "@/ui/card";
-import { Badge, StatusDot } from "@/ui/badge";
+import { Card, CardHeader } from "@/ui/card";
+import { StatusDot, StatusText } from "@/ui/badge";
 import { ErrorState } from "@/ui/states";
 import { Skeleton } from "@/ui/skeleton";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { MultiSeriesChart, type ChartSeries } from "@/components/multi-series-chart";
 import { nodeAnchor, useHashFocus } from "./util";
 
 /**
  * PveSummaryPage is the instance dashboard: an aggregate stat row (cluster
  * identity, nodes, guests, fleet CPU/memory computed from the node list),
- * compact per-node cards with capacity-toned CPU/memory bars, and per-node
- * history charts fed by the metrics engine. Storage and tasks live on their
+ * a node table with capacity-toned CPU/memory bars, and per-node history
+ * charts fed by the metrics engine. Storage and tasks live on their
  * own tabs and are deliberately not repeated here.
  */
 export function PveSummaryPage() {
@@ -63,25 +62,23 @@ export function PveSummaryPage() {
   const running = guests.data?.filter((g) => g.status === "running").length ?? 0;
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
         <StatTile
-          icon={Network}
           label={data.clusterName ? t("pve.summary.cluster") : t("pve.summary.standalone")}
           value={data.clusterName || data.nodes[0]?.name || "—"}
           extra={
             data.quorate != null ? (
-              <Badge tone={data.quorate ? "success" : "danger"}>
+              <StatusText tone={data.quorate ? "success" : "danger"} className="text-xs">
                 {data.quorate ? t("pve.summary.quorate") : t("pve.summary.noQuorum")}
-              </Badge>
+              </StatusText>
             ) : undefined
           }
         />
         <StatTile
-          icon={Server}
           label={t("pve.summary.nodesLabel")}
           value={
-            <span className="flex items-baseline gap-1.5">
+            <span className="flex items-center gap-1.5">
               {online.length}/{data.nodes.length}
               <StatusDot
                 tone={online.length === data.nodes.length ? "success" : online.length > 0 ? "warning" : "danger"}
@@ -90,13 +87,12 @@ export function PveSummaryPage() {
           }
         />
         <StatTile
-          icon={Boxes}
           label={t("pve.summary.guestsLabel")}
           value={
             guests.data ? (
               <span>
                 {running}
-                <span className="text-fg-muted text-sm font-medium">/{guests.data.length}</span>
+                <span className="text-fg-muted font-normal">/{guests.data.length}</span>
               </span>
             ) : (
               "—"
@@ -104,16 +100,12 @@ export function PveSummaryPage() {
           }
         />
         <StatTile
-          icon={Cpu}
           label={t("pve.summary.cpuChart")}
           value={
             cores > 0 ? (
               <span>
                 {cpuPct.toFixed(cpuPct < 10 ? 1 : 0)}%
-                <span className="text-fg-muted text-sm font-medium">
-                  {" "}
-                  · {t("pve.summary.cores", { count: cores })}
-                </span>
+                <span className="text-fg-muted text-xs font-normal"> · {t("pve.summary.cores", { count: cores })}</span>
               </span>
             ) : (
               "—"
@@ -122,13 +114,12 @@ export function PveSummaryPage() {
           meterPct={cores > 0 ? cpuPct : undefined}
         />
         <StatTile
-          icon={MemoryStick}
           label={t("pve.summary.memChart")}
           value={
             memTotal > 0 ? (
-              <span className="text-base">
+              <span>
                 {formatBytes(memUsed)}
-                <span className="text-fg-muted text-sm font-medium"> / {formatBytes(memTotal)}</span>
+                <span className="text-fg-muted text-xs font-normal"> / {formatBytes(memTotal)}</span>
               </span>
             ) : (
               "—"
@@ -138,24 +129,26 @@ export function PveSummaryPage() {
         />
       </div>
 
-      <section className="space-y-2.5">
-        <h2 className="text-fg text-[15px] font-semibold">{t("pve.summary.nodes")}</h2>
-        {/* Columns follow the node count so small clusters fill the row
-            instead of leaving empty grid tracks. */}
-        <div
-          className={
-            data.nodes.length <= 1
-              ? "grid items-start gap-4"
-              : data.nodes.length === 2
-                ? "grid items-start gap-4 md:grid-cols-2"
-                : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
-          }
-        >
-          {data.nodes.map((node) => (
-            <NodeCard key={node.name} node={node} />
-          ))}
-        </div>
-      </section>
+      <Card className="overflow-hidden">
+        <CardHeader title={t("pve.summary.nodes")} />
+        <Table>
+          <THead>
+            <tr>
+              <TH>{t("pve.guests.columns.node")}</TH>
+              <TH>{t("pve.guests.columns.status")}</TH>
+              <TH className="hidden md:table-cell">{t("pve.summary.version")}</TH>
+              <TH className="hidden text-right md:table-cell">{t("pve.guests.columns.uptime")}</TH>
+              <TH className="text-right">{t("pve.summary.cpuChart")}</TH>
+              <TH className="text-right">{t("pve.summary.memChart")}</TH>
+            </tr>
+          </THead>
+          <TBody>
+            {data.nodes.map((node) => (
+              <NodeRow key={node.name} node={node} />
+            ))}
+          </TBody>
+        </Table>
+      </Card>
 
       {data.nodes.length > 0 && <ClusterCharts instanceId={instanceId} nodes={data.nodes} />}
     </div>
@@ -164,82 +157,73 @@ export function PveSummaryPage() {
 
 function SummarySkeleton() {
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 5 }, (_, i) => (
-          <Card key={i} className="p-4">
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="mt-2.5 h-6 w-20" />
+          <Card key={i} className="p-3">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-2 h-5 w-20" />
           </Card>
         ))}
       </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 2 }, (_, i) => (
-          <Card key={i} className="p-4">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="mt-4 h-4 w-full" />
-            <Skeleton className="mt-3 h-4 w-full" />
-          </Card>
-        ))}
-      </div>
+      <Card className="p-4">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="mt-4 h-4 w-full" />
+        <Skeleton className="mt-3 h-4 w-full" />
+      </Card>
     </div>
   );
 }
 
 function StatTile({
-  icon: Icon,
   label,
   value,
   extra,
   meterPct,
 }: {
-  icon: LucideIcon;
   label: string;
   value: ReactNode;
-  /** Optional second row (e.g. the quorum badge) under the value. */
+  /** Optional second row (e.g. the quorum state) under the value. */
   extra?: ReactNode;
   meterPct?: number;
 }) {
   const clamped = meterPct === undefined ? undefined : Math.min(Math.max(meterPct, 0), 100);
   return (
-    <Card className="p-4">
-      <div className="flex items-center gap-3.5">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-9 shrink-0 items-center justify-center rounded-lg">
-          <Icon className="size-4" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-fg-subtle text-[11px] font-semibold tracking-wide uppercase">{label}</p>
-          <div className="text-fg mt-0.5 truncate text-lg font-semibold tracking-tight">{value}</div>
-        </div>
-      </div>
-      {extra !== undefined && <div className="mt-2.5">{extra}</div>}
-      {clamped !== undefined && (
-        <div className="bg-bg-subtle mt-3 h-1.5 w-full overflow-hidden rounded-full">
-          <div
-            className={cn("h-full rounded-full transition-[width]", capacityBarClass(clamped))}
-            style={{ width: `${clamped}%` }}
-          />
-        </div>
-      )}
+    <Card className="p-3">
+      <p className="text-fg-muted truncate text-xs">{label}</p>
+      <div className="text-fg mt-1 truncate text-base font-semibold tabular-nums">{value}</div>
+      {extra !== undefined && <div className="mt-1">{extra}</div>}
+      {clamped !== undefined && <Bar pct={clamped} className="mt-2 w-full" />}
     </Card>
   );
 }
 
-/**
- * One node's live state: identity with a status dot and uptime, then CPU and
- * memory bars in the shared capacity tones. Offline nodes stay on the board,
- * dimmed, without bars — their last-reported numbers would only mislead.
- */
+function Bar({ pct, className }: { pct: number; className?: string }) {
+  const clamped = Math.min(Math.max(pct, 0), 100);
+  return (
+    <span className={cn("bg-bg-subtle block h-1 overflow-hidden rounded-sm", className)}>
+      <span
+        className={cn("block h-full rounded-sm transition-[width]", capacityBarClass(clamped))}
+        style={{ width: `${clamped}%` }}
+      />
+    </span>
+  );
+}
+
 /**
  * Proxmox reports versions like "pve-manager/9.2.10/43df2e01f27a1a19"; the
- * build hash after the second slash is noise at card scale.
+ * build hash after the second slash is noise at table scale.
  */
 function shortPveVersion(version: string | undefined): string {
   if (!version) return "Proxmox VE";
   return version.split("/").slice(0, 2).join("/");
 }
 
-function NodeCard({ node }: { node: PveNode }) {
+/**
+ * One node's live state. Offline nodes stay on the board without bars: their
+ * last-reported numbers would only mislead.
+ */
+function NodeRow({ node }: { node: PveNode }) {
   const { t } = useTranslation();
   // Clicking a node in the resource tree lands here rather than at the top.
   const focused = useHashFocus(nodeAnchor(node.name));
@@ -248,75 +232,47 @@ function NodeCard({ node }: { node: PveNode }) {
   const memPct = node.maxMemBytes > 0 ? (node.memBytes / node.maxMemBytes) * 100 : 0;
 
   return (
-    <Card
+    <TR
       id={nodeAnchor(node.name)}
-      className={cn(
-        "scroll-mt-6 p-4 transition-shadow duration-300",
-        !online && "opacity-75",
-        focused && "ring-accent/70 ring-2",
-      )}
+      className={cn("scroll-mt-6 transition-colors duration-300", focused && "bg-accent-soft/40")}
     >
-      <div className="flex items-start gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-9 shrink-0 items-center justify-center rounded-lg">
-          <Server className="size-4.5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-fg flex items-center gap-2 text-sm font-semibold">
-            <span className="truncate">{node.name}</span>
-            <StatusDot tone={online ? "success" : "danger"} pulse={!online} />
-          </p>
-          <p className="text-fg-muted truncate text-xs">
-            {online
-              ? `${shortPveVersion(node.pveVersion)} · ${t("health.uptime").toLowerCase()} ${formatDuration(node.uptimeSeconds)}`
-              : node.status}
-          </p>
-        </div>
-      </div>
-
-      {online && (
-        <div className="mt-3.5 space-y-3">
-          <Meter
-            label={t("pve.summary.cpuChart")}
-            value={t("pve.summary.nodeCpu", {
-              pct: cpuPct.toFixed(cpuPct < 10 ? 1 : 0),
-              count: node.maxCpu,
-            })}
-            pct={cpuPct}
-          />
-          <Meter
-            label={t("pve.summary.memChart")}
-            value={t("pve.summary.memValue", {
+      <TD className="text-fg font-medium whitespace-nowrap">{node.name}</TD>
+      <TD>
+        <StatusText tone={online ? "success" : "danger"}>
+          {online ? t("pve.summary.nodeOnline") : node.status === "offline" ? t("pve.summary.nodeOffline") : node.status}
+        </StatusText>
+      </TD>
+      <TD className="text-fg-muted hidden font-mono text-xs md:table-cell">
+        {online ? shortPveVersion(node.pveVersion) : "—"}
+      </TD>
+      <TD className="text-fg-muted hidden text-right whitespace-nowrap md:table-cell">
+        {online ? formatDuration(node.uptimeSeconds) : "—"}
+      </TD>
+      <TD className="text-fg-muted text-right whitespace-nowrap">
+        {online ? (
+          <span className="inline-flex items-center justify-end gap-2">
+            <Bar pct={cpuPct} className="w-16" />
+            {t("pve.summary.nodeCpu", { pct: cpuPct.toFixed(cpuPct < 10 ? 1 : 0), count: node.maxCpu })}
+          </span>
+        ) : (
+          "—"
+        )}
+      </TD>
+      <TD className="text-fg-muted text-right whitespace-nowrap">
+        {online ? (
+          <span className="inline-flex items-center justify-end gap-2">
+            <Bar pct={memPct} className="w-16" />
+            {t("pve.summary.memValue", {
               used: formatBytes(node.memBytes),
               total: formatBytes(node.maxMemBytes),
               pct: Math.round(memPct),
             })}
-            pct={memPct}
-          />
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function Meter({ label, value, pct }: { label: string; value: string; pct: number }) {
-  const clamped = Math.min(Math.max(pct, 0), 100);
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-fg-subtle text-[11px] font-semibold tracking-wide uppercase">
-          {label}
-        </span>
-        <span className={cn("text-[13px] font-medium tabular-nums", capacityTextClass[capacityTone(clamped)])}>
-          {value}
-        </span>
-      </div>
-      <div className="bg-bg-subtle mt-1.5 h-1.5 w-full overflow-hidden rounded-full">
-        <div
-          className={cn("h-full rounded-full transition-[width]", capacityBarClass(clamped))}
-          style={{ width: `${clamped}%` }}
-        />
-      </div>
-    </div>
+          </span>
+        ) : (
+          "—"
+        )}
+      </TD>
+    </TR>
   );
 }
 
@@ -357,15 +313,15 @@ function ClusterCharts({ instanceId, nodes }: { instanceId: string; nodes: PveNo
           onSeries={handleSeries}
         />
       ))}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
         <Card className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
+          <p className="text-fg mb-2 text-base font-semibold">
             {t("pve.summary.chartCpu")}
           </p>
           {hasCpu ? <MultiSeriesChart series={cpuSeries} height={180} /> : <ChartCollecting />}
         </Card>
         <Card className="p-4">
-          <p className="text-fg-subtle mb-1 text-xs font-semibold uppercase">
+          <p className="text-fg mb-2 text-base font-semibold">
             {t("pve.summary.chartMem")}
           </p>
           {hasMem ? <MultiSeriesChart series={memSeries} height={180} /> : <ChartCollecting />}
@@ -409,7 +365,7 @@ function NodeSeriesLoader({
 function ChartCollecting() {
   const { t } = useTranslation();
   return (
-    <div className="text-fg-subtle flex h-[180px] items-center justify-center text-[13px]">
+    <div className="text-fg-muted flex h-[180px] items-center justify-center text-sm">
       {t("pve.summary.collecting")}
     </div>
   );

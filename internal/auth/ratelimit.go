@@ -30,6 +30,14 @@ func newKeyedLimiter(perMinute float64, burst int) *keyedLimiter {
 	}
 }
 
+// Limiter is the same per-key token bucket, for callers outside this package.
+type Limiter = keyedLimiter
+
+// NewLimiter returns a Limiter allowing perMinute with the given burst.
+func NewLimiter(perMinute float64, burst int) *Limiter {
+	return newKeyedLimiter(perMinute, burst)
+}
+
 // Allow reports whether the key may proceed, consuming one token if so.
 func (k *keyedLimiter) Allow(key string) bool {
 	k.mu.Lock()

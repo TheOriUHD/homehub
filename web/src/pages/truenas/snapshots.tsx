@@ -1,6 +1,5 @@
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Camera } from "lucide-react";
 import { formatBytes, formatRelative } from "@/lib/utils";
 import { Card } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
@@ -31,11 +30,7 @@ export function TruenasSnapshotsPage() {
   if (rows.length === 0) {
     return (
       <Card>
-        <EmptyState
-          icon={Camera}
-          title={t("truenas.snapshots.empty.title")}
-          body={t("truenas.snapshots.empty.body")}
-        />
+        <EmptyState title={t("truenas.snapshots.empty.title")} />
       </Card>
     );
   }
@@ -55,11 +50,11 @@ export function TruenasSnapshotsPage() {
           {rows.map((snap, i) => (
             <TR key={`${snap.name}-${i}`}>
               <TD className="text-fg font-mono text-xs">{snap.name}</TD>
-              <TD className="text-fg-muted">{snap.dataset}</TD>
+              <TD className="text-fg-muted font-mono text-xs">{snap.dataset}</TD>
               <TD className="text-fg-muted text-right tabular-nums">
                 {typeof snap.usedBytes === "number" ? formatBytes(snap.usedBytes) : "—"}
               </TD>
-              <TD className="text-fg-subtle text-right">{formatRelative(snap.createdAt)}</TD>
+              <TD className="text-fg-muted text-right whitespace-nowrap">{formatRelative(snap.createdAt)}</TD>
             </TR>
           ))}
         </TBody>

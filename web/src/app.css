@@ -7,6 +7,10 @@
    mapped into Tailwind utilities via @theme inline. Components use only
    semantic utilities (bg-surface, text-fg-muted, border-edge, …) — never raw
    palette values — so both themes stay coherent by construction.
+
+   The stock Tailwind scales are overridden below on purpose: rounded-*,
+   text-*, shadow-*, tracking-* and font-bold all resolve to the design
+   system, so a class on a page can't step outside it.
 --------------------------------------------------------------------------- */
 
 @font-face {
@@ -17,91 +21,97 @@
   src: url("./assets/fonts/InterVariable.woff2") format("woff2");
 }
 
+/* Neutrals stay under 0.005 chroma. The accent is for primary actions, links,
+   selection and focus only. Status colours mean status and nothing else; each
+   one is AA as text on bg, surface and overlay, so bg-x and text-x share it. */
 :root[data-theme="light"] {
-  --hh-bg: oklch(0.977 0.003 260);
-  --hh-bg-subtle: oklch(0.955 0.004 260);
+  --hh-bg: oklch(0.975 0.002 250);
+  --hh-bg-subtle: oklch(0.955 0.002 250);
   --hh-surface: oklch(1 0 0);
-  --hh-surface-hover: oklch(0.965 0.003 260);
+  --hh-surface-hover: oklch(0.965 0.002 250);
   --hh-overlay: oklch(1 0 0);
-  --hh-edge: oklch(0.91 0.006 260);
-  --hh-edge-strong: oklch(0.85 0.008 260);
-  --hh-fg: oklch(0.23 0.012 265);
-  --hh-fg-muted: oklch(0.45 0.014 265);
-  --hh-fg-subtle: oklch(0.60 0.012 265);
-  --hh-accent: oklch(0.54 0.19 275);
-  --hh-accent-hover: oklch(0.49 0.20 275);
-  --hh-accent-fg: oklch(0.99 0.005 275);
-  --hh-accent-soft: oklch(0.94 0.035 275);
-  --hh-accent-soft-fg: oklch(0.42 0.17 275);
-  --hh-success: oklch(0.60 0.13 160);
-  --hh-success-soft: oklch(0.94 0.045 160);
-  --hh-success-soft-fg: oklch(0.40 0.10 160);
-  --hh-warning: oklch(0.72 0.14 75);
-  --hh-warning-soft: oklch(0.95 0.055 85);
-  --hh-warning-soft-fg: oklch(0.47 0.11 70);
-  --hh-danger: oklch(0.58 0.20 25);
-  --hh-danger-hover: oklch(0.52 0.21 25);
-  --hh-danger-soft: oklch(0.94 0.04 20);
-  --hh-danger-soft-fg: oklch(0.45 0.17 25);
-  --hh-info: oklch(0.60 0.12 240);
-  --hh-info-soft: oklch(0.94 0.035 240);
-  --hh-info-soft-fg: oklch(0.43 0.10 240);
-  --hh-ring: oklch(0.54 0.19 275 / 45%);
-  --hh-shadow-1: 0 1px 2px oklch(0.2 0.01 265 / 6%), 0 1px 1px oklch(0.2 0.01 265 / 4%);
-  --hh-shadow-2: 0 2px 8px oklch(0.2 0.01 265 / 8%), 0 1px 2px oklch(0.2 0.01 265 / 5%);
-  --hh-shadow-3: 0 12px 32px oklch(0.2 0.01 265 / 14%), 0 2px 8px oklch(0.2 0.01 265 / 8%);
-  /* Categorical series palette for multi-series charts (History). Colors
-     attach to picked series in fixed order 1..6 and never re-shuffle. */
-  --hh-series-1: #4f46e5; /* indigo */
-  --hh-series-2: #0d9488; /* teal */
-  --hh-series-3: #d97706; /* amber */
-  --hh-series-4: #db2777; /* pink */
-  --hh-series-5: #2563eb; /* blue */
-  --hh-series-6: #65a30d; /* lime */
+  --hh-edge: oklch(0.91 0.003 250);
+  --hh-edge-strong: oklch(0.84 0.004 250);
+  --hh-fg: oklch(0.24 0.004 250);
+  --hh-fg-muted: oklch(0.43 0.004 250);
+  --hh-fg-subtle: oklch(0.51 0.004 250);
+  --hh-accent: oklch(0.51 0.12 245);
+  --hh-accent-hover: oklch(0.46 0.12 245);
+  --hh-accent-fg: oklch(0.99 0 0);
+  --hh-accent-soft: oklch(0.945 0.018 245);
+  --hh-accent-soft-fg: oklch(0.42 0.10 245);
+  --hh-success: oklch(0.50 0.085 160);
+  --hh-success-soft: oklch(0.95 0.02 160);
+  --hh-success-soft-fg: oklch(0.40 0.07 160);
+  --hh-warning: oklch(0.54 0.1 70);
+  --hh-warning-soft: oklch(0.95 0.03 85);
+  --hh-warning-soft-fg: oklch(0.42 0.08 70);
+  --hh-danger: oklch(0.51 0.15 25);
+  --hh-danger-hover: oklch(0.46 0.15 25);
+  --hh-danger-soft: oklch(0.95 0.02 20);
+  --hh-danger-soft-fg: oklch(0.42 0.13 25);
+  --hh-info: oklch(0.51 0.08 240);
+  --hh-info-soft: oklch(0.95 0.015 240);
+  --hh-info-soft-fg: oklch(0.42 0.07 240);
+  --hh-ring: oklch(0.51 0.12 245);
+  --hh-scrim: oklch(0.2 0 0 / 40%);
+  --hh-switch-thumb: oklch(1 0 0);
+  /* Panels are flat: shadow-1 draws nothing. Overlays share one soft shadow. */
+  --hh-shadow-1: 0 0 #0000;
+  --hh-shadow-overlay: 0 4px 16px oklch(0.2 0 0 / 12%);
+  /* Categorical series palette. Colours attach to picked series in fixed
+     order 1..6 and never re-shuffle. Single-series charts use series 1. */
+  --hh-series-1: oklch(0.50 0.15 277); /* indigo */
+  --hh-series-2: oklch(0.56 0.09 185); /* teal */
+  --hh-series-3: oklch(0.63 0.13 60); /* amber */
+  --hh-series-4: oklch(0.57 0.15 355); /* pink */
+  --hh-series-5: oklch(0.54 0.14 258); /* blue */
+  --hh-series-6: oklch(0.61 0.13 130); /* lime */
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
-  --hh-bg: oklch(0.185 0.012 265);
-  --hh-bg-subtle: oklch(0.16 0.012 265);
-  --hh-surface: oklch(0.225 0.013 265);
-  --hh-surface-hover: oklch(0.26 0.014 265);
-  --hh-overlay: oklch(0.245 0.014 265);
-  --hh-edge: oklch(0.31 0.013 265);
-  --hh-edge-strong: oklch(0.38 0.014 265);
-  --hh-fg: oklch(0.93 0.006 260);
-  --hh-fg-muted: oklch(0.72 0.010 260);
-  --hh-fg-subtle: oklch(0.58 0.010 260);
-  --hh-accent: oklch(0.64 0.17 275);
-  --hh-accent-hover: oklch(0.69 0.16 275);
-  --hh-accent-fg: oklch(0.985 0.005 275);
-  --hh-accent-soft: oklch(0.30 0.06 275);
-  --hh-accent-soft-fg: oklch(0.80 0.10 275);
-  --hh-success: oklch(0.70 0.13 160);
-  --hh-success-soft: oklch(0.30 0.045 160);
-  --hh-success-soft-fg: oklch(0.80 0.11 160);
-  --hh-warning: oklch(0.78 0.13 80);
-  --hh-warning-soft: oklch(0.31 0.05 80);
-  --hh-warning-soft-fg: oklch(0.83 0.11 85);
-  --hh-danger: oklch(0.65 0.18 25);
-  --hh-danger-hover: oklch(0.70 0.17 25);
-  --hh-danger-soft: oklch(0.30 0.06 25);
-  --hh-danger-soft-fg: oklch(0.80 0.10 25);
-  --hh-info: oklch(0.70 0.11 240);
-  --hh-info-soft: oklch(0.30 0.045 240);
-  --hh-info-soft-fg: oklch(0.79 0.09 240);
-  --hh-ring: oklch(0.64 0.17 275 / 55%);
-  --hh-shadow-1: 0 1px 2px oklch(0 0 0 / 30%);
-  --hh-shadow-2: 0 2px 8px oklch(0 0 0 / 35%), 0 1px 2px oklch(0 0 0 / 25%);
-  --hh-shadow-3: 0 12px 32px oklch(0 0 0 / 50%), 0 2px 8px oklch(0 0 0 / 35%);
-  /* Categorical series palette for multi-series charts (History) — brighter
-     variants of the light-theme hues, same fixed 1..6 assignment order. */
-  --hh-series-1: #818cf8; /* indigo */
-  --hh-series-2: #2dd4bf; /* teal */
-  --hh-series-3: #fbbf24; /* amber */
-  --hh-series-4: #f472b6; /* pink */
-  --hh-series-5: #60a5fa; /* blue */
-  --hh-series-6: #a3e635; /* lime */
+:root[data-theme="dark"],
+.theme-dark {
+  --hh-bg: oklch(0.165 0.002 250);
+  --hh-bg-subtle: oklch(0.145 0.002 250);
+  --hh-surface: oklch(0.2 0.003 250);
+  --hh-surface-hover: oklch(0.235 0.003 250);
+  --hh-overlay: oklch(0.225 0.003 250);
+  --hh-edge: oklch(0.285 0.004 250);
+  --hh-edge-strong: oklch(0.36 0.004 250);
+  --hh-fg: oklch(0.93 0.002 250);
+  --hh-fg-muted: oklch(0.75 0.003 250);
+  --hh-fg-subtle: oklch(0.66 0.004 250);
+  --hh-accent: oklch(0.71 0.10 245);
+  --hh-accent-hover: oklch(0.76 0.09 245);
+  --hh-accent-fg: oklch(0.17 0.003 250);
+  --hh-accent-soft: oklch(0.29 0.035 245);
+  --hh-accent-soft-fg: oklch(0.84 0.06 245);
+  --hh-success: oklch(0.74 0.09 160);
+  --hh-success-soft: oklch(0.28 0.03 160);
+  --hh-success-soft-fg: oklch(0.84 0.07 160);
+  --hh-warning: oklch(0.78 0.10 80);
+  --hh-warning-soft: oklch(0.29 0.035 80);
+  --hh-warning-soft-fg: oklch(0.85 0.08 85);
+  --hh-danger: oklch(0.71 0.13 25);
+  --hh-danger-hover: oklch(0.76 0.12 25);
+  --hh-danger-soft: oklch(0.29 0.05 25);
+  --hh-danger-soft-fg: oklch(0.85 0.07 25);
+  --hh-info: oklch(0.74 0.08 240);
+  --hh-info-soft: oklch(0.29 0.03 240);
+  --hh-info-soft-fg: oklch(0.84 0.06 240);
+  --hh-ring: oklch(0.71 0.10 245);
+  --hh-scrim: oklch(0 0 0 / 50%);
+  --hh-switch-thumb: oklch(0.97 0 0);
+  --hh-shadow-1: 0 0 #0000;
+  --hh-shadow-overlay: 0 4px 16px oklch(0 0 0 / 45%);
+  /* Same hues and order as light, lifted for the dark ground. */
+  --hh-series-1: oklch(0.70 0.11 277); /* indigo */
+  --hh-series-2: oklch(0.74 0.09 185); /* teal */
+  --hh-series-3: oklch(0.79 0.12 80); /* amber */
+  --hh-series-4: oklch(0.74 0.12 355); /* pink */
+  --hh-series-5: oklch(0.72 0.11 258); /* blue */
+  --hh-series-6: oklch(0.80 0.13 130); /* lime */
   color-scheme: dark;
 }
 
@@ -113,6 +123,7 @@
   --color-bg-subtle: var(--hh-bg-subtle);
   --color-surface: var(--hh-surface);
   --color-surface-hover: var(--hh-surface-hover);
+  --color-surface-raised: var(--hh-overlay);
   --color-overlay: var(--hh-overlay);
   --color-edge: var(--hh-edge);
   --color-edge-strong: var(--hh-edge-strong);
@@ -138,17 +149,90 @@
   --color-info-soft: var(--hh-info-soft);
   --color-info-soft-fg: var(--hh-info-soft-fg);
   --color-ring: var(--hh-ring);
+  --color-scrim: var(--hh-scrim);
+  --color-switch-thumb: var(--hh-switch-thumb);
 
+  /* The console's fixed palette (UniFi OS, measured by Aperture from the
+     reference screens; see src/console/README.md). Dark only. */
+  --color-ink-950: #0c0d0e;
+  --color-ink-900: #111314;
+  --color-ink-850: #16181a;
+  --color-ink-800: #1b1e21;
+  --color-ink-750: #212427;
+  --color-ink-700: #282a2e;
+  --color-ink-650: #303338;
+  --color-ink-600: #3a3e43;
+  --color-line: #222527;
+  --color-line-strong: #2f3236;
+  --color-fg-faint: #6f7378;
+  --color-brand: #4797ff;
+  --color-brand-solid: #006fff;
+  --color-brand-hover: #2b86ff;
+  --color-brand-ink: #022650;
+  --color-rec: #f0494e;
+  --color-warn: #eb9608;
+  --color-motion: #5fa8ff;
+  --color-online: #39c66d;
+  --color-rail-idle: #34383d;
+  --color-rail-rec: #05254d;
+  --color-rail-event: #0b4ead;
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-drawer: -16px 0 40px rgba(0, 0, 0, 0.45);
+
+  /* Every shadow utility resolves to flat or the one overlay shadow, so a
+     panel can't pick up elevation by reaching for a stock Tailwind name. */
   --shadow-1: var(--hh-shadow-1);
-  --shadow-2: var(--hh-shadow-2);
-  --shadow-3: var(--hh-shadow-3);
+  --shadow-2: var(--hh-shadow-overlay);
+  --shadow-3: var(--hh-shadow-overlay);
+  --shadow-overlay: var(--hh-shadow-overlay);
+  --shadow-2xs: var(--hh-shadow-1);
+  --shadow-xs: var(--hh-shadow-1);
+  --shadow-sm: var(--hh-shadow-1);
+  --shadow-md: var(--hh-shadow-1);
+  --shadow-lg: var(--hh-shadow-overlay);
+  --shadow-xl: var(--hh-shadow-overlay);
+  --shadow-2xl: var(--hh-shadow-overlay);
 
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.875rem;
+  /* sm badges, md buttons and inputs, lg panels, xl dialogs and menus. */
+  --radius-xs: var(--hh-radius-xs, 3px);
+  --radius-sm: var(--hh-radius-sm, 3px);
+  --radius-md: var(--hh-radius-md, 4px);
+  --radius-lg: var(--hh-radius-lg, 6px);
+  --radius-xl: var(--hh-radius-xl, 8px);
+  --radius-2xl: var(--hh-radius-2xl, 8px);
+  --radius-3xl: var(--hh-radius-3xl, 8px);
+  --radius-4xl: var(--hh-radius-4xl, 8px);
 
-  --ease-out-quick: cubic-bezier(0.16, 1, 0.3, 1);
+  /* 12 secondary, 13 body and tables, 14 panel titles, 20 page titles. */
+  --text-xs: var(--hh-text-xs, 12px);
+  --text-xs--line-height: 16px;
+  --text-sm: var(--hh-text-sm, 13px);
+  --text-sm--line-height: 20px;
+  --text-base: var(--hh-text-base, 14px);
+  --text-base--line-height: 20px;
+  --text-lg: var(--hh-text-lg, 14px);
+  --text-lg--line-height: 20px;
+  --text-xl: var(--hh-text-xl, 20px);
+  --text-xl--line-height: 28px;
+  --text-2xl: var(--hh-text-2xl, 20px);
+  --text-2xl--line-height: 28px;
+  --text-3xl: var(--hh-text-3xl, 20px);
+  --text-3xl--line-height: 28px;
+
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+
+  --tracking-tighter: 0;
+  --tracking-tight: 0;
+  --tracking-wide: 0;
+  --tracking-wider: 0;
+  --tracking-widest: 0;
+
+  --animate-ping: none;
+
+  --default-transition-duration: 120ms;
+  --ease-out-quick: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* ---- base ----------------------------------------------------------------- */
@@ -161,9 +245,19 @@ body,
 
 body {
   @apply bg-bg text-fg font-sans antialiased;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  font-feature-settings: "cv11", "ss01";
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+b,
+strong {
+  font-weight: 600;
+}
+
+/* Every lucide icon draws at 1.5, whatever its size. */
+.lucide {
+  stroke-width: 1.5;
 }
 
 ::selection {
@@ -179,8 +273,7 @@ body {
 /* Focus is always visible for keyboard users, never for pointer clicks. */
 :focus-visible {
   outline: 2px solid var(--hh-ring);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  outline-offset: 1px;
 }
 
 /* Opt-out for a control whose WRAPPER shows the focus state — the assistant
@@ -205,29 +298,30 @@ body {
 /* ---- shared component recipes --------------------------------------------- */
 
 @utility card {
-  @apply bg-surface border-edge rounded-lg border shadow-1;
+  @apply bg-surface border-edge rounded-lg border;
 }
 
 @utility interactive-muted {
-  @apply text-fg-muted hover:text-fg hover:bg-surface-hover rounded-md transition-colors duration-150;
+  @apply text-fg-muted hover:text-fg hover:bg-surface-hover rounded-md transition-colors;
 }
 
-/* Keyframes for overlay + toast motion. */
+/* ---- motion ---------------------------------------------------------------- */
+
 @keyframes hh-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 @keyframes hh-pop-in {
-  from { opacity: 0; transform: scale(0.97) translateY(4px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-@keyframes hh-slide-up {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes hh-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+@keyframes hh-slide-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes hh-skeleton {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 /* Scrollable-but-chromeless: tab bars scroll on overflow without showing a bar. */
@@ -241,21 +335,4 @@ body {
 @keyframes hh-glint {
   0% { background-position: 0% 0%; }
   100% { background-position: 200% 200%; }
-}
-
-/* Alert bell: a short swing, then a long rest — rings periodically while
-   something warning-or-worse is active. */
-@keyframes hh-bell-ring {
-  0%, 30%, 100% { transform: rotate(0deg); }
-  3% { transform: rotate(14deg); }
-  7% { transform: rotate(-12deg); }
-  11% { transform: rotate(9deg); }
-  15% { transform: rotate(-7deg); }
-  19% { transform: rotate(4deg); }
-  23% { transform: rotate(-2deg); }
-  27% { transform: rotate(1deg); }
-}
-.hh-bell-ringing {
-  animation: hh-bell-ring 4s ease-in-out infinite;
-  transform-origin: 50% 2px;
 }

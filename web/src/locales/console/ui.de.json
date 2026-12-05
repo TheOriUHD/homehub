@@ -1,0 +1,13 @@
+{
+  "filters": "Filter",
+  "hideFilters": "Filter ausblenden",
+  "showFilters": "Filter einblenden",
+  "done": "Fertig",
+  "clearSearch": "Suche leeren",
+  "clearFilters": "Filter zurücksetzen",
+  "customizeColumns": "Spalten anpassen",
+  "createNew": "Neu erstellen",
+  "manage": "Verwalten",
+  "selectAll": "Alle auswählen",
+  "selected": "Ausgewählt ({{count}})"
+}

@@ -1,5 +1,7 @@
 package pve
 
+import "strings"
+
 // VersionInfo is the API server's version, from GET /version.
 type VersionInfo struct {
 	Version string `json:"version"`
@@ -93,6 +95,23 @@ type Task struct {
 	ExitStatus string    `json:"exitstatus"`
 	StartTime  FlexInt64 `json:"starttime"`
 	EndTime    FlexInt64 `json:"endtime"`
+}
+
+// Running reports whether the task is still going. A row with an end time is
+// over whatever its status says; /cluster/tasks leaves status empty on a live
+// task where other listings say "RUNNING".
+func (t Task) Running() bool {
+	return t.EndTime == 0 && (t.Status == "" || strings.EqualFold(t.Status, "running"))
+}
+
+// ReplicationJob is one row of GET /nodes/{node}/replication: the storage
+// replication jobs running from that node, with their current state.
+type ReplicationJob struct {
+	ID        string    `json:"id"`
+	Guest     FlexInt64 `json:"guest"`
+	Target    string    `json:"target"`
+	FailCount FlexInt64 `json:"fail_count"`
+	Error     string    `json:"error"`
 }
 
 // TaskStatus is GET /nodes/{node}/tasks/{upid}/status. Status is "running"

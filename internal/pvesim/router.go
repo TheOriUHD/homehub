@@ -34,6 +34,7 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/version", s.getVersion)
 		r.Get("/cluster/status", s.getClusterStatus)
 		r.Get("/cluster/resources", s.getClusterResources)
+		r.Get("/cluster/tasks", s.getClusterTasks)
 		r.Get("/cluster/backup", s.getBackupJobs)
 		r.Post("/cluster/backup", s.postBackupJob)
 		r.Put("/cluster/backup/{id}", s.putBackupJob)
@@ -47,6 +48,7 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/tasks", s.getTasks)
 			r.Get("/tasks/{upid}/status", s.getTaskStatus)
 			r.Get("/tasks/{upid}/log", s.getTaskLog)
+			r.Get("/replication", s.getNodeReplication)
 			r.Post("/vzdump", s.postVzdump)
 			// Real PVE serves guest console websockets ONLY at the
 			// guest-scoped path; the node-level endpoint is the node shell.

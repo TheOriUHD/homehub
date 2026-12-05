@@ -119,7 +119,7 @@ func (s *server) handlePutCaddyfile(w http.ResponseWriter, r *http.Request) {
 
 	if !s.writable {
 		writeJSON(w, http.StatusForbidden, map[string]string{
-			"error": "This helper is running read-only. Start it with --writable to let HomeHub " +
+			"error": "This helper is running read-only. Start it with --writable to let devtracker " +
 				"change the Caddyfile, and give it write access to the file.",
 		})
 		return
@@ -168,7 +168,7 @@ func (s *server) handlePutCaddyfile(w http.ResponseWriter, r *http.Request) {
 
 	// --- Caddy accepted it: now make it survive a restart --------------------
 
-	backup := fmt.Sprintf("%s.homehub-%s.bak", s.caddyfile, time.Now().UTC().Format("20060102-150405"))
+	backup := fmt.Sprintf("%s.devtracker-%s.bak", s.caddyfile, time.Now().UTC().Format("20060102-150405"))
 	if err := os.WriteFile(backup, []byte(current.Text), 0o600); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{
 			"error": "Caddy is serving the change, but the backup could not be saved so the file " +
@@ -276,7 +276,7 @@ func tidyCaddyOutput(out string, tmpName string) string {
 
 /** Keep the last few backups; unbounded ones just fill the disk quietly. */
 func pruneBackups(caddyfile string) {
-	pattern := caddyfile + ".homehub-*.bak"
+	pattern := caddyfile + ".devtracker-*.bak"
 	matches, err := filepath.Glob(pattern)
 	if err != nil || len(matches) <= keepBackups {
 		return

@@ -56,17 +56,17 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
   const ro = !canConfigure;
 
   return (
-    <div className="border-edge space-y-4 rounded-lg border p-3.5">
+    <div className="border-edge space-y-4 rounded-lg border p-3">
       <div className="space-y-1">
-        <p className="text-fg text-[13px] font-semibold">{t("assistant.telegram.policy.title")}</p>
-        <p className="text-fg-subtle text-[12px]">{t("assistant.telegram.policy.intro")}</p>
+        <p className="text-fg text-base font-semibold">{t("assistant.telegram.policy.title")}</p>
+        <p className="text-fg-muted text-xs">{t("assistant.telegram.policy.intro")}</p>
         {s && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <Badge tone={s.queued > 0 ? "warning" : "neutral"}>
               {t("assistant.telegram.policy.queued", { count: s.queued })}
             </Badge>
             {s.nextDigestAt && (
-              <Badge tone="neutral">{t("assistant.telegram.policy.next", { when: formatRelative(s.nextDigestAt) })}</Badge>
+              <span className="text-fg-muted text-xs">{t("assistant.telegram.policy.next", { when: formatRelative(s.nextDigestAt) })}</span>
             )}
             {s.quietNow && <Badge tone="info">{t("assistant.telegram.policy.quietNow")}</Badge>}
           </div>
@@ -75,14 +75,14 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
 
       {/* what interrupts */}
       <div className="space-y-2">
-        <p className="text-fg text-[12.5px] font-medium">{t("assistant.telegram.policy.immediate")}</p>
+        <p className="text-fg text-sm font-medium">{t("assistant.telegram.policy.immediate")}</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {(["critical", "warning", "info", "recovered"] as const).map((sev) => (
-            <label key={sev} className="text-fg flex items-center justify-between gap-3 text-[13px]">
+            <label key={sev} className="text-fg flex items-center justify-between gap-3 text-sm">
               <span>
                 {t(`assistant.telegram.policy.${sev}`)}
                 {sev === "recovered" && (
-                  <span className="text-fg-subtle block text-[11.5px]">{t("assistant.telegram.policy.recoveredHint")}</span>
+                  <span className="text-fg-muted block text-xs">{t("assistant.telegram.policy.recoveredHint")}</span>
                 )}
               </span>
               <Switch
@@ -97,7 +97,7 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
 
       {/* quiet hours */}
       <div className="space-y-2">
-        <label className="text-fg flex items-center justify-between gap-3 text-[12.5px] font-medium">
+        <label className="text-fg flex items-center justify-between gap-3 text-sm font-medium">
           {t("assistant.telegram.policy.quiet")}
           <Switch
             checked={policy.quietHours.enabled}
@@ -106,7 +106,7 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
           />
         </label>
         {policy.quietHours.enabled && (
-          <div className="flex flex-wrap items-center gap-3 text-[13px]">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="text-fg-muted">{t("assistant.telegram.policy.quietFrom")}</span>
             <Input
               type="time"
@@ -138,8 +138,8 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
       {/* digest schedule */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-fg text-[12.5px] font-medium">{t("assistant.telegram.policy.digest")}</p>
-          <div className="bg-bg-subtle flex rounded-md p-0.5 text-[12px]">
+          <p className="text-fg text-sm font-medium">{t("assistant.telegram.policy.digest")}</p>
+          <div className="bg-bg-subtle flex rounded-md p-0.5 text-xs">
             {(["weekdays-weekends", "per-day"] as const).map((mode) => (
               <button
                 key={mode}
@@ -147,8 +147,8 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
                 disabled={ro}
                 onClick={() => edit((p) => ({ ...p, digest: { ...p.digest, mode } }))}
                 className={cn(
-                  "rounded px-2 py-1 transition-colors",
-                  policy.digest.mode === mode ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg",
+                  "cursor-pointer rounded-sm px-2 py-1 font-medium transition-colors",
+                  policy.digest.mode === mode ? "bg-surface text-fg" : "text-fg-muted hover:text-fg",
                 )}
               >
                 {mode === "per-day" ? t("assistant.telegram.policy.modeDays") : t("assistant.telegram.policy.modeGroups")}
@@ -186,7 +186,7 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
 
       {/* time zone */}
       <div className="space-y-1">
-        <p className="text-fg text-[12.5px] font-medium">{t("assistant.telegram.policy.timezone")}</p>
+        <p className="text-fg text-sm font-medium">{t("assistant.telegram.policy.timezone")}</p>
         <Input
           disabled={ro}
           value={policy.timezone}
@@ -194,7 +194,7 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
           spellCheck={false}
           onChange={(e) => edit((p) => ({ ...p, timezone: e.target.value }))}
         />
-        <p className="text-fg-subtle text-[11.5px]">
+        <p className="text-fg-muted text-xs">
           {t("assistant.telegram.policy.timezoneHint", { tz: s?.timezoneDefault ?? "UTC" })}
         </p>
       </div>
@@ -202,7 +202,7 @@ export function NoticePolicyCard({ canConfigure }: { canConfigure: boolean }) {
       {canConfigure && (
         <div className="flex items-center justify-between gap-2">
           <Button variant="secondary" size="sm" loading={sendNow.isPending} onClick={() => sendNow.mutate()}>
-            <Send className="size-3.5" />
+            <Send className="size-4" />
             {t("assistant.telegram.policy.sendNow")}
           </Button>
           <Button variant="primary" size="sm" disabled={!draft} loading={save.isPending} onClick={() => save.mutate()}>
@@ -234,11 +234,11 @@ function TimeList({
     setNext("");
   };
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[13px]">
+    <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="text-fg-muted w-24 shrink-0">{label}</span>
-      {times.length === 0 && <span className="text-fg-subtle text-[12px]">{t("assistant.telegram.policy.noTimes")}</span>}
+      {times.length === 0 && <span className="text-fg-subtle text-xs">{t("assistant.telegram.policy.noTimes")}</span>}
       {times.map((time) => (
-        <span key={time} className="bg-bg-subtle text-fg inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[12.5px]">
+        <span key={time} className="bg-bg-subtle text-fg inline-flex items-center gap-1 rounded-sm px-2 py-0.5 font-mono text-xs">
           {time}
           {!readOnly && (
             <button
@@ -247,7 +247,7 @@ function TimeList({
               aria-label={t("common.delete")}
               onClick={() => onChange(times.filter((x) => x !== time))}
             >
-              <X className="size-3" />
+              <X className="size-4" />
             </button>
           )}
         </span>
@@ -256,7 +256,7 @@ function TimeList({
         <span className="ml-auto flex items-center gap-1">
           <Input type="time" className="w-28" value={next} onChange={(e) => setNext(e.target.value)} />
           <Button variant="ghost" size="sm" disabled={!next} onClick={add}>
-            <Plus className="size-3.5" />
+            <Plus className="size-4" />
             {t("assistant.telegram.policy.add")}
           </Button>
         </span>

@@ -281,10 +281,10 @@ export function LocalSetupGuide({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="bg-bg-subtle hover:bg-surface-hover flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left transition-colors"
+        className="bg-bg-subtle hover:bg-surface-hover flex h-9 w-full cursor-pointer items-center gap-2 px-3 text-left transition-colors"
       >
-        <Wand2 className="text-accent size-3.5 shrink-0" />
-        <span className="text-fg flex-1 text-[12.5px] font-medium">
+        <Wand2 className="text-fg-subtle size-4 shrink-0" />
+        <span className="text-fg flex-1 text-sm font-medium">
           {t("assistant.guide.title")}
         </span>
         <ChevronDown className={cn("text-fg-subtle size-4 transition-transform", open && "rotate-180")} />
@@ -293,22 +293,22 @@ export function LocalSetupGuide({
       {open && (
         <div className="space-y-3 px-3 py-3">
           <div>
-            <div className="border-edge inline-flex rounded-lg border p-0.5">
+            <div className="border-edge inline-flex rounded-md border p-0.5">
               {(["single", "auto"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setMode(m)}
                   className={cn(
-                    "cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
-                    mode === m ? "bg-accent text-accent-fg" : "text-fg-muted hover:text-fg",
+                    "h-6 cursor-pointer rounded-sm px-2 text-xs font-medium transition-colors",
+                    mode === m ? "bg-accent-soft text-accent-soft-fg" : "text-fg-muted hover:text-fg",
                   )}
                 >
                   {t(`assistant.guide.mode.${m}`)}
                 </button>
               ))}
             </div>
-            <p className="text-fg-muted mt-1.5 text-[12px] leading-relaxed">
+            <p className="text-fg-muted mt-1 text-xs">
               {t(`assistant.guide.mode.${mode}Hint`)}
             </p>
           </div>
@@ -344,13 +344,13 @@ export function LocalSetupGuide({
               }
             >
               <Button size="sm" variant="secondary" onClick={apply}>
-                <Wand2 className="size-3.5" />
+                <Wand2 className="size-4" />
                 {t("assistant.guide.fillIn")}
               </Button>
             </GuideStep>
           </ol>
 
-          <div className="text-fg-muted space-y-1.5 border-t border-[var(--hh-edge)] pt-2.5 text-[12px] leading-relaxed">
+          <div className="text-fg-muted border-edge space-y-1 border-t pt-2 text-xs">
             <p>{t("assistant.guide.note.reachable")}</p>
             <p>{t("assistant.guide.note.tools")}</p>
             {mode === "auto" && <p>{t("assistant.guide.note.oneEndpoint")}</p>}
@@ -375,13 +375,11 @@ function GuideStep({
   children?: React.ReactNode;
 }) {
   return (
-    <li className="flex gap-2.5">
-      <span className="bg-accent-soft text-accent-soft-fg mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold">
-        {n}
-      </span>
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <p className="text-fg text-[12.5px] font-medium">{title}</p>
-        <p className="text-fg-muted text-[12px] leading-relaxed">{body}</p>
+    <li className="flex gap-2">
+      <span className="text-fg-muted w-4 shrink-0 text-right text-sm tabular-nums">{n}</span>
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="text-fg text-sm font-medium">{title}</p>
+        <p className="text-fg-muted text-xs">{body}</p>
         {cmd && <CommandBlock cmd={cmd} />}
         {children}
       </div>
@@ -394,10 +392,10 @@ function CommandBlock({ cmd }: { cmd: string }) {
   const { t } = useTranslation();
   const [done, setDone] = useState(false);
   return (
-    <div className="group relative">
+    <div className="relative">
       {/* Long flags and YAML both live here, so it scrolls rather than wraps
           into something that no longer looks like the thing you paste. */}
-      <pre className="bg-bg border-edge text-fg-muted overflow-x-auto rounded-md border px-2.5 py-2 pr-9 font-mono text-[11.5px] leading-relaxed whitespace-pre">
+      <pre className="bg-bg border-edge text-fg-muted overflow-x-auto rounded-md border px-2 py-1 pr-8 font-mono text-xs whitespace-pre">
         {cmd}
       </pre>
       <button
@@ -409,9 +407,9 @@ function CommandBlock({ cmd }: { cmd: string }) {
             setTimeout(() => setDone(false), 1200);
           }
         }}
-        className="interactive-muted absolute top-1.5 right-1.5 flex size-6 cursor-pointer items-center justify-center"
+        className="interactive-muted absolute top-1 right-1 flex size-6 cursor-pointer items-center justify-center"
       >
-        {done ? <Check className="text-success size-3.5" /> : <Copy className="size-3.5" />}
+        {done ? <Check className="text-success size-4" /> : <Copy className="size-4" />}
       </button>
     </div>
   );

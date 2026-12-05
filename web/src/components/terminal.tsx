@@ -245,8 +245,8 @@ export function TerminalPane({
       <div ref={containerRef} className="absolute inset-0 p-2" />
 
       {searchOpen && (
-        <div className="bg-overlay border-edge absolute top-2 right-2 z-20 flex items-center gap-0.5 rounded-lg border p-1 shadow-2 animate-[hh-pop-in_150ms_var(--ease-out-quick)]">
-          <Search aria-hidden className="text-fg-subtle ml-1.5 size-3.5 shrink-0" />
+        <div className="bg-overlay border-edge absolute top-2 right-2 z-20 flex items-center gap-0.5 rounded-xl border p-1 shadow-overlay animate-[hh-pop-in_120ms_var(--ease-out-quick)]">
+          <Search aria-hidden className="text-fg-subtle ml-1.5 size-4 shrink-0" />
           <input
             ref={searchInputRef}
             value={query}
@@ -254,31 +254,31 @@ export function TerminalPane({
             onKeyDown={onSearchKeyDown}
             placeholder={t("term.searchPlaceholder")}
             aria-label={t("term.searchPlaceholder")}
-            className="text-fg placeholder:text-fg-subtle h-6.5 w-44 bg-transparent px-1.5 text-[13px] focus:outline-none"
+            className="text-fg placeholder:text-fg-subtle h-7 w-44 bg-transparent px-1.5 text-sm focus:outline-none"
           />
           <button
             type="button"
             aria-label={t("term.searchPrev")}
             onClick={() => query && searchRef.current?.findPrevious(query)}
-            className="interactive-muted flex size-6.5 shrink-0 cursor-pointer items-center justify-center"
+            className="interactive-muted flex size-7 shrink-0 cursor-pointer items-center justify-center"
           >
-            <ChevronUp className="size-3.5" />
+            <ChevronUp className="size-4" />
           </button>
           <button
             type="button"
             aria-label={t("term.searchNext")}
             onClick={() => query && searchRef.current?.findNext(query)}
-            className="interactive-muted flex size-6.5 shrink-0 cursor-pointer items-center justify-center"
+            className="interactive-muted flex size-7 shrink-0 cursor-pointer items-center justify-center"
           >
-            <ChevronDown className="size-3.5" />
+            <ChevronDown className="size-4" />
           </button>
           <button
             type="button"
             aria-label={t("term.searchClose")}
             onClick={closeSearch}
-            className="interactive-muted flex size-6.5 shrink-0 cursor-pointer items-center justify-center"
+            className="interactive-muted flex size-7 shrink-0 cursor-pointer items-center justify-center"
           >
-            <X className="size-3.5" />
+            <X className="size-4" />
           </button>
         </div>
       )}
@@ -286,9 +286,9 @@ export function TerminalPane({
       {status.kind === "connecting" && (
         <div
           role="status"
-          className="bg-bg/60 absolute inset-0 z-10 flex items-center justify-center animate-[hh-fade-in_150ms_var(--ease-out-quick)]"
+          className="bg-bg/60 absolute inset-0 z-10 flex items-center justify-center animate-[hh-fade-in_120ms_var(--ease-out-quick)]"
         >
-          <Loader2 aria-hidden className="text-fg-subtle size-5 animate-spin" />
+          <Loader2 aria-hidden className="text-fg-subtle size-4 animate-spin" />
           <span className="sr-only">{t("term.connecting")}</span>
         </div>
       )}
@@ -296,19 +296,16 @@ export function TerminalPane({
       {status.kind === "ended" && (
         <div
           role="alert"
-          className="bg-bg/80 absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center backdrop-blur-[2px] animate-[hh-fade-in_150ms_var(--ease-out-quick)]"
+          className="bg-bg/80 absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center animate-[hh-fade-in_120ms_var(--ease-out-quick)]"
         >
-          <div
-            className={cn(
-              "mb-3 flex size-11 items-center justify-center rounded-xl",
-              status.error ? "bg-danger-soft text-danger-soft-fg" : "bg-bg-subtle text-fg-subtle",
-            )}
-          >
-            {status.error ? <AlertTriangle className="size-5" /> : <SquareTerminal className="size-5" />}
-          </div>
+          {status.error ? (
+            <AlertTriangle aria-hidden className="text-danger mb-2 size-4" />
+          ) : (
+            <SquareTerminal aria-hidden className="text-fg-subtle mb-2 size-4" />
+          )}
           <p className="text-fg max-w-md text-sm font-medium">{status.message ?? t("term.disconnected")}</p>
-          <Button variant="secondary" size="sm" className="mt-4" onClick={() => void reconnect()}>
-            <RotateCw aria-hidden className="size-3.5" />
+          <Button variant="secondary" size="sm" className="mt-3" onClick={() => void reconnect()}>
+            <RotateCw aria-hidden className="size-4" />
             {t("term.reconnect")}
           </Button>
         </div>

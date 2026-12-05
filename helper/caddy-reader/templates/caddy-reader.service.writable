@@ -1,6 +1,6 @@
 [Unit]
-Description=caddy-reader — HomeHub's window onto the local Caddy config
-Documentation=https://github.com/TheOriUHD/homehub/blob/main/helper/README.md
+Description=caddy-reader — devtracker's window onto the local Caddy config
+Documentation=https://github.com/TheOriUHD/devtracker/blob/main/helper/README.md
 After=network-online.target caddy.service
 Wants=network-online.target
 

@@ -269,6 +269,9 @@ func TestTodaysFinishedEventsAreStillListed(t *testing.T) {
 	st := editStore(t)
 	cal := scratchCalendar(t, st)
 	now := time.Now()
+	if now.Hour() < 2 {
+		t.Skip("the event below would land on yesterday before 02:00")
+	}
 
 	// An hour ago, and the start of today — both already over.
 	eventAt(t, st, cal, "test-probe finished an hour ago", now.Add(-105*time.Minute), time.Hour)
@@ -295,6 +298,9 @@ func TestFinishedEventsAreMarkedPast(t *testing.T) {
 	st := editStore(t)
 	cal := scratchCalendar(t, st)
 	now := time.Now()
+	if now.Hour() < 3 {
+		t.Skip("the event below would land on yesterday before 03:00")
+	}
 	eventAt(t, st, cal, "test-probe over", now.Add(-3*time.Hour), time.Hour)
 	eventAt(t, st, cal, "test-probe ahead", now.Add(3*time.Hour), time.Hour)
 

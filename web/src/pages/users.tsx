@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { UserPlus, Users as UsersIcon } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import {
   api,
   unwrap,
@@ -16,10 +16,12 @@ import { RES } from "@/lib/perms";
 import { formatRelative } from "@/lib/utils";
 import { Card } from "@/ui/card";
 import { Button } from "@/ui/button";
-import { Badge } from "@/ui/badge";
+import { Avatar } from "@/ui/avatar";
+import { StatusText } from "@/ui/badge";
 import { Dialog, DialogContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { PageHeader } from "@/ui/page-header";
 import { Checkbox, Secret } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { SkeletonRows } from "@/ui/skeleton";
@@ -50,33 +52,32 @@ export function UsersPage() {
   const canConfigure = can(RES.users, "configure");
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-fg text-xl font-semibold tracking-tight">{t("users.title")}</h1>
-          <p className="text-fg-muted mt-1 text-sm">{t("users.subtitle")}</p>
-        </div>
-        {canConfigure && (
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
-            <UserPlus className="size-4" />
-            {t("users.add")}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={t("users.title")}
+        context={t("users.subtitle")}
+        actions={
+          canConfigure && (
+            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+              <UserPlus className="size-4" />
+              {t("users.add")}
+            </Button>
+          )
+        }
+      />
 
       <Card>
         {users.isLoading ? (
-          <SkeletonRows rows={4} className="p-5" />
+          <SkeletonRows rows={4} className="p-4" />
         ) : users.isError ? (
           <ErrorState error={users.error} onRetry={() => void users.refetch()} />
         ) : users.data!.length <= 1 && canConfigure ? (
           <>
             <UserTable users={users.data!} roleName={roleName} onOpen={(id) => void navigate({ to: "/admin/users/$userId", params: { userId: id } })} />
             <EmptyState
-              icon={UsersIcon}
               title={t("users.empty.title")}
               body={t("users.empty.body")}
-              className="border-edge border-t py-8"
+              className="border-edge border-t"
               action={
                 <Button variant="secondary" onClick={() => setCreateOpen(true)}>
                   {t("users.add")}
@@ -105,15 +106,15 @@ function UserTable({
 }) {
   const { t } = useTranslation();
   return (
-    <Table>
+    <Table className="table-fixed">
       <THead>
-        <tr>
+        <TR>
           <TH>{t("users.columns.user")}</TH>
-          <TH className="hidden md:table-cell">{t("users.columns.roles")}</TH>
-          <TH className="hidden sm:table-cell">{t("users.columns.security")}</TH>
-          <TH className="hidden lg:table-cell">{t("users.columns.lastLogin")}</TH>
-          <TH>{t("users.columns.status")}</TH>
-        </tr>
+          <TH className="hidden w-48 md:table-cell">{t("users.columns.roles")}</TH>
+          <TH className="hidden w-52 sm:table-cell">{t("users.columns.security")}</TH>
+          <TH className="hidden w-36 lg:table-cell">{t("users.columns.lastLogin")}</TH>
+          <TH className="w-28">{t("users.columns.status")}</TH>
+        </TR>
       </THead>
       <TBody>
         {users.map((user) => (
@@ -127,43 +128,33 @@ function UserTable({
             }}
           >
             <TD>
-              <div className="flex items-center gap-2.5">
-                <span className="bg-accent-soft text-accent-soft-fg flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-                  {user.displayName.slice(0, 1).toUpperCase()}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-fg truncate font-medium">{user.displayName}</p>
-                  <p className="text-fg-subtle truncate text-xs">{user.username}</p>
+              <div className="flex items-center gap-2">
+                <Avatar size="sm" initials={user.displayName.slice(0, 1).toUpperCase()} />
+                <div className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                  <span className="text-fg truncate font-medium">{user.displayName}</span>
+                  <span className="text-fg-muted truncate text-xs">{user.username}</span>
                 </div>
               </div>
             </TD>
-            <TD className="hidden md:table-cell">
-              <div className="flex flex-wrap gap-1">
-                {user.roleIds.length === 0 ? (
-                  <span className="text-fg-subtle text-xs">{t("common.none")}</span>
-                ) : (
-                  user.roleIds.map((id) => (
-                    <Badge key={id} tone="neutral">
-                      {roleName.get(id) ?? "…"}
-                    </Badge>
-                  ))
-                )}
-              </div>
+            <TD className="text-fg-muted hidden truncate md:table-cell">
+              {user.roleIds.length === 0
+                ? t("common.none")
+                : user.roleIds.map((id) => roleName.get(id) ?? "…").join(", ")}
             </TD>
             <TD className="hidden sm:table-cell">
-              <div className="flex flex-wrap gap-1">
-                {user.totpEnabled && <Badge tone="success">{t("users.totpOn")}</Badge>}
+              <div className="flex gap-x-3 overflow-hidden">
+                {user.totpEnabled && <StatusText tone="success">{t("users.totpOn")}</StatusText>}
                 {user.passkeyCount > 0 && (
-                  <Badge tone="accent">{t("users.passkeys", { count: user.passkeyCount })}</Badge>
+                  <span className="text-fg-muted whitespace-nowrap">{t("users.passkeys", { count: user.passkeyCount })}</span>
                 )}
-                {user.mustChangePassword && <Badge tone="warning">{t("users.mustChange")}</Badge>}
+                {user.mustChangePassword && <StatusText tone="warning">{t("users.mustChange")}</StatusText>}
               </div>
             </TD>
-            <TD className="text-fg-muted hidden lg:table-cell">{formatRelative(user.lastLoginAt)}</TD>
+            <TD className="text-fg-muted hidden truncate lg:table-cell">{formatRelative(user.lastLoginAt)}</TD>
             <TD>
-              <Badge tone={user.status === "active" ? "success" : "neutral"}>
+              <StatusText tone={user.status === "active" ? "success" : "neutral"}>
                 {user.status === "active" ? t("users.statusActive") : t("users.statusDisabled")}
-              </Badge>
+              </StatusText>
             </TD>
           </TR>
         ))}
@@ -172,7 +163,7 @@ function UserTable({
   );
 }
 
-function CreateUserDialog({ roles, onClose }: { roles: Role[]; onClose: () => void }) {
+export function CreateUserDialog({ roles, onClose }: { roles: Role[]; onClose: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
@@ -265,8 +256,8 @@ function CreateUserDialog({ roles, onClose }: { roles: Role[]; onClose: () => vo
           </Field>
 
           <div>
-            <p className="text-fg mb-1.5 text-[13px] font-medium">{t("users.create.roles")}</p>
-            <p className="text-fg-subtle mb-2 text-xs">{t("users.create.rolesHint")}</p>
+            <p className="text-fg text-sm font-medium">{t("users.create.roles")}</p>
+            <p className="text-fg-muted mb-2 text-xs">{t("users.create.rolesHint")}</p>
             <div className="space-y-2">
               {roles.map((role) => (
                 <Checkbox
@@ -283,7 +274,7 @@ function CreateUserDialog({ roles, onClose }: { roles: Role[]; onClose: () => vo
           </div>
 
           <div>
-            <p className="text-fg mb-2 text-[13px] font-medium">{t("users.create.onboarding")}</p>
+            <p className="text-fg mb-2 text-sm font-medium">{t("users.create.onboarding")}</p>
             <div className="space-y-2">
               <OnboardingOption
                 selected={onboarding === "invite"}
@@ -323,14 +314,14 @@ function OnboardingOption({
       aria-checked={selected}
       onClick={onSelect}
       className={
-        "w-full cursor-pointer rounded-lg border p-3 text-left transition-colors " +
+        "w-full cursor-pointer rounded-md border px-3 py-2 text-left transition-colors " +
         (selected
           ? "border-accent bg-accent-soft/50"
           : "border-edge hover:border-edge-strong bg-transparent")
       }
     >
       <p className="text-fg text-sm font-medium">{label}</p>
-      <p className="text-fg-subtle mt-0.5 text-xs">{hint}</p>
+      <p className="text-fg-muted text-xs">{hint}</p>
     </button>
   );
 }

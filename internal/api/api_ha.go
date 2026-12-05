@@ -127,13 +127,30 @@ func (s *Server) HaListEntities(ctx context.Context, req HaListEntitiesRequestOb
 	}
 	visible := s.visibleHaEntities(ctx, id, resource, conn)
 
+	// used=true keeps the entities Home Assistant's own dashboards show.
+	var onBoards map[string][]string
+	if req.Params.Used != nil && *req.Params.Used {
+		onBoards, err = conn.DashboardEntities(ctx)
+		if err != nil {
+			return HaListEntities502JSONResponse{UpstreamErrorJSONResponse(errBody("upstream", err.Error()))}, nil
+		}
+	}
+
 	entities := make([]HaEntity, 0, len(visible))
 	usedAreas := map[string]bool{}
 	for _, e := range visible {
 		if req.Params.Domain != nil && e.Domain != *req.Params.Domain {
 			continue
 		}
-		entities = append(entities, toAPIHaEntity(e))
+		api := toAPIHaEntity(e)
+		if onBoards != nil {
+			boards, ok := onBoards[e.EntityID]
+			if !ok {
+				continue
+			}
+			api.Dashboards = &boards
+		}
+		entities = append(entities, api)
 		if e.AreaID != "" {
 			usedAreas[e.AreaID] = true
 		}
@@ -201,7 +218,7 @@ func (s *Server) HaPutDashboard(ctx context.Context, req HaPutDashboardRequestOb
 		return HaPutDashboard400JSONResponse{BadRequestJSONResponse(errBody("too_many_cards", "a dashboard holds at most 100 cards"))}, nil
 	}
 	for _, card := range board.Cards {
-		if card.Type != Entity && card.Type != Group {
+		if card.Type != HaDashboardCardTypeEntity && card.Type != HaDashboardCardTypeGroup {
 			return HaPutDashboard400JSONResponse{BadRequestJSONResponse(errBody("bad_card", "card type must be entity or group"))}, nil
 		}
 		if len(card.EntityIds) == 0 || len(card.EntityIds) > 50 {

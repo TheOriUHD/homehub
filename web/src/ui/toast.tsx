@@ -53,19 +53,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={item.id}
-              className="bg-overlay border-edge pointer-events-auto flex items-start gap-3 rounded-lg border p-3.5 shadow-3 animate-[hh-slide-up_180ms_var(--ease-out-quick)]"
+              className="bg-overlay border-edge shadow-overlay pointer-events-auto flex items-start gap-2 rounded-xl border p-3 animate-[hh-slide-up_120ms_var(--ease-out-quick)]"
             >
-              <Icon className={cn("mt-0.5 size-4.5 shrink-0", iconTones[item.tone])} />
+              <Icon className={cn("mt-0.5 size-4 shrink-0", iconTones[item.tone])} />
               <div className="min-w-0 flex-1">
                 <p className="text-fg text-sm font-medium">{item.title}</p>
-                {item.body && <p className="text-fg-muted mt-0.5 text-[13px] break-words">{item.body}</p>}
+                {item.body && <p className="text-fg-muted text-xs break-words">{item.body}</p>}
               </div>
               <button
                 onClick={() => setItems((prev) => prev.filter((t) => t.id !== item.id))}
                 className="interactive-muted flex size-6 shrink-0 cursor-pointer items-center justify-center"
                 aria-label="Dismiss"
               >
-                <X className="size-3.5" />
+                <X className="size-4" />
               </button>
             </div>
           );

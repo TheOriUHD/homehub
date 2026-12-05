@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[${forgeMajor},)"
-license="PolyForm-Noncommercial-1.0.0"
+license="MIT"
 
 [[mods]]
 modId="homehubcompanion"

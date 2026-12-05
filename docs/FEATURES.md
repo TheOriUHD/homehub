@@ -150,10 +150,6 @@ detection raises a signal when a subserver drops.
 Optional SSH host access — from the SSH registry or inline — enables full
 restarts of the machine behind the network.
 
-The per-player inventory view draws with Minecraft's own item textures, which are
-not bundled: `homehub minecraft-textures` downloads them from Mojang's servers
-onto your machine on demand, and the view falls back to text labels until then.
-
 ## AMP (CubeCoders)
 
 Every instance with live state, players, CPU and memory, a full console with
@@ -200,8 +196,8 @@ installs a dedicated least-privilege account — nothing else lands on the host.
 
 Pending updates per host, patch on demand or on a schedule, live logs while a
 run executes, run history with per-host outcomes, and a critical-updates view
-that surfaces security patches ahead of the rest. **It reboots a host only
-when you ask**, with the Reboot action or the per-host auto-reboot switch.
+that surfaces security patches ahead of the rest. **It never reboots a host on
+its own.**
 
 Hosts come from the **SSH host registry**: pick an entry and its address and
 stored key or password do the one-time setup, with a sudo password asked for
@@ -310,6 +306,37 @@ single spike doesn't page anyone. Firing and resolved notifications are
 edge-triggered. Delivery goes to any configured channel, and per-user routing
 decides which events reach which channels.
 
+## Read-only monitoring types
+
+Each type has a Test button, a module page, an Overview card, a nav entry and a
+landing tile. None can change the upstream system. Secrets go to the vault.
+
+- **Proxmox Backup Server** — datastores with fill level, forecast and last GC,
+  backup groups, the last 50 tasks. Degraded above 85 % full or on a failed task
+  in the last 24 hours.
+- **PostgreSQL** — databases with size and connections, tables of the selected
+  database, activity by state, cache hit ratio. No row browser, no query box.
+  Sessions are read-only at the server. Degraded above 85 % of `max_connections`.
+- **Unraid** — array state, disks with temperature, usage and errors, the last
+  parity check, shares. Degraded when the array is not started, a disk has errors
+  or is disabled, or parity found errors.
+- **Forgejo** — repositories with source or mirror, branch, size and last sync.
+  Degraded when a pull mirror is older than three times its interval.
+- **Prometheus** — firing alerts, targets by job, rule groups, with Alertmanager
+  when configured. `Watchdog` is ignored. Degraded on a critical or warning alert
+  or a target down.
+- **Grafana** — version, database state, dashboards by folder, data sources when
+  the token may read them. Degraded when the database is not ok.
+- **Uptime Kuma** — one status page: monitors with state, ping, 24-hour uptime
+  and recent checks. Degraded when a monitor is down.
+- **ntfy** — health and message figures with history. Separate from the ntfy
+  alert channel.
+- **Pocket ID** — state and uptime of Pocket ID and its gate, with no API key.
+  Degraded when the gate is down. HomeHub's OIDC login does not depend on it.
+- **Cloudflare Tunnel** — one system per connector, with connections, requests,
+  errors and version. All connectors share one landing page. Degraded at zero
+  connections.
+
 ## Notifications and outbound channels
 
 In-app notifications with unread state and mark-all-read, plus outbound
@@ -398,6 +425,26 @@ Twenty self-contained utilities, most of them running entirely in the browser:
 The IP scanner sweeps a subnet for alive hosts with hostnames, MAC/vendor, and
 open ports. Wake-on-LAN keeps saved targets. The EXIF tool strips GPS and
 serial numbers as well as reading them.
+
+## SFTP browser
+
+Under Utilities. Connect with a saved SSH host, which needs the same right as a
+terminal on it, or type in a server, which needs shell on all SSH hosts and whose
+credentials are never stored. Connections stay open as tabs for 30 idle minutes.
+
+Split view shows any two folders on any open connections. Drag files and folders
+from your computer into a pane or onto a folder, between panes, and within a
+pane. Inside one connection a drag moves and Ctrl copies. Across connections it
+copies and Shift moves. Chromium browsers can also drag out to the desktop.
+
+Multi-select, a context menu, keyboard shortcuts (F2, F5, F6, F7, Del), rename,
+new file and folder, permissions with recursive apply, a text editor that refuses
+to overwrite newer changes, image preview, filter, hidden files, and a transfer
+queue with progress and cancel. Folders download as a streamed zip, and single
+files can resume.
+
+Uploads land atomically, nothing is replaced without asking, and deletes never
+follow links. Actions are audited.
 
 ## AI assistant
 

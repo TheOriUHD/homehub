@@ -1,12 +1,14 @@
 import { useMemo, useState, type ReactNode } from "react";
+import type { TFunction } from "i18next";
 import { Calculator, Clock, Film, Hash, Info, Minus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Switch } from "@/ui/switch";
-import { CopyIconButton, ResultRow, ToolCard } from "../kit";
+import { CopyIconButton, ResultRow, SEGMENTS, ToolCard, segment } from "../kit";
 
 /**
  * Timecode calculator — SMPTE HH:MM:SS:FF ⇆ frame counts at eight frame rates,
@@ -114,28 +116,28 @@ interface ParseResult {
  * convention), so "59:29" means 00:00:59:29. Ranges are validated and
  * impossible drop-frame labels are corrected to the next existing frame.
  */
-function parseTc(raw: string, spec: FpsSpec, drop: boolean): ParseResult {
+function parseTc(raw: string, spec: FpsSpec, drop: boolean, t: TFunction): ParseResult {
   let body = raw.trim();
-  if (!body) return { ok: false, error: "Enter a timecode." };
+  if (!body) return { ok: false, error: t("tools.utility.timecode.errEmpty") };
   let neg = false;
   if (body.startsWith("-")) {
     neg = true;
     body = body.slice(1).trim();
   }
   const parts = body.split(/[:;.,\s]+/).filter(Boolean);
-  if (parts.length === 0) return { ok: false, error: "Enter a timecode like HH:MM:SS:FF." };
-  if (parts.length > 4) return { ok: false, error: "Too many fields — use HH:MM:SS:FF." };
-  if (parts.some((p) => !/^\d+$/.test(p))) return { ok: false, error: "Fields must be whole numbers." };
+  if (parts.length === 0) return { ok: false, error: t("tools.utility.timecode.errFormat") };
+  if (parts.length > 4) return { ok: false, error: t("tools.utility.timecode.errTooMany") };
+  if (parts.some((p) => !/^\d+$/.test(p))) return { ok: false, error: t("tools.utility.timecode.errWhole") };
 
   const nums = parts.map((p) => parseInt(p, 10));
   while (nums.length < 4) nums.unshift(0); // right-align to frames
   const [hh, mm, ss, ff] = nums;
 
   if (ff >= spec.nominal)
-    return { ok: false, error: `Frames must be 0–${spec.nominal - 1} at ${spec.label} fps.` };
-  if (ss > 59) return { ok: false, error: "Seconds must be 0–59." };
-  if (mm > 59) return { ok: false, error: "Minutes must be 0–59." };
-  if (!Number.isSafeInteger(spec.nominal * 3600 * hh)) return { ok: false, error: "That timecode is too large." };
+    return { ok: false, error: t("tools.utility.timecode.errFrames", { max: spec.nominal - 1, fps: spec.label }) };
+  if (ss > 59) return { ok: false, error: t("tools.utility.timecode.errSeconds") };
+  if (mm > 59) return { ok: false, error: t("tools.utility.timecode.errMinutes") };
+  if (!Number.isSafeInteger(spec.nominal * 3600 * hh)) return { ok: false, error: t("tools.utility.timecode.errTooLarge") };
 
   let tc: TC = { hh, mm, ss, ff };
   let warn: string | undefined;
@@ -144,7 +146,7 @@ function parseTc(raw: string, spec: FpsSpec, drop: boolean): ParseResult {
     if (ss === 0 && mm % 10 !== 0 && ff < dc) {
       // These labels are skipped in drop-frame — snap to the first real frame.
       tc = { hh, mm, ss, ff: dc };
-      warn = `Frames 00–${pad2(dc - 1)} are skipped at the top of most minutes in drop-frame — nudged to ${fmtTc(tc, true)}.`;
+      warn = t("tools.utility.timecode.warnSkipped", { last: pad2(dc - 1), tc: fmtTc(tc, true) });
     }
   }
   return { ok: true, tc, neg, warn };
@@ -166,31 +168,21 @@ function fmtDuration(seconds: number): string {
 const fmtSeconds = (s: number) => `${s.toFixed(3)} s`;
 
 // ── Small presentational helpers ────────────────────────────────────────────
-function Headline({ label, value, tone = "fg" }: { label: string; value: string; tone?: "fg" | "accent" }) {
+function Headline({ label, value }: { label: string; value: string }) {
+  const { t } = useTranslation();
   return (
     <div className="border-edge bg-bg-subtle rounded-lg border p-3">
-      <div className="text-fg-subtle mb-1 text-[10.5px] font-semibold tracking-wide uppercase">{label}</div>
+      <div className="text-fg-muted mb-1 text-xs font-medium">{label}</div>
       <div className="flex items-center gap-2">
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate font-mono text-2xl tabular-nums sm:text-[26px]",
-            tone === "accent" ? "text-accent" : "text-fg",
-          )}
-        >
-          {value}
-        </span>
-        <CopyIconButton value={value} label={`Copy ${label.toLowerCase()}`} />
+        <span className="text-fg min-w-0 flex-1 truncate font-mono text-xl font-semibold tabular-nums">{value}</span>
+        <CopyIconButton value={value} label={t("tools.utility.timecode.copyLabel", { label })} />
       </div>
     </div>
   );
 }
 
 function ErrorNote({ children }: { children: ReactNode }) {
-  return (
-    <div className="text-fg-subtle border-edge mt-3 flex items-center justify-center rounded-lg border border-dashed px-4 py-6 text-center text-[13px]">
-      {children}
-    </div>
-  );
+  return <p className="text-fg-muted mt-3 py-4 text-center text-sm">{children}</p>;
 }
 
 function TitleWith({ icon: Icon, children }: { icon: typeof Clock; children: ReactNode }) {
@@ -204,6 +196,7 @@ function TitleWith({ icon: Icon, children }: { icon: typeof Clock; children: Rea
 
 // ── Component ────────────────────────────────────────────────────────────────
 export default function TimecodeTool() {
+  const { t } = useTranslation();
   const [fpsId, setFpsId] = useState<FpsId>("29.97");
   const [dropWanted, setDropWanted] = useState(true);
 
@@ -227,8 +220,8 @@ export default function TimecodeTool() {
 
   // (a) timecode → frames
   const a = useMemo(() => {
-    const r = parseTc(tcA, spec, drop);
-    if (!r.ok || !r.tc) return { ok: false as const, error: r.error ?? "Invalid timecode." };
+    const r = parseTc(tcA, spec, drop, t);
+    if (!r.ok || !r.tc) return { ok: false as const, error: r.error ?? t("tools.utility.timecode.errInvalid") };
     const n = (r.neg ? -1 : 1) * tcToFrames(r.tc, spec, drop);
     return {
       ok: true as const,
@@ -237,24 +230,24 @@ export default function TimecodeTool() {
       secs: n / spec.actual,
       warn: r.warn,
     };
-  }, [tcA, spec, drop]);
+  }, [tcA, spec, drop, t]);
 
   // (b) frames → timecode
   const b = useMemo(() => {
     const s = framesB.trim();
-    if (!s) return { ok: false as const, error: "Enter a frame count." };
-    if (!/^[+-]?\d+$/.test(s)) return { ok: false as const, error: "Frames must be a whole number." };
+    if (!s) return { ok: false as const, error: t("tools.utility.timecode.errFrameCount") };
+    if (!/^[+-]?\d+$/.test(s)) return { ok: false as const, error: t("tools.utility.timecode.errFrameWhole") };
     const n = parseInt(s, 10);
-    if (!Number.isSafeInteger(n)) return { ok: false as const, error: "That number is too large." };
+    if (!Number.isSafeInteger(n)) return { ok: false as const, error: t("tools.utility.timecode.errNumberLarge") };
     return { ok: true as const, tc: fmtTc(framesToTc(Math.abs(n), spec, drop), drop, n < 0), secs: n / spec.actual, frames: n };
-  }, [framesB, spec, drop]);
+  }, [framesB, spec, drop, t]);
 
   // (c) timecode ± timecode
   const c = useMemo(() => {
-    const r1 = parseTc(tcC1, spec, drop);
-    const r2 = parseTc(tcC2, spec, drop);
-    if (!r1.ok || !r1.tc) return { ok: false as const, error: `First timecode: ${r1.error}` };
-    if (!r2.ok || !r2.tc) return { ok: false as const, error: `Second timecode: ${r2.error}` };
+    const r1 = parseTc(tcC1, spec, drop, t);
+    const r2 = parseTc(tcC2, spec, drop, t);
+    if (!r1.ok || !r1.tc) return { ok: false as const, error: t("tools.utility.timecode.errFirst", { error: r1.error }) };
+    if (!r2.ok || !r2.tc) return { ok: false as const, error: t("tools.utility.timecode.errSecond", { error: r2.error }) };
     const n1 = (r1.neg ? -1 : 1) * tcToFrames(r1.tc, spec, drop);
     const n2 = (r2.neg ? -1 : 1) * tcToFrames(r2.tc, spec, drop);
     const n = op === "+" ? n1 + n2 : n1 - n2;
@@ -269,21 +262,21 @@ export default function TimecodeTool() {
       n2,
       warn: r1.warn ?? r2.warn,
     };
-  }, [tcC1, tcC2, op, spec, drop]);
+  }, [tcC1, tcC2, op, spec, drop, t]);
 
   return (
     <div className="space-y-4">
       {/* ── Frame rate & format ─────────────────────────────────────────── */}
       <ToolCard
-        title={<TitleWith icon={Film}>Frame rate &amp; format</TitleWith>}
+        title={<TitleWith icon={Film}>{t("tools.utility.timecode.rateTitle")}</TitleWith>}
         right={
-          <Badge tone={drop ? "warning" : "accent"}>
-            {spec.label} fps · {drop ? "drop-frame" : "non-drop"}
+          <Badge>
+            {spec.label} fps · {drop ? t("tools.utility.timecode.badgeDrop") : t("tools.utility.timecode.badgeNonDrop")}
           </Badge>
         }
       >
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          <Field label="Frames per second" hint={`Timecode base ${spec.nominal} · frames 00–${pad2(spec.nominal - 1)}`}>
+        <div className="grid items-start grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label={t("tools.utility.timecode.fps")} hint={t("tools.utility.timecode.fpsHint", { base: spec.nominal, last: pad2(spec.nominal - 1) })}>
             {(p) => (
               <Select value={fpsId} onValueChange={(v) => setFpsId(v as FpsId)}>
                 <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]}>
@@ -292,7 +285,7 @@ export default function TimecodeTool() {
                 <SelectContent>
                   {FPS_ORDER.map((id) => (
                     <SelectItem key={id} value={id}>
-                      {FPS[id].label} fps{FPS[id].dropCapable ? "  ·  drop-capable" : ""}
+                      {FPS[id].label} fps{FPS[id].dropCapable ? ` · ${t("tools.utility.timecode.dropCapable")}` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -300,11 +293,11 @@ export default function TimecodeTool() {
             )}
           </Field>
 
-          <div className="space-y-1.5">
-            <span className="text-fg text-[13px] font-medium">Drop-frame</span>
+          <div className="space-y-1">
+            <span className="text-fg text-sm font-medium">{t("tools.utility.timecode.dropFrame")}</span>
             <div
               className={cn(
-                "border-edge bg-surface flex h-8.5 items-center gap-3 rounded-md border px-3",
+                "border-edge bg-surface flex h-8 items-center gap-3 rounded-md border px-2.5",
                 !spec.dropCapable && "opacity-55",
               )}
             >
@@ -312,45 +305,36 @@ export default function TimecodeTool() {
                 checked={drop}
                 disabled={!spec.dropCapable}
                 onCheckedChange={setDropWanted}
-                aria-label="Drop-frame timecode"
+                aria-label={t("tools.utility.timecode.dropFrameLabel")}
               />
-              <span className="text-fg-muted min-w-0 flex-1 truncate text-[12.5px]">
+              <span className="text-fg-muted min-w-0 flex-1 truncate text-xs">
                 {spec.dropCapable
                   ? drop
-                    ? `Separator “;” · skips ${dropPerMinute(spec.nominal)}/min`
-                    : "Off — labels run “:” continuously"
-                  : `Only for 29.97 & 59.94 fps`}
+                    ? t("tools.utility.timecode.dropOn", { n: dropPerMinute(spec.nominal) })
+                    : t("tools.utility.timecode.dropOff")
+                  : t("tools.utility.timecode.dropUnavailable")}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="border-edge bg-bg-subtle/50 text-fg-muted mt-3 flex gap-2.5 rounded-lg border p-3 text-[12.5px] leading-relaxed">
-          <Info className="text-fg-subtle mt-px size-4 shrink-0" />
+        <div className="text-fg-muted mt-3 flex gap-2 text-xs">
+          <Info className="text-fg-subtle size-4 shrink-0" />
           <p>
-            <span className="text-fg font-medium">Drop-frame</span> keeps the {spec.dropCapable ? spec.nominal : 30}-per-second
-            label clock in step with the fractional real rate. It skips two frame <em>numbers</em> (four at 59.94) — e.g.{" "}
-            <span className="font-mono">;00</span> and <span className="font-mono">;01</span> — at the start of every minute{" "}
-            <em>except</em> every tenth. No frames are lost, only labels renumbered, written with a semicolon:{" "}
-            <span className="text-fg font-mono">00:01:00;02</span>.
-            {driftPerHour > 0 && (
-              <>
-                {" "}
-                At {spec.label} fps non-drop the clock runs about{" "}
-                <span className="text-fg font-medium">{driftPerHour.toFixed(1)} s/hour</span> behind real time.
-              </>
-            )}
+            {t("tools.utility.timecode.dropInfo")}{" "}
+            {t("tools.utility.timecode.dropNotation")} <span className="text-fg font-mono">00:01:00;02</span>
+            {driftPerHour > 0 && <> {t("tools.utility.timecode.drift", { fps: spec.label, seconds: driftPerHour.toFixed(1) })}</>}
           </p>
         </div>
       </ToolCard>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start grid-cols-1 gap-4 lg:grid-cols-2">
         {/* ── (a) timecode → frames ─────────────────────────────────────── */}
-        <ToolCard title={<TitleWith icon={Clock}>Timecode → frames</TitleWith>}>
+        <ToolCard title={<TitleWith icon={Clock}>{t("tools.utility.timecode.tcToFrames")}</TitleWith>}>
           <Field
-            label="Timecode"
+            label={t("tools.utility.timecode.timecode")}
             error={a.ok ? undefined : a.error}
-            hint={a.ok ? "HH:MM:SS:FF — shorter entries right-align to frames" : undefined}
+            hint={a.ok ? t("tools.utility.timecode.tcHint") : undefined}
           >
             {(p) => (
               <Input
@@ -367,25 +351,25 @@ export default function TimecodeTool() {
 
           {a.ok ? (
             <div className="mt-3 space-y-3">
-              <Headline label="Total frames" value={String(a.frames)} tone="accent" />
-              {a.warn && <p className="text-[12px] leading-snug text-amber-500">{a.warn}</p>}
+              <Headline label={t("tools.utility.timecode.totalFrames")} value={String(a.frames)} />
+              {a.warn && <p className="text-warning text-xs">{a.warn}</p>}
               <div className="border-edge bg-bg-subtle/40 rounded-lg border px-3 py-1.5">
-                <ResultRow label="Normalized" value={a.canon} />
-                <ResultRow label="Duration (real)" value={fmtDuration(a.secs)} />
-                <ResultRow label="Seconds (real)" value={fmtSeconds(a.secs)} />
+                <ResultRow label={t("tools.utility.timecode.normalized")} value={a.canon} />
+                <ResultRow label={t("tools.utility.timecode.durationReal")} value={fmtDuration(a.secs)} />
+                <ResultRow label={t("tools.utility.timecode.secondsReal")} value={fmtSeconds(a.secs)} />
               </div>
             </div>
           ) : (
-            <ErrorNote>Enter a timecode to count its frames.</ErrorNote>
+            <ErrorNote>{t("tools.utility.timecode.noteTc")}</ErrorNote>
           )}
         </ToolCard>
 
         {/* ── (b) frames → timecode ─────────────────────────────────────── */}
-        <ToolCard title={<TitleWith icon={Hash}>Frames → timecode</TitleWith>}>
+        <ToolCard title={<TitleWith icon={Hash}>{t("tools.utility.timecode.framesToTc")}</TitleWith>}>
           <Field
-            label="Frame count"
+            label={t("tools.utility.timecode.frameCount")}
             error={b.ok ? undefined : b.error}
-            hint={b.ok ? "Whole number of frames — negatives allowed" : undefined}
+            hint={b.ok ? t("tools.utility.timecode.frameCountHint") : undefined}
           >
             {(p) => (
               <Input
@@ -403,23 +387,23 @@ export default function TimecodeTool() {
 
           {b.ok ? (
             <div className="mt-3 space-y-3">
-              <Headline label="Timecode" value={b.tc} tone="accent" />
+              <Headline label={t("tools.utility.timecode.timecode")} value={b.tc} />
               <div className="border-edge bg-bg-subtle/40 rounded-lg border px-3 py-1.5">
-                <ResultRow label="Duration (real)" value={fmtDuration(b.secs)} />
-                <ResultRow label="Seconds (real)" value={fmtSeconds(b.secs)} />
-                <ResultRow label="Frames" value={String(b.frames)} />
+                <ResultRow label={t("tools.utility.timecode.durationReal")} value={fmtDuration(b.secs)} />
+                <ResultRow label={t("tools.utility.timecode.secondsReal")} value={fmtSeconds(b.secs)} />
+                <ResultRow label={t("tools.utility.timecode.frames")} value={String(b.frames)} />
               </div>
             </div>
           ) : (
-            <ErrorNote>Enter a frame count to build its timecode.</ErrorNote>
+            <ErrorNote>{t("tools.utility.timecode.noteFrames")}</ErrorNote>
           )}
         </ToolCard>
       </div>
 
       {/* ── (c) add / subtract ──────────────────────────────────────────── */}
-      <ToolCard title={<TitleWith icon={Calculator}>Add / subtract timecodes</TitleWith>}>
+      <ToolCard title={<TitleWith icon={Calculator}>{t("tools.utility.timecode.calcTitle")}</TitleWith>}>
         <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
-          <Field label="Timecode A">
+          <Field label={t("tools.utility.timecode.timecodeA")}>
             {(p) => (
               <Input
                 {...p}
@@ -433,25 +417,22 @@ export default function TimecodeTool() {
             )}
           </Field>
 
-          <div className="border-edge bg-bg-subtle inline-flex gap-1 self-end rounded-lg border p-1">
+          <div className={`${SEGMENTS} self-end`}>
             {(["+", "-"] as const).map((o) => (
               <button
                 key={o}
                 type="button"
                 onClick={() => setOp(o)}
                 aria-pressed={op === o}
-                aria-label={o === "+" ? "Add" : "Subtract"}
-                className={cn(
-                  "flex size-8 items-center justify-center rounded-md transition-colors",
-                  op === o ? "bg-accent text-accent-fg shadow-1" : "text-fg-muted hover:text-fg",
-                )}
+                aria-label={o === "+" ? t("tools.utility.timecode.add") : t("tools.utility.timecode.subtract")}
+                className={segment(op === o)}
               >
                 {o === "+" ? <Plus className="size-4" /> : <Minus className="size-4" />}
               </button>
             ))}
           </div>
 
-          <Field label="Timecode B">
+          <Field label={t("tools.utility.timecode.timecodeB")}>
             {(p) => (
               <Input
                 {...p}
@@ -468,21 +449,19 @@ export default function TimecodeTool() {
 
         {c.ok ? (
           <div className="mt-3 space-y-3">
-            {c.warn && <p className="text-[12px] leading-snug text-amber-500">{c.warn}</p>}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Headline label={`Result (${c.a} ${op} ${c.b})`} value={c.tc} tone="accent" />
-              <Headline label="Result frames" value={String(c.frames)} />
+            {c.warn && <p className="text-warning text-xs">{c.warn}</p>}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Headline label={t("tools.utility.timecode.result", { a: c.a, op, b: c.b })} value={c.tc} />
+              <Headline label={t("tools.utility.timecode.resultFrames")} value={String(c.frames)} />
             </div>
             <div className="border-edge bg-bg-subtle/40 rounded-lg border px-3 py-1.5">
-              <ResultRow label="Duration (real)" value={fmtDuration(c.secs)} />
-              <ResultRow label="Seconds (real)" value={fmtSeconds(c.secs)} />
-              <ResultRow label={`A · ${c.a}`} value={`${c.n1} frames`} />
-              <ResultRow label={`B · ${c.b}`} value={`${c.n2} frames`} />
+              <ResultRow label={t("tools.utility.timecode.durationReal")} value={fmtDuration(c.secs)} />
+              <ResultRow label={t("tools.utility.timecode.secondsReal")} value={fmtSeconds(c.secs)} />
+              <ResultRow label={`A · ${c.a}`} value={t("tools.utility.timecode.nFrames", { n: c.n1 })} />
+              <ResultRow label={`B · ${c.b}`} value={t("tools.utility.timecode.nFrames", { n: c.n2 })} />
             </div>
             {c.frames < 0 && (
-              <p className="text-fg-subtle text-[12px]">
-                A is earlier than B, so the difference is negative (shown with a leading minus).
-              </p>
+              <p className="text-fg-subtle text-xs">{t("tools.utility.timecode.negative")}</p>
             )}
           </div>
         ) : (

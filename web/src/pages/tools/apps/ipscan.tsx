@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Circle, Copy, Download, ExternalLink, FileText, Play, RotateCcw, Square } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { ChevronDown, Copy, Download, ExternalLink, FileText, Play, RotateCcw, Square } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
 import { cn, copyText } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
+import { StatusDot, type Tone } from "@/ui/badge";
 import { Button } from "@/ui/button";
+import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { TBody, TD, TH, THead, TR } from "@/ui/table";
 import { useToast } from "@/ui/toast";
 import {
   Dropdown,
@@ -16,9 +19,9 @@ import {
 import { ToolCard } from "../kit";
 
 /**
- * The IP scanner — Angry-IP-Scanner-style. Sweeps a range (default: the
+ * The IP scanner, in the style of Angry IP Scanner. Sweeps a range (default: the
  * server's own subnet, .1–.254) from the HomeHub server, streaming per-host
- * results as they land: alive state (grey → amber → green), hostname,
+ * results as they land: alive state (grey, warning, success), hostname,
  * MAC/vendor, and which ports are open. The row list is generated up front
  * in grey and fills in live over an NDJSON stream.
  */
@@ -75,11 +78,11 @@ function parsePorts(text: string): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
-const STATUS_TONE: Record<Status, string> = {
-  pending: "text-fg-subtle/40",
-  dead: "text-fg-subtle/50",
-  up: "text-warning",
-  open: "text-success",
+const STATUS_TONE: Record<Status, Tone> = {
+  pending: "neutral",
+  dead: "neutral",
+  up: "warning",
+  open: "success",
 };
 
 /** Best-guess URL to open a host in the browser: https only when a secure
@@ -105,6 +108,7 @@ const csvCell = (v: string | number) => {
 };
 
 export default function IpScanTool() {
+  const { t } = useTranslation();
   const toast = useToast();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -153,10 +157,10 @@ export default function IpScanTool() {
       toast(
         "error",
         ips.error === "reversed"
-          ? "The end address is before the start."
+          ? t("tools.utility.ipscan.errorReversed")
           : ips.error === "toobig"
-            ? "That range is over 65,536 addresses — narrow it down."
-            : "Enter two valid IPv4 addresses.",
+            ? t("tools.utility.ipscan.errorTooBig")
+            : t("tools.utility.ipscan.errorInvalid"),
       );
       return;
     }
@@ -180,7 +184,7 @@ export default function IpScanTool() {
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
-        toast("error", "The scan could not start.");
+        toast("error", t("tools.utility.ipscan.errorStart"));
         setScanning(false);
         return;
       }
@@ -236,7 +240,7 @@ export default function IpScanTool() {
       flush();
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
-        toast("error", "The scan was interrupted.");
+        toast("error", t("tools.utility.ipscan.errorInterrupted"));
       }
     } finally {
       abortRef.current = null;
@@ -262,7 +266,7 @@ export default function IpScanTool() {
       .filter((r) => r.status === "up" || r.status === "open")
       .map((r) => r.ip)
       .join("\n");
-    if (list && (await copyText(list))) toast("success", `Copied ${aliveCount} addresses`);
+    if (list && (await copyText(list))) toast("success", t("tools.utility.ipscan.copiedAddresses", { count: aliveCount }));
   };
 
   const aliveRows = () => allRows.filter((r) => r.status === "up" || r.status === "open");
@@ -271,7 +275,7 @@ export default function IpScanTool() {
     const rows = aliveRows();
     if (rows.length === 0) return;
     downloadBlob("alive-ips.txt", rows.map((r) => r.ip).join("\n") + "\n", "text/plain;charset=utf-8");
-    toast("success", `Exported ${rows.length} addresses`);
+    toast("success", t("tools.utility.ipscan.exportedAddresses", { count: rows.length }));
   };
 
   const exportCsv = () => {
@@ -294,33 +298,38 @@ export default function IpScanTool() {
       );
     }
     downloadBlob("ip-scan.csv", lines.join("\n") + "\n", "text/csv;charset=utf-8");
-    toast("success", `Exported ${rows.length} hosts`);
+    toast("success", t("tools.utility.ipscan.exportedHosts", { count: rows.length }));
   };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <ToolCard title="Range" className="shrink-0">
+      <ToolCard title={t("tools.utility.ipscan.range")} className="shrink-0">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1">
-            <span className="text-fg-muted mb-1 block text-[12px]">From</span>
-            <Input value={start} onChange={(e) => setStart(e.target.value)} placeholder="192.168.10.1" className="font-mono" />
-          </label>
-          <label className="min-w-0 flex-1">
-            <span className="text-fg-muted mb-1 block text-[12px]">To</span>
-            <Input value={end} onChange={(e) => setEnd(e.target.value)} placeholder="192.168.10.254" className="font-mono" />
-          </label>
-          <Button variant="ghost" size="sm" onClick={resetToSubnet} title="Reset to detected subnet" disabled={!interfaces.data?.length}>
-            <RotateCcw className="size-3.5" />
+          <Field label={t("tools.utility.ipscan.from")} className="min-w-40 flex-1">
+            {(p) => <Input {...p} value={start} onChange={(e) => setStart(e.target.value)} placeholder="192.168.1.1" className="font-mono" />}
+          </Field>
+          <Field label={t("tools.utility.ipscan.to")} className="min-w-40 flex-1">
+            {(p) => <Input {...p} value={end} onChange={(e) => setEnd(e.target.value)} placeholder="192.168.1.254" className="font-mono" />}
+          </Field>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={resetToSubnet}
+            title={t("tools.utility.ipscan.resetRange")}
+            aria-label={t("tools.utility.ipscan.resetRange")}
+            disabled={!interfaces.data?.length}
+          >
+            <RotateCcw className="size-4" />
           </Button>
           {scanning ? (
             <Button variant="danger" onClick={stop}>
-              <Square className="size-3.5" />
-              Stop
+              <Square className="size-4" />
+              {t("tools.utility.ipscan.stop")}
             </Button>
           ) : (
             <Button variant="primary" onClick={scan}>
-              <Play className="size-3.5" />
-              Scan
+              <Play className="size-4" />
+              {t("tools.utility.ipscan.scan")}
             </Button>
           )}
         </div>
@@ -328,35 +337,33 @@ export default function IpScanTool() {
         <button
           type="button"
           onClick={() => setShowPorts((v) => !v)}
-          className="text-fg-subtle hover:text-fg mt-3 flex items-center gap-1 text-[12.5px]"
+          className="text-fg-muted hover:text-fg mt-3 flex cursor-pointer items-center gap-1 text-xs"
         >
-          <ChevronDown className={cn("size-3.5 transition-transform", showPorts && "rotate-180")} />
-          Ports {portsText.trim() ? "" : "(common set)"}
+          <ChevronDown className={cn("size-4 transition-transform", showPorts && "rotate-180")} />
+          {portsText.trim() ? t("tools.utility.ipscan.ports") : t("tools.utility.ipscan.portsCommon")}
         </button>
         {showPorts && (
           <div className="mt-2">
             <Input
               value={portsText}
               onChange={(e) => setPortsText(e.target.value)}
-              placeholder="22, 80, 443, 8000-8010 — blank uses the common-ports set"
-              className="font-mono text-[12.5px]"
+              placeholder={t("tools.utility.ipscan.portsPlaceholder")}
+              className="font-mono"
             />
           </div>
         )}
 
         {total > 0 && (
-          <div className="mt-3 space-y-1.5">
-            <div className="bg-bg-subtle h-1.5 overflow-hidden rounded-full">
+          <div className="mt-3 space-y-1">
+            <div className="bg-bg-subtle h-1.5 overflow-hidden rounded-sm">
               <div
-                className={cn("h-full rounded-full transition-all", scanning ? "bg-accent" : "bg-success")}
+                className={cn("h-full rounded-sm transition-all", scanning ? "bg-accent" : "bg-success")}
                 style={{ width: `${progress}%` }}
               />
             </div>
-            <div className="text-fg-subtle flex items-center justify-between text-[11.5px]">
-              <span>
-                {scanned} / {total} scanned · {aliveCount} alive · {portCount} ports each
-              </span>
-              {scanning && <span>scanning…</span>}
+            <div className="text-fg-muted flex items-center justify-between gap-2 text-xs tabular-nums">
+              <span>{t("tools.utility.ipscan.progress", { scanned, total, alive: aliveCount, ports: portCount })}</span>
+              {scanning && <span>{t("tools.utility.ipscan.scanning")}</span>}
             </div>
           </div>
         )}
@@ -364,67 +371,77 @@ export default function IpScanTool() {
 
       {total > 0 && (
         <ToolCard
-          title="Hosts"
+          title={t("tools.utility.ipscan.hosts")}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
           right={
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant={aliveOnly ? "secondary" : "ghost"}
+                aria-pressed={aliveOnly}
                 onClick={() => setAliveOnly((v) => !v)}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-[11.5px] transition-colors",
-                  aliveOnly
-                    ? "border-accent bg-accent-soft text-accent-soft-fg font-medium"
-                    : "border-edge text-fg-muted hover:text-fg",
-                )}
               >
-                Alive only
-              </button>
+                {t("tools.utility.ipscan.aliveOnly")}
+              </Button>
               <Dropdown>
                 <DropdownTrigger asChild>
                   <Button size="sm" variant="ghost" disabled={aliveCount === 0}>
-                    <Download className="size-3.5" />
-                    Export
-                    <ChevronDown className="size-3" />
+                    <Download className="size-4" />
+                    {t("tools.utility.ipscan.export")}
+                    <ChevronDown className="size-4" />
                   </Button>
                 </DropdownTrigger>
                 <DropdownContent align="end">
                   <DropdownItem onSelect={copyAlive}>
-                    <Copy className="size-3.5" />
-                    Copy alive IPs
+                    <Copy className="size-4" />
+                    {t("tools.utility.ipscan.copyAlive")}
                   </DropdownItem>
                   <DropdownItem onSelect={exportTxt}>
-                    <FileText className="size-3.5" />
-                    Download IP list (.txt)
+                    <FileText className="size-4" />
+                    {t("tools.utility.ipscan.downloadTxt")}
                   </DropdownItem>
                   <DropdownItem onSelect={exportCsv}>
-                    <Download className="size-3.5" />
-                    Download CSV (all details)
+                    <Download className="size-4" />
+                    {t("tools.utility.ipscan.downloadCsv")}
                   </DropdownItem>
                 </DropdownContent>
               </Dropdown>
             </div>
           }
         >
-          <div className="border-edge flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
-            <div className="text-fg-subtle bg-bg-subtle grid shrink-0 grid-cols-[24px_156px_1.1fr_1.2fr_1.4fr_60px] items-center gap-2 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide">
-              <span />
-              <span>Address</span>
-              <span>Hostname</span>
-              <span>MAC</span>
-              <span>Open ports</span>
-              <span className="text-right">RTT</span>
-            </div>
-            <div className="divide-edge min-h-0 flex-1 divide-y overflow-y-auto">
-              {shown.map((r) => (
-                <HostRow key={r.ip} row={r} onCopy={async () => {
-                  if (await copyText(r.ip)) toast("success", `Copied ${r.ip}`);
-                }} />
-              ))}
-              {shown.length === 0 && (
-                <p className="text-fg-subtle px-3 py-6 text-center text-[13px]">No alive hosts yet.</p>
-              )}
-            </div>
+          {/* A bare table, not the Table primitive: its own scroller would stop the
+              header sticking to this one. */}
+          <div className="border-edge -mx-4 -mb-4 min-h-0 flex-1 overflow-auto border-t">
+            <table className="w-full min-w-[720px] border-collapse text-sm tabular-nums">
+              <THead className="bg-surface sticky top-0 z-10">
+                <TR>
+                  <TH className="w-6 pr-0" />
+                  <TH className="w-44">{t("tools.utility.ipscan.address")}</TH>
+                  <TH>{t("tools.utility.ipscan.hostname")}</TH>
+                  <TH>MAC</TH>
+                  <TH>{t("tools.utility.ipscan.openPorts")}</TH>
+                  <TH className="w-16 text-right">RTT</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {shown.map((r) => (
+                  <HostRow
+                    key={r.ip}
+                    row={r}
+                    onCopy={async () => {
+                      if (await copyText(r.ip)) toast("success", t("tools.utility.ipscan.copiedIp", { ip: r.ip }));
+                    }}
+                  />
+                ))}
+                {shown.length === 0 && (
+                  <TR>
+                    <TD colSpan={6} className="text-fg-muted py-6 text-center">
+                      {t("tools.utility.ipscan.noAlive")}
+                    </TD>
+                  </TR>
+                )}
+              </TBody>
+            </table>
           </div>
         </ToolCard>
       )}
@@ -433,71 +450,55 @@ export default function IpScanTool() {
 }
 
 function HostRow({ row, onCopy }: { row: Row; onCopy: () => void }) {
+  const { t } = useTranslation();
   const dim = row.status === "dead" || row.status === "pending";
   return (
-    <div
-      className={cn(
-        "group hover:bg-bg-subtle/60 grid grid-cols-[24px_156px_1.1fr_1.2fr_1.4fr_60px] items-center gap-2 px-3 py-1.5 text-[12.5px]",
-        dim && "opacity-55",
-      )}
-    >
-      <Circle className={cn("size-2.5 fill-current", STATUS_TONE[row.status])} />
-      <div className="flex items-center gap-1">
-        <span className="text-fg font-mono">{row.ip}</span>
-        <button
-          type="button"
-          onClick={onCopy}
-          className="text-fg-subtle hover:text-fg opacity-0 transition-opacity group-hover:opacity-100"
-          title="Copy IP"
-        >
-          <Copy className="size-3" />
-        </button>
-        {(row.status === "up" || row.status === "open") && (
-          <a
-            href={openUrl(row)}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="text-fg-subtle hover:text-accent opacity-0 transition-opacity group-hover:opacity-100"
-            title="Open in browser"
+    <TR className={cn("group hover:bg-surface-hover", dim && "opacity-55")}>
+      <TD className="pr-0">
+        <StatusDot tone={STATUS_TONE[row.status]} />
+      </TD>
+      <TD>
+        <div className="flex items-center gap-1">
+          <span className="text-fg font-mono text-xs">{row.ip}</span>
+          <button
+            type="button"
+            onClick={onCopy}
+            className="text-fg-subtle hover:text-fg cursor-pointer opacity-0 transition-opacity group-hover:opacity-100"
+            title={t("tools.utility.ipscan.copyIp")}
           >
-            <ExternalLink className="size-3" />
-          </a>
-        )}
-      </div>
-      {/* Hostname */}
-      <span className="text-fg min-w-0 truncate">
+            <Copy className="size-4" />
+          </button>
+          {(row.status === "up" || row.status === "open") && (
+            <a
+              href={openUrl(row)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="text-fg-subtle hover:text-accent opacity-0 transition-opacity group-hover:opacity-100"
+              title={t("tools.utility.ipscan.openInBrowser")}
+            >
+              <ExternalLink className="size-4" />
+            </a>
+          )}
+        </div>
+      </TD>
+      <TD className="text-fg max-w-48 truncate">
         {row.hostname || (row.status === "pending" ? "" : <span className="text-fg-subtle">—</span>)}
-      </span>
-      {/* MAC + vendor */}
-      <div className="min-w-0">
+      </TD>
+      <TD className="max-w-56 truncate text-xs">
         {row.mac ? (
           <>
-            <span className="text-fg-muted block truncate font-mono text-[11.5px]">{row.mac}</span>
-            {row.vendor && <span className="text-fg-subtle block truncate text-[11px]">{row.vendor}</span>}
+            <span className="text-fg-muted font-mono">{row.mac}</span>
+            {row.vendor && <span className="text-fg-subtle ml-2">{row.vendor}</span>}
           </>
         ) : (
           row.status !== "pending" && <span className="text-fg-subtle">—</span>
         )}
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {row.openPorts.map((p) => (
-          <Badge key={p} tone={PORT_TONE(p)}>
-            {p}
-          </Badge>
-        ))}
-      </div>
-      <span className="text-fg-subtle text-right tabular-nums">
+      </TD>
+      <TD className="text-fg-muted font-mono text-xs">{row.openPorts.join(", ")}</TD>
+      <TD className="text-fg-muted text-right text-xs whitespace-nowrap">
         {row.rttMs !== undefined ? `${row.rttMs < 10 ? row.rttMs.toFixed(1) : Math.round(row.rttMs)} ms` : ""}
-      </span>
-    </div>
+      </TD>
+    </TR>
   );
-}
-
-/** A few well-known ports get a colored badge; the rest are neutral. */
-function PORT_TONE(p: number): "success" | "warning" | "info" | "neutral" {
-  if (p === 443 || p === 22 || p === 8006) return "success";
-  if (p === 80 || p === 8080 || p === 8123 || p === 8443) return "info";
-  if (p === 23 || p === 21 || p === 3389 || p === 445) return "warning";
-  return "neutral";
 }

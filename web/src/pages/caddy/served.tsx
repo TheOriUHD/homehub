@@ -3,7 +3,6 @@ import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Globe } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
-import { Badge } from "@/ui/badge";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
@@ -37,66 +36,64 @@ export function CaddyServedPage() {
   const data = served.data!;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {data.upstreams.length === 0 && data.unresolvable.length === 0 && data.domainsWithoutProxy.length === 0 ? (
         <Card>
-          <EmptyState icon={Globe} title={t("caddy.served.emptyTitle")} body={t("caddy.served.emptyBody")} />
+          <EmptyState icon={Globe} title={t("caddy.served.emptyTitle")} />
         </Card>
       ) : (
         <>
           {data.upstreams.length > 0 && (
             <Card>
               <CardHeader title={t("caddy.served.proxiedTitle")} description={t("caddy.served.proxiedBody")} />
-              <div className="overflow-x-auto">
-                <Table>
-                  <THead>
-                    <TR>
-                      <TH>{t("caddy.sites.domain")}</TH>
-                      <TH>{t("caddy.served.upstream")}</TH>
+              <Table>
+                <THead>
+                  <TR>
+                    <TH className="pl-4">{t("caddy.sites.domain")}</TH>
+                    <TH>{t("caddy.served.upstream")}</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {data.upstreams.map((u) => (
+                    <TR key={u.domain + u.dial}>
+                      <TD className="text-fg pl-4 font-medium">{u.domain}</TD>
+                      <TD className="font-mono text-xs">{u.dial}</TD>
                     </TR>
-                  </THead>
-                  <TBody>
-                    {data.upstreams.map((u) => (
-                      <TR key={u.domain + u.dial}>
-                        <TD>
-                          <span className="text-fg font-medium">{u.domain}</span>
-                        </TD>
-                        <TD>
-                          <code className="font-mono text-[12.5px]">{u.dial}</code>
-                        </TD>
-                      </TR>
-                    ))}
-                  </TBody>
-                </Table>
-              </div>
+                  ))}
+                </TBody>
+              </Table>
             </Card>
           )}
 
           {data.unresolvable.length > 0 && (
             <Card>
               <CardHeader title={t("caddy.served.unresolvableTitle")} description={t("caddy.served.unresolvableBody")} />
-              <CardBody className="space-y-1.5">
-                {data.unresolvable.map((u) => (
-                  <p key={u.domain + u.reason} className="text-[13px]">
-                    <span className="text-fg font-medium">{u.domain}</span>{" "}
-                    <span className="text-fg-muted">— {u.reason}</span>
-                  </p>
-                ))}
-              </CardBody>
+              <Table>
+                <THead>
+                  <TR>
+                    <TH className="pl-4">{t("caddy.sites.domain")}</TH>
+                    <TH>{t("caddy.served.reason")}</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {data.unresolvable.map((u) => (
+                    <TR key={u.domain + u.reason}>
+                      <TD className="text-fg pl-4 font-medium">{u.domain}</TD>
+                      <TD className="text-fg-muted">{u.reason}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
             </Card>
           )}
 
           {data.domainsWithoutProxy.length > 0 && (
             <Card>
               <CardHeader title={t("caddy.served.noProxyTitle")} description={t("caddy.served.noProxyBody")} />
-              <CardBody>
-                <span className="flex flex-wrap gap-1.5">
-                  {data.domainsWithoutProxy.map((d) => (
-                    <Badge key={d} tone="neutral">
-                      {d}
-                    </Badge>
-                  ))}
-                </span>
+              <CardBody className="text-fg-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {data.domainsWithoutProxy.map((d) => (
+                  <span key={d}>{d}</span>
+                ))}
               </CardBody>
             </Card>
           )}
@@ -104,7 +101,7 @@ export function CaddyServedPage() {
       )}
 
       {data.warnings.length > 0 && (
-        <div className="bg-warning-soft text-warning-soft-fg space-y-1 rounded-lg px-4 py-3 text-[13px]" role="note">
+        <div className="bg-warning-soft text-warning-soft-fg space-y-1 rounded-lg px-4 py-3 text-sm" role="note">
           {data.warnings.map((w) => (
             <p key={w} className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />

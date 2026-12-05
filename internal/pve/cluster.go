@@ -27,6 +27,14 @@ func (c *Client) ClusterResources(ctx context.Context) ([]Resource, error) {
 	return resources, err
 }
 
+// ClusterTasks returns the tasks every node has reported recently, running
+// ones included, so a caller need not ask each node in turn.
+func (c *Client) ClusterTasks(ctx context.Context) ([]Task, error) {
+	var tasks []Task
+	err := c.get(ctx, "/cluster/tasks", nil, &tasks)
+	return tasks, err
+}
+
 // BackupJobs lists the cluster's scheduled vzdump backup jobs.
 func (c *Client) BackupJobs(ctx context.Context) ([]BackupJob, error) {
 	var jobs []BackupJob

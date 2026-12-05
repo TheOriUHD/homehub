@@ -2,22 +2,22 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Drumstick, Heart, MapPin, Network, Sparkles, Users, X } from "lucide-react";
 import { api, isApiError, unwrap, type McPlayer } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { Badge } from "@/ui/badge";
-import { Card } from "@/ui/card";
+import { Badge, StatusText } from "@/ui/badge";
+import { Card, CardHeader } from "@/ui/card";
+import { Dialog, DialogContent } from "@/ui/dialog";
 import { CopyButton, PageLoader } from "@/ui/misc";
 import { EmptyState } from "@/ui/states";
+import { Table, TBody, TD, TH, THead, TR } from "@/ui/table";
 import { ItemGrid, MinecraftInventory, SkinFace, type Inventory } from "./inventory";
 import { useMcServer } from "./shared";
 
 /**
  * Online players, live via "players-changed" pushes patching the shared
- * overview cache. Each card shows the cheap live fields (position, health,
+ * overview cache. Each row shows the cheap live fields (position, health,
  * gamemode, ping); clicking one opens the full on-demand detail — inventory,
  * armor, ender chest, effects, and statistics fetched from the companion.
- * Behind a Velocity proxy the downstream backends get their own section.
+ * Behind a Velocity proxy the downstream backends get their own table.
  */
 export function McPlayersPage() {
   const { t } = useTranslation();
@@ -31,57 +31,69 @@ export function McPlayersPage() {
   const downstream = server.status?.downstream ?? [];
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-2.5">
-        <h2 className="text-fg flex items-center gap-2 text-[15px] font-semibold">
-          <Users className="text-fg-subtle size-4" />
-          {t("mc.players.onlineTitle")}
-          {server.connected && server.status && (
-            <span className="text-fg-subtle text-[13px] font-normal">
-              ({server.status.playersOnline}/{server.status.playersMax})
-            </span>
-          )}
-        </h2>
-
+    <div className="space-y-4">
+      <Card>
+        <CardHeader
+          title={
+            <>
+              {t("mc.players.onlineTitle")}
+              {server.connected && server.status && (
+                <span className="text-fg-muted ml-2 text-xs font-normal tabular-nums">
+                  {t("mc.chips.players", { online: server.status.playersOnline, max: server.status.playersMax })}
+                </span>
+              )}
+            </>
+          }
+        />
         {players.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon={Users}
-              title={server.connected ? t("mc.players.empty.title") : t("mc.players.offline.title")}
-              body={server.connected ? t("mc.players.empty.body") : t("mc.players.offline.body")}
-            />
-          </Card>
+          <EmptyState title={server.connected ? t("mc.players.empty.title") : t("mc.players.offline.title")} />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {players.map((player) => (
-              <PlayerCard
-                key={player.uuid ?? player.name}
-                player={player}
-                onOpen={() => player.uuid && setSelected(player)}
-              />
-            ))}
-          </div>
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("mc.players.columns.player")}</TH>
+                <TH>{t("mc.players.columns.mode")}</TH>
+                <TH className="text-right">{t("mc.players.columns.level")}</TH>
+                <TH className="text-right">{t("mc.players.columns.health")}</TH>
+                <TH className="text-right">{t("mc.players.columns.food")}</TH>
+                <TH>{t("mc.players.columns.world")}</TH>
+                <TH>{t("mc.players.columns.position")}</TH>
+                <TH className="text-right">{t("mc.players.columns.ping")}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {players.map((player) => (
+                <PlayerRow
+                  key={player.uuid ?? player.name}
+                  player={player}
+                  onOpen={() => player.uuid && setSelected(player)}
+                />
+              ))}
+            </TBody>
+          </Table>
         )}
-      </section>
+      </Card>
 
       {downstream.length > 0 && (
-        <section className="space-y-2.5">
-          <h2 className="text-fg flex items-center gap-2 text-[15px] font-semibold">
-            <Network className="text-fg-subtle size-4" />
-            {t("mc.players.downstreamTitle")}
-          </h2>
-          <p className="text-fg-muted -mt-1 text-[13px]">{t("mc.players.downstreamBody")}</p>
-          <Card className="divide-edge divide-y">
-            {downstream.map((backend) => (
-              <div key={backend.name} className="flex items-center gap-3 px-4 py-3">
-                <span className="text-fg min-w-0 flex-1 truncate text-sm font-medium">{backend.name}</span>
-                <Badge tone={backend.players > 0 ? "accent" : "neutral"}>
-                  {t("mc.players.playerCount", { count: backend.players })}
-                </Badge>
-              </div>
-            ))}
-          </Card>
-        </section>
+        <Card>
+          <CardHeader title={t("mc.players.downstreamTitle")} description={t("mc.players.downstreamBody")} />
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t("mc.columns.server")}</TH>
+                <TH className="text-right">{t("mc.stats.players")}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {downstream.map((backend) => (
+                <TR key={backend.name}>
+                  <TD className="text-fg font-medium">{backend.name}</TD>
+                  <TD className="text-right">{backend.players}</TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </Card>
       )}
 
       {selected?.uuid && (
@@ -96,105 +108,68 @@ export function McPlayersPage() {
   );
 }
 
-const GAMEMODE_TONE: Record<string, "info" | "success" | "accent" | "neutral"> = {
-  creative: "info",
-  survival: "success",
-  adventure: "accent",
-  spectator: "neutral",
-};
-
-/** Health/hunger are meaningless outside survival-like modes — hide them. */
+/** Health/hunger are meaningless outside survival-like modes: hide them. */
 function hasVitalsBars(gameMode?: string | null): boolean {
   return gameMode !== "creative" && gameMode !== "spectator";
 }
 
-function dimensionDot(world: string): string {
-  const w = world.toLowerCase();
-  if (w.includes("nether")) return "bg-red-400";
-  if (w.includes("end")) return "bg-purple-400";
-  return "bg-emerald-400";
+function pingTone(ms: number): "success" | "warning" | "danger" {
+  if (ms < 60) return "success";
+  if (ms < 150) return "warning";
+  return "danger";
 }
 
-function pingDot(ms: number): string {
-  if (ms < 60) return "bg-emerald-400";
-  if (ms < 150) return "bg-amber-400";
-  return "bg-red-400";
+/** "maxHealth" becomes "Max health", "swim_speed" becomes "Swim speed". */
+function labelFromKey(key: string): string {
+  const words = key.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function PlayerCard({ player, onOpen }: { player: McPlayer; onOpen: () => void }) {
+function PlayerRow({ player, onOpen }: { player: McPlayer; onOpen: () => void }) {
+  const { t } = useTranslation();
   const survivalLike = hasVitalsBars(player.gameMode);
   const health = survivalLike && typeof player.health === "number" ? player.health : null;
   const maxHealth = typeof player.maxHealth === "number" && player.maxHealth > 0 ? player.maxHealth : 20;
   const food = survivalLike && typeof player.food === "number" ? player.food : null;
   return (
-    <button type="button" onClick={onOpen} disabled={!player.uuid} className="group text-left disabled:cursor-default">
-      <Card className={cn("relative h-full p-3.5 transition-colors", player.uuid && "group-hover:border-accent/50")}>
-        {player.uuid && (
-          <ChevronRight className="text-accent absolute top-3.5 right-3 size-4 opacity-0 transition-opacity group-hover:opacity-100" />
+    <TR interactive={!!player.uuid} onClick={onOpen}>
+      <TD>
+        <span className="flex items-center gap-2">
+          <SkinFace uuid={player.uuid} size={24} className="shrink-0 rounded-sm" />
+          <button
+            type="button"
+            onClick={onOpen}
+            disabled={!player.uuid}
+            className="text-fg enabled:hover:text-accent cursor-pointer font-medium whitespace-nowrap transition-colors disabled:cursor-default"
+          >
+            {player.name}
+          </button>
+        </span>
+      </TD>
+      <TD className="text-fg-muted whitespace-nowrap">
+        {player.gameMode ? t(`mc.gameMode.${player.gameMode}`, { defaultValue: labelFromKey(player.gameMode) }) : "—"}
+      </TD>
+      <TD className="text-right">{typeof player.level === "number" ? player.level : "—"}</TD>
+      <TD className="text-right whitespace-nowrap">
+        {health !== null ? `${health.toFixed(0)}/${maxHealth.toFixed(0)}` : "—"}
+      </TD>
+      <TD className="text-right">{food !== null ? `${food}/20` : "—"}</TD>
+      <TD className="text-fg-muted font-mono text-xs whitespace-nowrap">
+        {player.world ? player.world.replace(/^minecraft:/, "") : "—"}
+      </TD>
+      <TD className="text-fg-muted font-mono text-xs whitespace-nowrap">
+        {typeof player.x === "number"
+          ? `${Math.round(player.x)}, ${Math.round(player.y ?? 0)}, ${Math.round(player.z ?? 0)}`
+          : "—"}
+      </TD>
+      <TD className="text-right">
+        {typeof player.pingMs === "number" ? (
+          <StatusText tone={pingTone(player.pingMs)}>{player.pingMs} ms</StatusText>
+        ) : (
+          "—"
         )}
-        <div className="flex items-center gap-3">
-          <SkinFace uuid={player.uuid} size={40} className="shrink-0 rounded-lg" />
-          <div className="min-w-0 flex-1">
-            <p className="text-fg truncate text-sm font-semibold">{player.name}</p>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              {player.gameMode && (
-                <Badge tone={GAMEMODE_TONE[player.gameMode] ?? "neutral"} className="capitalize">
-                  {player.gameMode}
-                </Badge>
-              )}
-              {typeof player.level === "number" && <Badge tone="neutral">Lvl {player.level}</Badge>}
-              {typeof player.pingMs === "number" && (
-                <span className="text-fg-subtle flex items-center gap-1 text-[11px] tabular-nums">
-                  <span className={cn("size-1.5 rounded-full", pingDot(player.pingMs))} />
-                  {player.pingMs} ms
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-        {(health !== null || food !== null || player.world) && (
-          <div className="mt-3 space-y-1.5 text-[12px]">
-            {health !== null && (
-              <div className="flex items-center gap-1.5">
-                <Heart className="size-3 shrink-0 fill-red-400 text-red-400" />
-                <div className="bg-bg-subtle h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
-                  <div
-                    className="h-full rounded-full bg-red-400"
-                    style={{ width: `${Math.max(0, Math.min(100, (health / maxHealth) * 100))}%` }}
-                  />
-                </div>
-                <span className="text-fg-muted w-10 shrink-0 text-right text-[11px] tabular-nums">
-                  {health.toFixed(0)}/{maxHealth.toFixed(0)}
-                </span>
-              </div>
-            )}
-            {food !== null && (
-              <div className="flex items-center gap-1.5">
-                <Drumstick className="size-3 shrink-0 fill-amber-500 text-amber-500" />
-                <div className="bg-bg-subtle h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
-                  <div
-                    className="h-full rounded-full bg-amber-500"
-                    style={{ width: `${Math.max(0, Math.min(100, (food / 20) * 100))}%` }}
-                  />
-                </div>
-                <span className="text-fg-muted w-10 shrink-0 text-right text-[11px] tabular-nums">{food}/20</span>
-              </div>
-            )}
-            {player.world && (
-              <div className="text-fg-muted flex min-w-0 items-center gap-1.5">
-                <span className={cn("size-1.5 shrink-0 rounded-full", dimensionDot(player.world))} />
-                <span className="truncate">{player.world.replace(/^minecraft:/, "")}</span>
-                {typeof player.x === "number" && (
-                  <span className="shrink-0 font-mono text-[11px]">
-                    {Math.round(player.x)}, {Math.round(player.y ?? 0)}, {Math.round(player.z ?? 0)}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </Card>
-    </button>
+      </TD>
+    </TR>
   );
 }
 
@@ -234,44 +209,34 @@ function PlayerDetailDialog({
   const d = detail.data as PlayerDetail | undefined;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
-      <div
-        className="border-edge bg-surface animate-[hh-pop-in_140ms_var(--ease-out-quick)] my-8 w-full max-w-2xl rounded-2xl border shadow-2"
-        onClick={(e) => e.stopPropagation()}
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        wide
+        title={player.name}
+        description={player.uuid && <span className="font-mono text-xs break-all">{player.uuid}</span>}
       >
-        <div className="border-edge flex items-center gap-3 border-b px-5 py-3.5">
-          <SkinFace uuid={player.uuid} size={36} className="shrink-0 rounded-lg" />
-          <div className="min-w-0 flex-1">
-            <p className="text-fg flex items-center gap-2 text-[15px] font-semibold">
-              {player.name}
-              {d?.op && <Badge tone="warning">OP</Badge>}
-              {d?.gameMode && <Badge tone="neutral">{d.gameMode}</Badge>}
-            </p>
-            {player.uuid && <p className="text-fg-subtle truncate font-mono text-[11px]">{player.uuid}</p>}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <SkinFace uuid={player.uuid} size={32} className="shrink-0 rounded-sm" />
+            {d?.op && <Badge tone="neutral">{t("mc.detail.operator")}</Badge>}
+            {d?.gameMode && (
+              <Badge tone="neutral">{t(`mc.gameMode.${d.gameMode}`, { defaultValue: labelFromKey(d.gameMode) })}</Badge>
+            )}
+            {player.uuid && <CopyButton value={player.uuid} className="ml-auto" />}
           </div>
-          {player.uuid && <CopyButton value={player.uuid} />}
-          <button type="button" onClick={onClose} aria-label={t("common.close")} className="text-fg-subtle hover:text-fg rounded-md p-1.5">
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <div className="max-h-[70vh] space-y-5 overflow-y-auto px-5 py-4">
           {detail.isLoading && <PageLoader className="py-8" />}
           {detail.isError && (
-            <p className="text-danger text-[13px]">
+            <p className="text-danger text-sm">
               {isApiError(detail.error) ? detail.error.message : t("common.unknownError")}
             </p>
           )}
           {d && (
             <>
               {d.position && (
-                <Section title={t("mc.detail.position")} icon={MapPin}>
-                  <p className="text-fg text-[13px]">
-                    <span className="font-medium">{d.position.world}</span>{" "}
-                    <span className="font-mono">
+                <Section title={t("mc.detail.position")}>
+                  <p className="text-fg text-sm">
+                    <span className="font-mono text-xs">{d.position.world}</span>{" "}
+                    <span className="font-mono text-xs">
                       {d.position.x.toFixed(1)}, {d.position.y.toFixed(1)}, {d.position.z.toFixed(1)}
                     </span>
                   </p>
@@ -284,17 +249,17 @@ function PlayerDetailDialog({
                     : ["health", "maxHealth", "food", "saturation", "remainingAir", "maximumAir"];
                   const entries = Object.entries(d.vitals).filter(([k]) => !hidden.includes(k));
                   return entries.length > 0 ? (
-                    <Section title={t("mc.detail.vitals")} icon={Heart}>
+                    <Section title={t("mc.detail.vitals")}>
                       <StatGrid entries={entries} />
                     </Section>
                   ) : null;
                 })()}
               {(d.effects?.length ?? 0) > 0 && (
-                <Section title={t("mc.detail.effects")} icon={Sparkles}>
-                  <div className="flex flex-wrap gap-1.5">
+                <Section title={t("mc.detail.effects")}>
+                  <div className="flex flex-wrap gap-1">
                     {d.effects!.map((e, i) => (
-                      <Badge key={i} tone="info">
-                        {e.type.replace(/_/g, " ")} {e.amplifier + 1}
+                      <Badge key={i} tone="neutral">
+                        {labelFromKey(e.type.toLowerCase())} {e.amplifier + 1}
                       </Badge>
                     ))}
                   </div>
@@ -321,33 +286,28 @@ function PlayerDetailDialog({
             </>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function StatGrid({ entries }: { entries: Array<[string, number]> }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-3">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm tabular-nums sm:grid-cols-3">
       {entries.map(([k, v]) => (
         <div key={k} className="flex justify-between gap-2">
-          <dt className="text-fg-muted capitalize">{k.replace(/([A-Z])/g, " $1")}</dt>
-          <dd className="text-fg font-medium tabular-nums">
-            {Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1)}
-          </dd>
+          <dt className="text-fg-muted">{labelFromKey(k)}</dt>
+          <dd className="text-fg font-medium">{Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1)}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function Section({ title, icon: Icon, children }: { title: string; icon?: typeof Heart; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-fg mb-2 flex items-center gap-1.5 text-[13px] font-semibold">
-        {Icon && <Icon className="text-fg-subtle size-3.5" />}
-        {title}
-      </p>
+      <p className="text-fg mb-2 text-sm font-semibold">{title}</p>
       {children}
     </div>
   );

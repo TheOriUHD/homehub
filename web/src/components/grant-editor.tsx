@@ -28,23 +28,23 @@ export function GrantEditor({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {grants.map((grant, index) => (
-        <div key={index} className="border-edge bg-bg-subtle/50 space-y-3 rounded-lg border p-3">
+        <div key={index} className="border-edge space-y-2 rounded-lg border p-3">
           <div className="flex items-end gap-2">
             <div className="min-w-0 flex-1">
-              <label className="text-fg-subtle mb-1 block text-xs font-medium">
+              <label className="text-fg-muted mb-1 block text-xs font-medium">
                 {t("roles.editor.selector")}
               </label>
               <Input
                 value={grant.selector}
                 placeholder="*"
-                className="font-mono text-[13px]"
+                className="font-mono text-xs"
                 onChange={(e) => update(index, { selector: e.target.value })}
               />
             </div>
             <div className="w-28 shrink-0">
-              <label className="text-fg-subtle mb-1 block text-xs font-medium">
+              <label className="text-fg-muted mb-1 block text-xs font-medium">
                 {t("roles.editor.effect")}
               </label>
               <Select
@@ -86,7 +86,7 @@ export function GrantEditor({
                       update(index, { levels });
                     }}
                     className={cn(
-                      "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                      "h-6 cursor-pointer rounded-sm border px-2 text-xs font-medium transition-colors",
                       active
                         ? "bg-accent-soft text-accent-soft-fg border-transparent"
                         : "border-edge text-fg-subtle hover:border-edge-strong hover:text-fg-muted bg-transparent",
@@ -107,10 +107,10 @@ export function GrantEditor({
         size="sm"
         onClick={() => onChange([...grants, { selector: "", levels: ["view"], effect: "allow" }])}
       >
-        <Plus className="size-3.5" />
+        <Plus className="size-4" />
         {t("roles.editor.addGrant")}
       </Button>
-      <p className="text-fg-subtle text-xs">{t("roles.editor.selectorHint")}</p>
+      <p className="text-fg-muted text-xs">{t("roles.editor.selectorHint")}</p>
     </div>
   );
 }

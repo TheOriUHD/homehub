@@ -4,12 +4,12 @@ import { Navigate, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { KeyRound, Loader2, Play, ScrollText } from "lucide-react";
 import { api, unwrap, isApiError, type DbQueryResult } from "@/lib/api";
-import { Badge } from "@/ui/badge";
+import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Textarea } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { useToast } from "@/ui/toast";
-import { PANE, connectionIdentity, useDbDatabases, useDbInstances } from "./shared";
+import { connectionIdentity, useDbDatabases, useDbInstances } from "./shared";
 
 /** Radix Select items can't carry an empty value; NUL can't be a DB name. */
 const NO_SCOPE = "\u0000";
@@ -110,25 +110,21 @@ export function DbConsolePage() {
       <div className="flex flex-wrap items-center gap-2">
         {identity !== null && (
           <>
-            <Badge
-              tone="neutral"
-              title={t("db.console.identityTitle")}
-              className="gap-1.5 py-1 font-mono text-[11.5px]"
-            >
-              <KeyRound className="size-3 shrink-0" aria-hidden />
-              {identity}
-            </Badge>
             <span
-              className="text-fg-subtle flex items-center gap-1 text-[11.5px]"
-              title={t("db.console.auditedTitle")}
+              title={t("db.console.identityTitle")}
+              className="text-fg-muted flex min-w-0 items-center gap-1.5 font-mono text-xs"
             >
-              <ScrollText className="size-3" aria-hidden />
+              <KeyRound className="text-fg-subtle size-4 shrink-0" aria-hidden />
+              <span className="truncate">{identity}</span>
+            </span>
+            <span className="text-fg-muted flex items-center gap-1.5 text-xs" title={t("db.console.auditedTitle")}>
+              <ScrollText className="text-fg-subtle size-4" aria-hidden />
               {t("db.console.audited")}
             </span>
           </>
         )}
         <Select value={scope} onValueChange={setScope}>
-          <SelectTrigger className="ml-auto w-60" aria-label={t("db.console.scope")}>
+          <SelectTrigger className="ml-auto w-48 sm:w-60" aria-label={t("db.console.scope")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -146,7 +142,7 @@ export function DbConsolePage() {
           disabled={statement.trim() === ""}
           onClick={submit}
         >
-          {!run.isPending && <Play className="size-3.5" aria-hidden />}
+          {!run.isPending && <Play className="size-4" aria-hidden />}
           {t("db.console.run")}
         </Button>
       </div>
@@ -161,9 +157,9 @@ export function DbConsolePage() {
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
-        className="min-h-28 font-mono text-[13px]"
+        className="min-h-28 font-mono text-xs"
       />
-      <p className="text-fg-subtle text-xs">
+      <p className="text-fg-muted text-xs">
         {t("db.console.runHint")} · {t("db.console.historyHint")}
       </p>
 
@@ -185,49 +181,35 @@ function ResultPane({
   const hasColumns = result !== null && result.columns.length > 0;
 
   return (
-    <div
-      className="overflow-hidden rounded-lg border"
-      style={{ background: PANE.bg, borderColor: PANE.edge }}
-    >
+    <div className="card overflow-hidden">
       {pending ? (
-        <div className="flex items-center justify-center py-14">
-          <Loader2 aria-hidden className="size-5 animate-spin" style={{ color: PANE.dim }} />
+        <div className="flex items-center justify-center py-12">
+          <Loader2 aria-hidden className="text-fg-subtle size-4 animate-spin" />
           <span className="sr-only">{t("common.loading")}</span>
         </div>
       ) : errorMsg !== null ? (
-        <pre
-          role="alert"
-          className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] whitespace-pre-wrap"
-          style={{ color: PANE.error }}
-        >
+        <pre role="alert" className="text-danger overflow-x-auto px-4 py-3 font-mono text-xs whitespace-pre-wrap">
           {errorMsg}
         </pre>
       ) : result === null ? (
-        <p className="px-4 py-10 text-center text-[13px]" style={{ color: PANE.dim }}>
-          {t("db.console.idle")}
-        </p>
+        <p className="text-fg-muted px-4 py-8 text-center text-sm">{t("db.console.idle")}</p>
       ) : (
         <>
           {result.truncated && (
-            <div
-              className="border-b px-3.5 py-2 text-[12.5px]"
-              style={{ borderColor: PANE.edge, background: PANE.chrome, color: PANE.warn }}
-              role="status"
-            >
+            <div className="bg-warning-soft text-warning-soft-fg border-edge border-b px-4 py-2 text-xs" role="status">
               {t("db.console.truncatedBanner", { count: result.rows.length })}
             </div>
           )}
 
           {hasColumns ? (
             <div className="max-h-96 overflow-auto">
-              <table className="w-full border-collapse font-mono text-[12.5px]">
+              <table className="w-full border-collapse font-mono text-xs tabular-nums">
                 <thead>
                   <tr>
                     {result.columns.map((col, i) => (
                       <th
                         key={i}
-                        className="sticky top-0 px-3 py-1.5 text-left font-semibold whitespace-nowrap"
-                        style={{ background: PANE.chrome, color: PANE.dim }}
+                        className="bg-bg-subtle text-fg-muted sticky top-0 h-8 px-3 text-left font-medium whitespace-nowrap"
                       >
                         {col}
                       </th>
@@ -236,16 +218,14 @@ function ResultPane({
                 </thead>
                 <tbody>
                   {result.rows.map((row, i) => (
-                    <tr key={i} style={{ borderTop: `1px solid ${PANE.edge}` }}>
+                    <tr key={i} className="border-edge border-t">
                       {row.map((cell, j) => (
                         <td
                           key={j}
-                          className="px-3 py-1 align-top whitespace-pre"
-                          style={
-                            cell === "NULL"
-                              ? { color: PANE.dim, fontStyle: "italic" }
-                              : { color: PANE.text }
-                          }
+                          className={cn(
+                            "h-8 px-3 py-1 whitespace-pre",
+                            cell === "NULL" ? "text-fg-subtle italic" : "text-fg",
+                          )}
                         >
                           {cell}
                         </td>
@@ -256,15 +236,10 @@ function ResultPane({
               </table>
             </div>
           ) : (
-            <p className="px-4 py-6 text-[13px]" style={{ color: PANE.text }}>
-              {t("db.console.rowsAffected", { count: result.rowsAffected })}
-            </p>
+            <p className="text-fg px-4 py-6 text-sm">{t("db.console.rowsAffected", { count: result.rowsAffected })}</p>
           )}
 
-          <div
-            className="flex items-center justify-between gap-3 border-t px-3.5 py-1.5 text-xs"
-            style={{ borderColor: PANE.edge, background: PANE.chrome, color: PANE.dim }}
-          >
+          <div className="bg-bg-subtle border-edge text-fg-muted flex items-center justify-between gap-3 border-t px-3 py-1.5 text-xs tabular-nums">
             <span>
               {hasColumns
                 ? t("db.console.rows", { count: result.rows.length })

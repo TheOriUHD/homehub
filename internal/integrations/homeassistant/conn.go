@@ -101,6 +101,8 @@ type Conn struct {
 	entityMeta map[string]entityRow
 	deviceArea map[string]*string
 	refreshing bool
+
+	dash dashboardCache
 }
 
 // bootstrap loads config, registries, and states, then subscribes to pushes.

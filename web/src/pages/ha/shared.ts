@@ -156,3 +156,9 @@ export function lightSupportsColorTemp(entity: HaEntity): boolean {
 export function isUnknownState(state: string): boolean {
   return state === "unknown" || state === "unavailable";
 }
+
+/** Home Assistant's snake_case ids as sentence-case labels: "binary_sensor" becomes "Binary sensor". */
+export function sentenceCase(id: string): string {
+  const spaced = id.replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}

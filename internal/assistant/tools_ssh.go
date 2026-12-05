@@ -12,7 +12,7 @@ import (
 // SSH tools. The assistant can look at the SSH registry and run commands on
 // those machines, under three layers of protection:
 //
-//  1. Permission — the caller needs control on the host (or the registry) for
+//  1. Permission — the caller needs the shell level (configure) on the host (or the registry) for
 //     anything to run at all; listing needs view.
 //  2. Classification — sshguard decides read-only / needs-confirmation /
 //     refused. Read-only commands run straight away; anything that mutates
@@ -222,7 +222,8 @@ func (tb *Toolbox) sshRun(ctx context.Context, access Access, input json.RawMess
 		return nil, fmt.Errorf("no SSH host named %q — use list_ssh_hosts to see the available ones", name)
 	}
 	hostRes := "ssh/" + host.ID.String()
-	if !access.Can("system/ssh", "control") && !access.Can(hostRes, "control") {
+	// The same bar as a terminal: a command is a shell, one line at a time.
+	if !access.Can("system/ssh", "configure") && !access.Can(hostRes, "configure") {
 		return nil, fmt.Errorf("you do not have permission to run commands on %s", host.Name)
 	}
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Globe, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { api, isApiError, unwrap } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/ui/button";
@@ -78,7 +78,7 @@ function DnsForm({
   });
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       <Card>
         <CardHeader title={t("ts.dns.nameservers")} description={t("ts.dns.nameserversHint")} />
         <CardBody>
@@ -95,11 +95,8 @@ function DnsForm({
       <Card>
         <CardBody className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-fg flex items-center gap-2 text-[14px] font-medium">
-              <Globe className="size-4" />
-              MagicDNS
-            </p>
-            <p className="text-fg-muted text-[13px]">{t("ts.dns.magicDnsHint")}</p>
+            <p className="text-fg text-base font-semibold">MagicDNS</p>
+            <p className="text-fg-muted text-xs">{t("ts.dns.magicDnsHint")}</p>
           </div>
           <Switch
             checked={magicDns}
@@ -159,10 +156,10 @@ function ListEditor({
 
   return (
     <div className="space-y-2">
-      {values.length === 0 && <p className="text-fg-muted text-[13px]">{t("ts.dns.none")}</p>}
+      {values.length === 0 && <p className="text-fg-muted text-sm">{t("ts.dns.none")}</p>}
       {values.map((value) => (
-        <div key={value} className="border-edge bg-surface flex items-center gap-2 rounded-lg border px-3 py-1.5">
-          <code className="min-w-0 flex-1 font-mono text-[13px]">{value}</code>
+        <div key={value} className="border-edge bg-surface flex h-8 items-center gap-2 rounded-md border px-3">
+          <code className="min-w-0 flex-1 truncate font-mono text-xs">{value}</code>
           {!readOnly && (
             <button
               className="text-fg-muted hover:text-danger transition-colors"
@@ -186,10 +183,10 @@ function ListEditor({
                 add();
               }
             }}
-            className="font-mono text-[13px]"
+            className="font-mono text-xs"
           />
-          <Button size="sm" variant="secondary" onClick={add} disabled={!draft.trim()}>
-            <Plus className="size-3.5" />
+          <Button variant="secondary" onClick={add} disabled={!draft.trim()}>
+            <Plus className="size-4" />
             {addLabel}
           </Button>
         </div>

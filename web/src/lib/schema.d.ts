@@ -21,6 +21,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/landing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the landing page shows to anyone
+         * @description The only unauthenticated data endpoint. Returns the same bytes with or without a session: the app name and the visible layout, with each tile's title, icon, service URL, status, type name, module path, uptime history and current figures. Hidden tiles, system config and secrets are never part of it. A system's service URL is only the one set by hand, never an address derived from its config. Cached for 10 seconds, rate limited per client address.
+         */
+        get: operations["getPublicLanding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/landing/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The full layout for edit mode, hidden tiles included
+         * @description Needs configure on system/settings.
+         */
+        get: operations["getLandingLayout"];
+        /**
+         * Save the whole layout
+         * @description Replaces the layout in one step. updatedAt must be the value the editor loaded; if someone else saved since, the answer is 409 and nothing changes.
+         */
+        put: operations["updateLandingLayout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/landing/caddy-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sites from connected Caddy systems, offered as tiles in edit mode
+         * @description Needs configure on system/settings. A Caddy system that cannot be read adds nothing.
+         */
+        get: operations["listLandingCaddySuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -32,7 +96,7 @@ export interface paths {
         put?: never;
         /**
          * Create the first administrator account
-         * @description Only succeeds while the instance has zero users. Signs the new administrator in.
+         * @description Only succeeds while the instance has zero users, and only with the one-time setup token the server printed to its log and wrote to the data directory at startup. Exactly one concurrent submission wins; the others get 409. Signs the new administrator in.
          */
         post: operations["completeSetup"];
         delete?: never;
@@ -401,6 +465,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/oidc/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the login page needs to offer provider sign-in */
+        get: operations["getOidcLoginConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Begin provider sign-in
+         * @description A browser navigation, not a fetch. Redirects to the provider, or back to the login page with an oidcError code when sign-in cannot start: provider sign-in off, no app URL, provider unreachable, or rate limited.
+         */
+        get: operations["oidcStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Provider redirect target
+         * @description Verifies the flow and signs in or links. Never creates an account. Refusals redirect to the login or account page with an oidcError code.
+         */
+        get: operations["oidcCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin linking a provider account to the signed-in user
+         * @description A POST so that another site cannot start a link on a signed-in browser; the origin guard covers it. The browser then navigates to authUrl.
+         */
+        post: operations["oidcConnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Provider accounts linked to the signed-in user */
+        get: operations["listIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/identities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a provider account
+         * @description Refused with 409 if it would leave the user with no way to sign in.
+         */
+        delete: operations["deleteIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/view-as": {
         parameters: {
             query?: never;
@@ -651,6 +829,50 @@ export interface paths {
         get: operations["getHealth"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/oidc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Provider sign-in settings
+         * @description Requires configure on system/settings. The client secret is never returned.
+         */
+        get: operations["getOidcSettings"];
+        /**
+         * Configure provider sign-in
+         * @description Requires configure on system/settings. An empty clientSecret keeps the stored one. Audited.
+         */
+        put: operations["putOidcSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/oidc/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run provider discovery against an issuer URL
+         * @description Requires configure on system/settings.
+         */
+        post: operations["testOidcSettings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2597,6 +2819,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/patchpilot/{id}/hosts/{hostId}/pve-guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Proxmox guests this host could be linked to
+         * @description Every guest the caller can see across their Proxmox integrations, with a suggestion where the name or an address matches the host. Addresses come from the container config or the QEMU guest agent, so a stopped VM can only match by name.
+         */
+        get: operations["patchpilotPveGuests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patchpilot/{id}/hosts/{hostId}/pve-guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a host to its Proxmox guest, or clear the link
+         * @description Send no fields to clear the link. A link lets PatchPilot snapshot and roll back that guest, so it needs control on the guest as well as configure on the host. The node is not stored; it is looked up on each run.
+         */
+        put: operations["patchpilotLinkPveGuest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/patchpilot/{id}/hosts/{hostId}/rebootstrap": {
         parameters: {
             query?: never;
@@ -2804,6 +3066,46 @@ export interface paths {
          * @description A queued host is never started; a host whose command is in flight has HomeHub stop waiting for it (the package manager on the host keeps running until it finishes). The run moves on to the next host either way. Requires control on the fleet.
          */
         post: operations["patchpilotSkipHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patchpilot/{id}/runs/{runId}/hosts/{hostId}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a failed host to its pre_patch snapshot
+         * @description Loses everything written since the snapshot, so it only ever happens on this request. Runs in the background; the host run reports the outcome. Needs configure on the host, and a host run with a snapshot and an unresolved failure.
+         */
+        post: operations["patchpilotRollbackHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patchpilot/{id}/runs/{runId}/hosts/{hostId}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a failed host as it is
+         * @description Marks the failure resolved, which lets runs include the host again. Needs configure on the host, and a host run with a snapshot and an unresolved failure.
+         */
+        post: operations["patchpilotKeepHost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3440,6 +3742,66 @@ export interface paths {
          * @description Exchanges HomeHub's long-lived token for a five-minute, single-camera token and returns the absolute WebSocket URL the browser connects to — directly to Aperture, never proxied.
          */
         post: operations["apertureStreamToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nvr/{id}/cameras/{cameraId}/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded time ranges of one camera
+         * @description Aperture's merged coverage (gaps up to 2 s are joined) for the window, cached server-side for 30 s. A live-only camera (recordMode never) always answers an empty list. Needs the coverage:read scope on HomeHub's Aperture token; without it the answer is 403 with code aperture_scope. The recorded media itself is served by raw routes next to this one, same origin and session cookie, so img and hls.js need no headers: GET /api/nvr/{id}/cameras/{cameraId}/hls?from&to (VOD m3u8, segment URIs rewritten to .../seg/{segId}.ts), GET /api/nvr/{id}/cameras/{cameraId}/seg/{segId}.ts (MPEG-TS, Range), GET /api/nvr/{id}/cameras/{cameraId}/snapshot.jpg (live still), GET /api/nvr/{id}/cameras/{cameraId}/frame.jpg?t=ms (recorded 320 px still, t floored to the second) and GET /api/nvr/{id}/events/{eventId}/thumb.jpg. Their errors are the same Error JSON with the same status codes.
+         */
+        get: operations["apertureCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nvr/{id}/cameras/{cameraId}/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded segments of one camera, for playlist offset math
+         * @description Every segment overlapping the window, ascending. Ask with exactly the from/to of the hls playlist: the playlist leaves gaps out, so wall-clock time maps to playlist time by summing these durations. Needs segments:read (403 aperture_scope otherwise).
+         */
+        get: operations["apertureSegments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nvr/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detections and motion events, newest first
+         * @description Events whose start lies in [from,to] (default the last 24 h), newest first, limited to cameras the caller may view. Pass nextCursor back with the same window for the next page; a page can hold fewer than limit rows and still have a cursor. Needs events:read (403 aperture_scope otherwise).
+         */
+        get: operations["apertureEvents"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4636,6 +4998,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/grab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's recent (unexpired) downloads
+         * @description The link downloader. Each pasted link is one grab with the files it produced; every file is already converted to something a phone plays and the Photos app accepts. Personal data: scoped to the caller.
+         */
+        get: operations["listGrabs"];
+        put?: never;
+        /**
+         * Queue links for download
+         * @description Send the links as `urls`, or paste any text as `text` and every http(s) link in it is found and queued. Invalid links come back with an error and the rest still go ahead; a link already queued or finished is returned as `existing` instead of being queued twice.
+         */
+        post: operations["addGrabs"];
+        /** Delete the caller's finished and failed downloads */
+        delete: operations["clearGrabs"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which download engines are installed */
+        get: operations["grabStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/engines/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install or update yt-dlp
+         * @description Downloads the current standalone yt-dlp release into HomeHub's own engines directory and verifies it against the release's published SHA-256 list. Websites change weekly; this is the routine fix when a platform stops working. Requires configure access to settings.
+         */
+        post: operations["updateGrabEngine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one download and its files */
+        delete: operations["deleteGrab"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a failed download again */
+        post: operations["retryGrab"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistant": {
         parameters: {
             query?: never;
@@ -4885,6 +5343,739 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pbs/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datastores, backup groups and recent tasks
+         * @description Filtered to the datastores the caller may view; tasks need view on the whole server.
+         */
+        get: operations["pbsOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postgresql/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Databases, connections and activity
+         * @description Filtered to the databases the caller may view.
+         */
+        get: operations["postgresqlOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postgresql/{id}/databases/{database}/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tables of one database, largest first */
+        get: operations["postgresqlTables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/unraid/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Array, disks, parity and shares
+         * @description Filtered to the disks and shares the caller may view.
+         */
+        get: operations["unraidOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forgejo/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repositories and mirrors
+         * @description Filtered to the repositories the caller may view.
+         */
+        get: operations["forgejoOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prometheus/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Firing alerts, targets and rule groups
+         * @description Filtered to the jobs the caller may view; rule groups and alerts without a job need view on the whole server.
+         */
+        get: operations["prometheusOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grafana/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health, dashboards and data sources
+         * @description Filtered to the dashboards the caller may view; data sources need view on the whole server.
+         */
+        get: operations["grafanaOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uptimekuma/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status page monitors
+         * @description Filtered to the monitors the caller may view.
+         */
+        get: operations["uptimekumaOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ntfy/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health and message figures */
+        get: operations["ntfyOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pocketid/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State of Pocket ID and its gate */
+        get: operations["pocketidOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cloudflared/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Connector state and counters */
+        get: operations["cloudflaredOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch as HomeHub last read it
+         * @description Served from HomeHub's cache; it never calls the switch. Each part is the switch's own object (DESIGN.md §4.2) with port numbers added next to the port names; a part not read yet, or one the caller may not see, is null. Ports, LLDP neighbours and optics are cut to the ports the caller may view; status, VLANs, spanning tree, fan, self-check and settings history need view on the whole switch.
+         */
+        get: operations["switchOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices the switch has learned
+         * @description The switch's device table (switchui-stats devices), one row per MAC and VLAN, from HomeHub's cache, limited to ports the caller may view. A device is gone only when the switch says so.
+         */
+        get: operations["switchClients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch's log and events as HomeHub keeps them
+         * @description Newest first, from HomeHub's own store (about 30 days), so also while the switch is offline. Entries about a port need view on that port; the rest need view on the switch. Pass nextCursor back as cursor with the same filters for the next, older page.
+         */
+        get: operations["switchEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-port traffic from HomeHub's metric history
+         * @description Receive and transmit rates in bits per second, averaged into 5 s (15m), 15 s (1h) or 5 min (1d) buckets, only for ports the caller may view; plus the switch's CPU, memory and hottest temperature in the same buckets (system), for callers who may view the whole switch.
+         */
+        get: operations["switchTraffic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/ports/{port}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a port on or off
+         * @description Needs configure on the port. Goes through the switch's MCP tool, which undoes it after 120 s; HomeHub keeps it only after reading the switch again and seeing it work. Refused (409 switch_guard) on the uplink, on the port HomeHub's host is on, and while the uplink is unknown or its definitions disagree; 409 switch_busy while another change waits.
+         */
+        post: operations["switchSetPortEnabled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/ports/{port}/vlans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a port's native and tagged VLANs
+         * @description Needs configure on the port. Goes through the switch's MCP tool, which undoes it after 120 s; HomeHub keeps it only after reading the switch again and seeing it work. Refused (409 switch_guard) on the uplink, on the port HomeHub's host is on, and while the uplink is unknown or its definitions disagree; 409 switch_busy while another change waits. The management VLAN's membership of the port must stay as it is.
+         */
+        post: operations["switchSetPortVlans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/ports/{port}/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Name a port
+         * @description Needs configure on the port. Goes through the switch's MCP tool, which undoes it after 120 s; HomeHub keeps it only after reading the switch again and seeing it work. Refused (409 switch_guard) on the uplink, on the port HomeHub's host is on, and while the uplink is unknown or its definitions disagree; 409 switch_busy while another change waits. An empty text removes the name.
+         */
+        post: operations["switchSetPortDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/ports/{port}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rate limits and mirroring of a port
+         * @description Needs configure on the port (and on the mirrored port). 0 means no limit; mirrorFrom null means no mirroring. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits. Never on the uplink or HomeHub's port, as target or as mirror source.
+         */
+        post: operations["switchSetPortRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin a MAC to a port
+         * @description Needs configure on the port. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits. Never the gateway's, HomeHub's or the switch's MAC.
+         */
+        post: operations["switchPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/pins/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a pin
+         * @description Needs configure on the switch. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits.
+         */
+        post: operations["switchUnpin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block a MAC
+         * @description Needs configure on the switch. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits. Never the gateway's, HomeHub's or the switch's MAC, nor a device behind the uplink or HomeHub's port.
+         */
+        post: operations["switchBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/blocks/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unblock a MAC
+         * @description Needs configure on the switch. Staged for 60 s through switchui.ctl; HomeHub keeps it (runtime_confirm) only after runtime_state shows it in place and the uplink still linked, otherwise discards it. 409 switch_busy also when someone else's rule change waits.
+         */
+        post: operations["switchUnblock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Name a device on the switch
+         * @description Needs configure on the switch. An empty name removes it. Takes effect at once (switchui.ctl alias).
+         */
+        post: operations["switchSetAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wake a device (Wake-on-LAN)
+         * @description Needs configure on the switch. Sent out of the port and VLAN the switch last saw the MAC on.
+         */
+        post: operations["switchWake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/locate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Blink the switch's status light
+         * @description Needs configure on the switch.
+         */
+        post: operations["switchLocate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/fan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the fan mode
+         * @description Needs configure on the switch. Takes effect within 10 s.
+         */
+        post: operations["switchSetFan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HomeHub's change in progress on the switch
+         * @description The open change (with its countdown in expiresAt) and the one before it. Needs view on the switch.
+         */
+        get: operations["switchPending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/switch/{id}/pending/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo HomeHub's pending rule change now
+         * @description Only port rules, pins and blocks (runtime_discard). Port settings made through MCP cannot be undone early (409 switch_busy); the switch puts them back by itself at expiresAt unless HomeHub keeps them. Needs configure on the switch.
+         */
+        post: operations["switchDiscardPending"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's open SFTP connections */
+        get: operations["sftpListSessions"];
+        put?: never;
+        /**
+         * Open a connection to a registry host or a typed-in server
+         * @description A registry host needs shell on that host. A manual connection needs shell on all SSH hosts, its credentials are not stored, and it cannot reach loopback or link-local addresses.
+         */
+        post: operations["sftpConnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Close a connection */
+        delete: operations["sftpDisconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One remote folder
+         * @description An empty path is the login's home folder.
+         */
+        get: operations["sftpList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}/mkdir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a folder */
+        post: operations["sftpMkdir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename or move within one connection */
+        post: operations["sftpRename"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}/chmod": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change permissions */
+        post: operations["sftpChmod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/sessions/{id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open a small text file */
+        get: operations["sftpReadText"];
+        /**
+         * Save a text file
+         * @description Without expectedModified the file must not exist yet. With it, the save is refused if the file changed since.
+         */
+        put: operations["sftpWriteText"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's transfer queue */
+        get: operations["sftpListTasks"];
+        put?: never;
+        /** Queue a copy, move or delete */
+        post: operations["sftpStartTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sftp/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel a running task, or clear a finished one */
+        delete: operations["sftpCancelTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5129,13 +6320,45 @@ export interface components {
             };
             isError?: boolean;
         };
+        OidcLoginConfig: {
+            /** @description True only when sign-in is switched on and an app URL is set */
+            enabled: boolean;
+            label: string;
+            /** @description Absolute start address on the app URL, so the flow's cookie lands on the host the provider returns to */
+            startUrl: string;
+        };
+        OidcSettings: {
+            enabled: boolean;
+            issuerUrl: string;
+            clientId: string;
+            buttonLabel: string;
+            hasClientSecret: boolean;
+            /** @description Redirect URI to register with the provider. Empty until an app URL is set. */
+            callbackUrl: string;
+        };
+        UserIdentity: {
+            /** Format: uuid */
+            id: string;
+            issuer: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         AppSettings: {
+            /**
+             * @description The app's look for everyone, classic (flat, light or dark), glass (Liquid Glass) or console (UniFi OS style)
+             * @enum {string}
+             */
+            look: "classic" | "glass" | "console";
             /** @description External base URL, used for invite links and passkey origin validation */
             appUrl: string;
             sessionTtlHours: number;
             metricsRawRetentionHours: number;
             metrics5mRetentionDays: number;
             metrics1hRetentionDays: number;
+            /** @description Days audit log entries are kept before the nightly maintenance job prunes them */
+            auditRetentionDays: number;
+            /** @description Days finished PatchPilot runs (with their captured package-manager logs) are kept */
+            patchpilotRetentionDays: number;
         };
         BackupTarget: {
             /** Format: uuid */
@@ -5323,6 +6546,8 @@ export interface components {
                 [key: string]: unknown;
             };
             enabled: boolean;
+            /** @description Service URL, exactly as typed. Where a person opens this system. */
+            webUrl?: string | null;
             /** @enum {string} */
             status: "pending" | "connecting" | "connected" | "degraded" | "unreachable" | "disabled";
             statusMessage: string;
@@ -5330,6 +6555,104 @@ export interface components {
             statusChangedAt: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @enum {string} */
+        LandingStatus: "up" | "down" | "unknown";
+        PublicLandingTile: {
+            /** @description Stable tile key, the same one the layout stores */
+            key: string;
+            title: string;
+            /** @description A name from the curated icon list */
+            icon: string;
+            /** @description Where the service itself lives. Absent when none is set. */
+            serviceUrl?: string;
+            status: components["schemas"]["LandingStatus"];
+            /** @description The system's page in HomeHub. Absent for custom and Caddy tiles. */
+            modulePath?: string;
+            /**
+             * @description The state in words, finer than status
+             * @enum {string}
+             */
+            detail: "online" | "degraded" | "offline" | "disabled" | "pending";
+            /** @description The system's type by name. Absent for custom and Caddy tiles. */
+            kind?: string;
+            /** @description Uptime percent per hour, oldest first, the last entry being the current hour. Null means no samples. */
+            history?: (number | null)[];
+            /**
+             * Format: float
+             * @description Percent over the last 24 hours
+             */
+            uptime24h?: number;
+            /**
+             * Format: float
+             * @description Percent over the last 7 days
+             */
+            uptime7d?: number;
+            /** @description Current figures for the system. Absent when it has none fresh. */
+            stats?: components["schemas"]["PublicLandingStat"][];
+        };
+        PublicLandingStat: {
+            /** @description Which figure this is, for example cpu or players */
+            key: string;
+            /** @enum {string} */
+            unit: "percent" | "bytes" | "count" | "rate" | "persec" | "bps" | "tps";
+            /** Format: float */
+            value: number;
+            /**
+             * Format: float
+             * @description What value is out of
+             */
+            total?: number;
+        };
+        PublicLandingItem: {
+            /** @enum {string} */
+            type: "tile" | "divider" | "group";
+            /** @description A divider's or group's title */
+            title?: string;
+            tile?: components["schemas"]["PublicLandingTile"];
+            /** @description A group's visible tiles, never empty */
+            tiles?: components["schemas"]["PublicLandingTile"][];
+        };
+        PublicLanding: {
+            appName: string;
+            /** Format: date-time */
+            generatedAt: string;
+            items: components["schemas"]["PublicLandingItem"][];
+        };
+        /** @description One entry of the stored layout. A tile has key, hidden and title; custom and Caddy tiles also keep their url and icon here, because no other table holds them. A divider has id and title. A group has id, title and tiles. */
+        LandingItem: {
+            /** @enum {string} */
+            type: "tile" | "divider" | "group";
+            /** @description Identifies a divider or group while editing */
+            id?: string;
+            /** @description integration:<id>, custom:<id> or caddy:<host> */
+            key?: string;
+            hidden?: boolean;
+            title?: string;
+            url?: string;
+            icon?: string;
+            tiles?: components["schemas"]["LandingItem"][];
+            /** @description How a tile resolves today. Filled on read, ignored on save. */
+            display?: components["schemas"]["PublicLandingTile"];
+        };
+        LandingLayout: {
+            items: components["schemas"]["LandingItem"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LandingLayoutUpdate: {
+            items: components["schemas"]["LandingItem"][];
+            /**
+             * Format: date-time
+             * @description The updatedAt this edit started from
+             */
+            updatedAt: string;
+        };
+        LandingCaddySuggestion: {
+            host: string;
+            url: string;
+            /** @description The Caddy system's name */
+            system: string;
         };
         TestConnectionResult: {
             ok: boolean;
@@ -5943,6 +7266,74 @@ export interface components {
             max: number;
             default: number;
         };
+        Grab: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed";
+            /** @description resolving, downloading or optimizing while running */
+            stage: string;
+            /**
+             * Format: float
+             * @description 0..1 within the stage
+             */
+            progress: number;
+            platform: string;
+            title: string;
+            uploader: string;
+            error?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            files: components["schemas"]["GrabFile"][];
+        };
+        GrabFile: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "video" | "audio" | "image";
+            name: string;
+            mime: string;
+            /** Format: int64 */
+            bytes: number;
+            width: number;
+            height: number;
+            /** Format: int64 */
+            durationMs: number;
+            hasAudio: boolean;
+            hasThumb: boolean;
+            /** @description What was changed for phone compatibility, if anything */
+            note?: string;
+        };
+        GrabAddRequest: {
+            urls?: string[];
+            /** @description Any text; every http(s) link in it is queued */
+            text?: string;
+        };
+        GrabAddResult: {
+            url: string;
+            /** Format: uuid */
+            id?: string;
+            existing: boolean;
+            error?: string;
+        };
+        GrabEngine: {
+            name: string;
+            installed: boolean;
+            /** @description Lives in HomeHub's engines directory, so it can be updated from the UI */
+            managed: boolean;
+            version?: string;
+        };
+        GrabEngineState: {
+            engines: components["schemas"]["GrabEngine"][];
+            ffmpeg: boolean;
+            /** @description The caller may install or update yt-dlp */
+            canManage: boolean;
+        };
         ConvertBatch: {
             /** Format: uuid */
             id: string;
@@ -6094,7 +7485,7 @@ export interface components {
         NetscanInterface: {
             /** @description Interface name */
             label: string;
-            /** @description The interface's network, e.g. 192.168.10.42/24 */
+            /** @description The interface's network, e.g. 192.168.1.42/24 */
             cidr: string;
             /** @description Suggested scan start */
             start: string;
@@ -6320,6 +7711,19 @@ export interface components {
             oldestTs?: number;
             /** Format: int64 */
             newestTs?: number;
+            /** @description Video is arriving; absent when Aperture does not know (disabled camera). */
+            online?: boolean;
+            /** @description Meant to be recording right now (a schedule flips it). */
+            recordingNow?: boolean;
+            /** @description Recording height ceiling in pixels; 0 keeps what the camera sends. */
+            recordHeight?: number;
+            /** @description Recording frame-rate ceiling; 0 keeps what the camera sends. */
+            recordFps?: number;
+            /** @description Vendor marking in Aperture, empty when unmarked. */
+            vendor?: string;
+            motionDetection?: boolean;
+            audioDetection?: boolean;
+            retentionDays?: number;
         };
         ApertureOverview: {
             /** @description The Aperture origin, for the link out. */
@@ -6327,12 +7731,74 @@ export interface components {
             cameras: components["schemas"]["ApertureCamera"][];
             /** Format: int64 */
             capBytes?: number;
+            /** @description Aperture's build version, when it answers. */
+            serverVersion?: string;
             bitrate: {
                 /** Format: int64 */
                 ts: number;
                 /** Format: int64 */
                 bps: number;
             }[];
+        };
+        ApertureCoverage: {
+            ranges: {
+                /**
+                 * Format: int64
+                 * @description Epoch milliseconds.
+                 */
+                start: number;
+                /**
+                 * Format: int64
+                 * @description Epoch milliseconds.
+                 */
+                end: number;
+            }[];
+        };
+        ApertureSegments: {
+            segments: {
+                /** @description Segment id */
+                id: string;
+                /**
+                 * Format: int64
+                 * @description Epoch milliseconds
+                 */
+                start: number;
+                /**
+                 * Format: int64
+                 * @description Epoch milliseconds.
+                 */
+                end: number;
+            }[];
+        };
+        ApertureEvent: {
+            id: string;
+            cameraId: string;
+            /** @description Aperture's event type, motion, audio or package. */
+            type: string;
+            /** @description Smart class for icons and filters, person, vehicle, animal, package, or the type when nothing was recognised. */
+            category: string;
+            /** @description Recognised object labels, most confident first. */
+            labels: string[];
+            /**
+             * Format: int64
+             * @description Epoch milliseconds.
+             */
+            start: number;
+            /**
+             * Format: int64
+             * @description Epoch milliseconds; null while the event is ongoing.
+             */
+            end: number | null;
+            /** @description Aperture's event score 0..1 (motion score, audio level or package confidence). */
+            score: number | null;
+            /** @description The best recognised object's confidence 0..1; null without objects. */
+            confidence: number | null;
+            /** @description HomeHub's own thumbnail URL (same origin), null without a thumbnail. */
+            thumbUrl: string | null;
+        };
+        ApertureEvents: {
+            events: components["schemas"]["ApertureEvent"][];
+            nextCursor: string | null;
         };
         ApertureStreamGrant: {
             /** @description Absolute wss:// URL with the short-lived token embedded. */
@@ -6887,6 +8353,34 @@ export interface components {
             sshHostId?: string | null;
             /** @description Display name of the bound registry entry, when bound. */
             sshHostName?: string;
+            /**
+             * Format: uuid
+             * @description The Proxmox integration of the linked guest; null outside Proxmox.
+             */
+            pveIntegrationId?: string | null;
+            /** @enum {string|null} */
+            pveKind?: "qemu" | "lxc" | null;
+            pveVmid?: number | null;
+            /** @description Take a pre_patch snapshot of the linked guest before patching. */
+            snapshotEnabled: boolean;
+            healthUrl?: string;
+            healthPort?: number;
+            /** @description The host HomeHub runs on. It patches last and never auto-reboots. */
+            isSelf: boolean;
+        };
+        PatchpilotPveGuest: {
+            /** Format: uuid */
+            integrationId: string;
+            integrationName: string;
+            /** @enum {string} */
+            kind: "qemu" | "lxc";
+            vmid: number;
+            name: string;
+            /** @description Where the guest is at this moment, for display. Never stored. */
+            node: string;
+            status: string;
+            /** @description The guest's name or address matches this host. */
+            suggested: boolean;
         };
         /** @description How to log in for detection and bootstrap. Either `sshHostId` (the registry entry's address and stored key or password are used) or `hostname` + `sshUser` + `password` by hand. With a registry key, `password` is the sudo password, asked for only when detection reports `needsPassword`. */
         PatchpilotHostCredential: {
@@ -6951,6 +8445,8 @@ export interface components {
             cronExpr: string;
             enabled: boolean;
             suppressReboot: boolean;
+            /** @description A failed host skips the hosts still to come. */
+            stopOnFailure: boolean;
             hostIds: string[];
             /** Format: date-time */
             lastRunAt?: string | null;
@@ -6959,12 +8455,23 @@ export interface components {
             /** Format: date-time */
             lastSkippedAt?: string | null;
             lastSkipReason?: string;
+            /**
+             * Format: uuid
+             * @description Start after a scheduled run of this schedule ends in success, instead of at cronExpr.
+             */
+            afterScheduleId?: string | null;
+            afterDelayMinutes?: number;
         };
         PatchpilotScheduleInput: {
             name: string;
+            /** @description Ignored (may be empty) when afterScheduleId is set. */
             cronExpr: string;
+            /** Format: uuid */
+            afterScheduleId?: string | null;
+            afterDelayMinutes?: number;
             enabled?: boolean;
             suppressReboot?: boolean;
+            stopOnFailure?: boolean;
             hostIds: string[];
         };
         PatchpilotRun: {
@@ -6998,6 +8505,23 @@ export interface components {
             startedAt?: string | null;
             /** Format: date-time */
             finishedAt?: string | null;
+            snapshotName?: string;
+            /** @description Empty when no snapshot was attempted, else creating, created or failed. */
+            snapshotState?: string;
+            /** Format: date-time */
+            snapshotAt?: string | null;
+            /** @description Empty when no check ran, else passed or failed. */
+            healthState?: string;
+            healthDetail?: string;
+            /** @description Empty, running, done or failed. */
+            rollbackState?: string;
+            rollbackDetail?: string;
+            /** Format: date-time */
+            resolvedAt?: string | null;
+            /** Format: uuid */
+            resolvedBy?: string | null;
+            /** @description A failure with a snapshot, waiting for roll back or keep. False for a host with no snapshot, which is offered neither. */
+            decidable: boolean;
         };
         PatchpilotRunDetail: {
             run: components["schemas"]["PatchpilotRun"];
@@ -7040,6 +8564,8 @@ export interface components {
             lastChanged: string;
             /** Format: date-time */
             lastUpdated: string;
+            /** @description Titles of the Home Assistant dashboards showing this entity; only with used=true */
+            dashboards?: string[];
         };
         HaDashboard: {
             cards: components["schemas"]["HaDashboardCard"][];
@@ -7133,6 +8659,521 @@ export interface components {
                 max: number;
             }[];
         };
+        PbsOverview: {
+            version: string;
+            datastores: components["schemas"]["PbsDatastore"][];
+            groups: components["schemas"]["PbsGroup"][];
+            tasks: components["schemas"]["PbsTask"][];
+            failedTasks: number;
+        };
+        PbsDatastore: {
+            name: string;
+            /** Format: int64 */
+            usedBytes: number;
+            /** Format: int64 */
+            totalBytes: number;
+            /** Format: date-time */
+            estimatedFull?: string;
+            /** Format: date-time */
+            lastGc?: string;
+            groupCount: number;
+            error?: string;
+        };
+        PbsGroup: {
+            datastore: string;
+            type: string;
+            id: string;
+            snapshots: number;
+            /** Format: date-time */
+            lastBackup?: string;
+        };
+        PbsTask: {
+            id: string;
+            type: string;
+            target: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt?: string;
+            status: string;
+            failed: boolean;
+        };
+        PostgresqlOverview: {
+            version: string;
+            maxConnections: number;
+            connections: number;
+            /** Format: double */
+            cacheHitRatio?: number;
+            /** Format: int64 */
+            totalBytes: number;
+            databases: components["schemas"]["PostgresqlDatabase"][];
+            activity: components["schemas"]["PostgresqlActivity"][];
+        };
+        PostgresqlDatabase: {
+            name: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            connections: number;
+        };
+        PostgresqlActivity: {
+            state: string;
+            count: number;
+        };
+        PostgresqlTable: {
+            schema: string;
+            name: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: int64 */
+            rows: number;
+        };
+        UnraidOverview: {
+            state: string;
+            /** Format: int64 */
+            usedBytes: number;
+            /** Format: int64 */
+            totalBytes: number;
+            disks: components["schemas"]["UnraidDisk"][];
+            parity: components["schemas"]["UnraidParity"];
+            shares: components["schemas"]["UnraidShare"][];
+        };
+        UnraidDisk: {
+            name: string;
+            device?: string;
+            role: string;
+            status: string;
+            temperatureC?: number;
+            /** Format: int64 */
+            usedBytes: number;
+            /** Format: int64 */
+            totalBytes: number;
+            /** Format: int64 */
+            errors: number;
+            spinning?: boolean;
+        };
+        UnraidParity: {
+            status: string;
+            /** Format: date-time */
+            date?: string;
+            durationSeconds?: number;
+            errors: number;
+            progress?: number;
+            running: boolean;
+        };
+        UnraidShare: {
+            name: string;
+            comment?: string;
+            /** Format: int64 */
+            usedBytes: number;
+            /** Format: int64 */
+            freeBytes: number;
+            /** Format: int64 */
+            totalBytes: number;
+        };
+        ForgejoOverview: {
+            version: string;
+            repositories: components["schemas"]["ForgejoRepo"][];
+            mirrors: number;
+        };
+        ForgejoRepo: {
+            owner: string;
+            name: string;
+            mirror: boolean;
+            defaultBranch: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: date-time */
+            mirroredAt?: string;
+            mirrorStale: boolean;
+            private: boolean;
+            archived: boolean;
+            path: string;
+        };
+        PrometheusOverview: {
+            alerts: components["schemas"]["PrometheusAlert"][];
+            targets: components["schemas"]["PrometheusTarget"][];
+            ruleGroups: components["schemas"]["PrometheusRuleGroup"][];
+            hasAlertmanager: boolean;
+            alertmanagerError?: string;
+        };
+        PrometheusAlert: {
+            name: string;
+            severity: string;
+            summary: string;
+            job?: string;
+            /** Format: date-time */
+            since?: string;
+        };
+        PrometheusTarget: {
+            job: string;
+            instance: string;
+            health: string;
+            /** Format: date-time */
+            lastScrape?: string;
+            lastError?: string;
+        };
+        PrometheusRuleGroup: {
+            name: string;
+            file: string;
+            rules: number;
+            firing: number;
+            bad: number;
+        };
+        GrafanaOverview: {
+            version: string;
+            database: string;
+            dashboards: components["schemas"]["GrafanaDashboard"][];
+            dataSources?: components["schemas"]["GrafanaDataSource"][];
+        };
+        GrafanaDashboard: {
+            uid: string;
+            title: string;
+            folder: string;
+            path: string;
+        };
+        GrafanaDataSource: {
+            name: string;
+            type: string;
+            default: boolean;
+        };
+        UptimekumaOverview: {
+            title: string;
+            groups: components["schemas"]["UptimekumaGroup"][];
+        };
+        UptimekumaGroup: {
+            name: string;
+            monitors: components["schemas"]["UptimekumaMonitor"][];
+        };
+        UptimekumaMonitor: {
+            id: number;
+            name: string;
+            type: string;
+            status: number;
+            /** Format: double */
+            pingMs?: number;
+            /** Format: double */
+            uptime24h?: number;
+            beats: number[];
+        };
+        NtfyOverview: {
+            healthy: boolean;
+            /** Format: int64 */
+            messages: number;
+            /** Format: double */
+            messageRate: number;
+        };
+        PocketidOverview: {
+            pocketId: boolean;
+            gate?: boolean;
+        };
+        CloudflaredOverview: {
+            ready: boolean;
+            connections: number;
+            connectorId: string;
+            version: string;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            errors: number;
+        };
+        /** @description One of the switch's own JSON objects, passed through (DESIGN.md §4.2). */
+        SwitchObject: {
+            [key: string]: unknown;
+        };
+        /** @description One entry of switchui ports, as the switch sends it (name, media, enabled, up, speed, duplex, mtu, description, stats), plus number, isUplink, clients (devices not gone), linkSince (unix seconds, from switchui-stats devices links) and the newest 5 s rates from the 10 s fine poll (rxBps, txBps in bits per second, rateAt in unix seconds; null before the first read). */
+        SwitchPort: {
+            number: number;
+            name: string;
+            isUplink: boolean;
+            clients: number;
+            /** Format: int64 */
+            linkSince: number | null;
+            /** Format: double */
+            rxBps: number | null;
+            /** Format: double */
+            txBps: number | null;
+            /** Format: int64 */
+            rateAt: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        SwitchOverview: {
+            /** @description switchui.ctl runtime_state (port rules by name, pins, blocks, pending), plus portNumbers (port name to number); each pin gains portNumber. Read every 60 s and after each rule change. */
+            runtime: components["schemas"]["SwitchObject"] | null;
+            pending: components["schemas"]["SwitchPending"];
+            writable: components["schemas"]["SwitchWritable"];
+            /**
+             * Format: date-time
+             * @description When the ports were last read.
+             */
+            fetchedAt: string | null;
+            /** @description When each part was last read, by name (status, ports, devices, lldp, vlans, stp, fan, optics, health, history_list). */
+            readAt: {
+                [key: string]: string;
+            };
+            /** @description switchui status; each temperatures entry gains portNumber. */
+            status: components["schemas"]["SwitchObject"] | null;
+            ports: components["schemas"]["SwitchPort"][];
+            /** @description switchui lldp; each neighbour gains localPortNumber. */
+            lldp: components["schemas"]["SwitchObject"] | null;
+            /** @description switchui vlans, plus portNumbers (port name to number). */
+            vlans: components["schemas"]["SwitchObject"] | null;
+            /** @description switchui.ctl stp_status; each port gains portNumber. */
+            stp: components["schemas"]["SwitchObject"] | null;
+            /** @description switchui.ctl fan_status. */
+            fan: components["schemas"]["SwitchObject"] | null;
+            /** @description switchui.ctl health (the self-check). */
+            health: components["schemas"]["SwitchObject"] | null;
+            /** @description switchui optics; each module gains portNumber. */
+            optics: components["schemas"]["SwitchObject"] | null;
+            /** @description switchui.ctl history_list. */
+            settingsHistory: components["schemas"]["SwitchObject"] | null;
+            /** @description The port toward the gateway, worked out from the switch's own data. */
+            uplinkPort: number | null;
+            /**
+             * @description How the uplink was found (the gateway's MAC, or the port with the most devices).
+             * @enum {string|null}
+             */
+            uplinkBy: "gateway" | "most-devices" | null;
+        };
+        SwitchChange: {
+            id: string;
+            /** @enum {string} */
+            action: "port-enabled" | "port-vlans" | "port-description" | "port-rules" | "pin" | "unpin" | "block" | "unblock";
+            /** @description The change in words. */
+            what: string;
+            port: number | null;
+            /**
+             * @description mcp: port settings, undone after 120 s; rules: port rules, undone after 60 s.
+             * @enum {string}
+             */
+            via: "mcp" | "rules";
+            /** @enum {string} */
+            state: "applying" | "verifying" | "kept" | "unchanged" | "undoing" | "undone" | "discarded" | "failed";
+            message: string;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When the switch undoes it unless HomeHub keeps it.
+             */
+            expiresAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description The HomeHub user who asked. */
+            by: string;
+        };
+        SwitchPending: {
+            /** @description The newest change (open or finished). */
+            change: components["schemas"]["SwitchChange"] | null;
+            /** @description The one before it. */
+            last: components["schemas"]["SwitchChange"] | null;
+        };
+        SwitchWritable: {
+            /** @description The key may write. */
+            admin: boolean;
+            /** @description HomeHub may make port and MAC changes right now. */
+            allowed: boolean;
+            /** @description Why not. */
+            reason: string | null;
+            uplinkPort: number | null;
+            /** @description The port HomeHub's own host is on. */
+            homehubPort: number | null;
+            managementVlan: number | null;
+            /** @description Ports no write may touch. */
+            protectedPorts: number[];
+        };
+        SwitchWriteResult: {
+            ok: boolean;
+            message: string;
+            /** @description The switch's answer. */
+            result: components["schemas"]["SwitchObject"] | null;
+        };
+        SwitchClients: {
+            /** Format: date-time */
+            fetchedAt: string | null;
+            /** @description switchui-stats devices rows (mac, vlan, port, first, last, gone), plus portNumber, vendor (null when the switch's registry has no name), identity (the switch's names entry for the MAC, or null), ip (identity's address, or null) and alias (the owner's name for the device on the switch, or null). */
+            devices: components["schemas"]["SwitchObject"][];
+        };
+        SwitchEntry: {
+            /**
+             * Format: int64
+             * @description HomeHub's row id.
+             */
+            seq: number;
+            /** @enum {string} */
+            stream: "log" | "events";
+            /**
+             * Format: int64
+             * @description Unix seconds, the switch's own time.
+             */
+            t: number;
+            type: string;
+            portNumber: number | null;
+            /** @description The switch's entry as it sent it (DESIGN.md §4.3.2). */
+            entry: components["schemas"]["SwitchObject"];
+        };
+        SwitchEvents: {
+            entries: components["schemas"]["SwitchEntry"][];
+            nextCursor: string | null;
+        };
+        SwitchTrafficPoint: {
+            /**
+             * Format: int64
+             * @description Unix seconds, the start of the bucket.
+             */
+            t: number;
+            /** Format: double */
+            rx: number | null;
+            /** Format: double */
+            tx: number | null;
+        };
+        SwitchSystemPoint: {
+            /**
+             * Format: int64
+             * @description Unix seconds, the start of the bucket.
+             */
+            t: number;
+            /**
+             * Format: double
+             * @description CPU in percent.
+             */
+            cpu: number | null;
+            /**
+             * Format: double
+             * @description Memory in percent.
+             */
+            mem: number | null;
+            /**
+             * Format: double
+             * @description The hottest sensor in degrees Celsius.
+             */
+            temp: number | null;
+        };
+        SwitchTraffic: {
+            range: string;
+            /** @description Bucket length in seconds. */
+            step: number;
+            /** @description The switch's CPU, memory and hottest temperature in the same buckets; empty without view on the whole switch. */
+            system: components["schemas"]["SwitchSystemPoint"][];
+            series: {
+                port: number;
+                points: components["schemas"]["SwitchTrafficPoint"][];
+            }[];
+        };
+        /** @description Either hostId, or host with username and secret. */
+        SftpConnect: {
+            /** Format: uuid */
+            hostId?: string;
+            host?: string;
+            port?: number;
+            username?: string;
+            /** @enum {string} */
+            authType?: "password" | "key";
+            /** @description The password or PEM private key. Used to log in and never stored. */
+            secret?: string;
+            passphrase?: string;
+        };
+        SftpSession: {
+            id: string;
+            label: string;
+            host: string;
+            port: number;
+            username: string;
+            home: string;
+            /** Format: date-time */
+            openedAt: string;
+            fingerprint: string;
+            manual: boolean;
+            /** Format: uuid */
+            hostId?: string;
+        };
+        SftpEntry: {
+            name: string;
+            path: string;
+            /** @enum {string} */
+            kind: "file" | "dir" | "link" | "other";
+            /** Format: int64 */
+            size: number;
+            mode: string;
+            perms: string;
+            /** Format: date-time */
+            modified: string;
+            uid: number;
+            gid: number;
+            linkTarget?: string;
+            /** @enum {string} */
+            linkKind?: "file" | "dir" | "broken";
+        };
+        SftpListing: {
+            path: string;
+            entries: components["schemas"]["SftpEntry"][];
+            truncated: boolean;
+            /** Format: int64 */
+            freeBytes?: number;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
+        SftpPath: {
+            path: string;
+        };
+        SftpRename: {
+            from: string;
+            to: string;
+            overwrite?: boolean;
+        };
+        SftpChmod: {
+            path: string;
+            mode: string;
+            recursive?: boolean;
+        };
+        SftpText: {
+            path: string;
+            content: string;
+            /** Format: date-time */
+            modified: string;
+            /** Format: int64 */
+            size: number;
+        };
+        SftpTextSave: {
+            path: string;
+            content: string;
+            /** Format: date-time */
+            expectedModified?: string;
+        };
+        SftpTaskStart: {
+            /** @enum {string} */
+            kind: "copy" | "move" | "delete";
+            sessionId: string;
+            paths: string[];
+            targetSessionId?: string;
+            targetDir?: string;
+            /** @enum {string} */
+            conflict?: "skip" | "overwrite";
+        };
+        SftpTask: {
+            id: string;
+            kind: string;
+            /** @enum {string} */
+            status: "running" | "done" | "failed" | "cancelled";
+            from: string;
+            to: string;
+            current: string;
+            items: number;
+            itemsDone: number;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            bytesDone: number;
+            skipped: number;
+            error?: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
     };
     responses: {
         /** @description Authenticated — session cookie set */
@@ -7200,6 +9241,15 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description HomeHub's Aperture token lacks a scope (code aperture_scope; the message names it) or is restricted to other cameras (aperture_camera). */
+        ApertureForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description The upstream system rejected or failed the request; message carries its actual error */
         UpstreamError: {
             headers: {
@@ -7232,8 +9282,15 @@ export interface components {
         };
     };
     parameters: {
+        sftpSessionParam: string;
         mcServerIdParam: string;
         idParam: string;
+        /** @description Raw Aperture camera id (32 hex). */
+        apertureCameraId: string;
+        /** @description Window start, epoch milliseconds (default 24 h before to). */
+        apertureFrom: number;
+        /** @description Window end, epoch milliseconds (default now). */
+        apertureTo: number;
         /** @description Home Assistant entity id, e.g. light.kitchen */
         haEntityId: string;
         dbNameParam: string;
@@ -7267,9 +9324,101 @@ export interface operations {
                     "application/json": {
                         needsSetup: boolean;
                         version: string;
+                        /** @description While setup is pending, the file on the server that holds the one-time setup token (it is also written to the server log). */
+                        setupTokenPath?: string;
                     };
                 };
             };
+        };
+    };
+    getPublicLanding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public layout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLanding"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getLandingLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored layout, merged with the current systems */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandingLayout"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateLandingLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LandingLayoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description The saved layout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandingLayout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listLandingCaddySuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sites that can become tiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandingCaddySuggestion"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     completeSetup: {
@@ -7282,6 +9431,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    setupToken: string;
                     username: string;
                     password: string;
                     displayName: string;
@@ -7293,6 +9443,7 @@ export interface operations {
         responses: {
             200: components["responses"]["SessionUser"];
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
         };
     };
@@ -7813,6 +9964,138 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    getOidcLoginConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provider sign-in availability */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcLoginConfig"];
+                };
+            };
+        };
+    };
+    oidcStart: {
+        parameters: {
+            query?: {
+                /** @description Same-origin path to land on. Anything else is ignored. */
+                next?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the provider, or back to the login page */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    oidcCallback: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the destination, or to the page showing the refusal */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    oidcConnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provider address to navigate to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        authUrl: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Linked accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserIdentity"][];
+                };
+            };
+        };
+    };
+    deleteIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     setViewAs: {
@@ -8394,6 +10677,86 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getOidcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putOidcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    issuerUrl: string;
+                    clientId: string;
+                    clientSecret?: string;
+                    buttonLabel: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testOidcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    issuerUrl: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Result of the discovery attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestConnectionResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getSettings: {
         parameters: {
             query?: never;
@@ -8430,6 +10793,13 @@ export interface operations {
                     metricsRawRetentionHours?: number;
                     metrics5mRetentionDays?: number;
                     metrics1hRetentionDays?: number;
+                    auditRetentionDays?: number;
+                    patchpilotRetentionDays?: number;
+                    /**
+                     * @description The app's look for everyone. Takes effect on each person's next page load.
+                     * @enum {string}
+                     */
+                    look?: "classic" | "glass" | "console";
                 };
             };
         };
@@ -8625,6 +10995,8 @@ export interface operations {
                         [key: string]: string;
                     };
                     enabled?: boolean;
+                    /** @description Service URL: an absolute http or https URL, kept exactly as typed. An empty string clears it. Nothing to do with the connection, so it never asks for a stored secret again. */
+                    webUrl?: string;
                 };
             };
         };
@@ -11114,6 +13486,7 @@ export interface operations {
                     "application/json": components["schemas"]["DbSession"][];
                 };
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["UpstreamError"];
         };
@@ -11681,6 +14054,13 @@ export interface operations {
                     autoReboot?: boolean;
                     critical?: boolean;
                     notes?: string;
+                    snapshotEnabled?: boolean;
+                    /** @description Checked after patching. Anything below 500 passes. Empty clears it. */
+                    healthUrl?: string;
+                    /** @description Must accept a connection after patching. 0 clears it. */
+                    healthPort?: number;
+                    /** @description This is the host HomeHub runs on. It patches last and never auto-reboots. */
+                    isSelf?: boolean;
                 };
             };
         };
@@ -11746,6 +14126,66 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchpilotPveGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                hostId: components["parameters"]["patchpilotHostIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatchpilotPveGuest"][];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchpilotLinkPveGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                hostId: components["parameters"]["patchpilotHostIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    integrationId?: string;
+                    /** @enum {string} */
+                    kind?: "qemu" | "lxc";
+                    vmid?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatchpilotHost"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -12049,6 +14489,58 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    patchpilotRollbackHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                runId: string;
+                hostId: components["parameters"]["patchpilotHostIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rollback started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    patchpilotKeepHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                runId: string;
+                hostId: components["parameters"]["patchpilotHostIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatchpilotHostRun"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     patchpilotSchedules: {
@@ -13161,6 +15653,113 @@ export interface operations {
             502: components["responses"]["UpstreamError"];
         };
     };
+    apertureCoverage: {
+        parameters: {
+            query?: {
+                /** @description Window start, epoch milliseconds (default 24 h before to). */
+                from?: components["parameters"]["apertureFrom"];
+                /** @description Window end, epoch milliseconds (default now). */
+                to?: components["parameters"]["apertureTo"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                /** @description Raw Aperture camera id (32 hex). */
+                cameraId: components["parameters"]["apertureCameraId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Coverage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApertureCoverage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["ApertureForbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    apertureSegments: {
+        parameters: {
+            query?: {
+                /** @description Window start, epoch milliseconds (default 24 h before to). */
+                from?: components["parameters"]["apertureFrom"];
+                /** @description Window end, epoch milliseconds (default now). */
+                to?: components["parameters"]["apertureTo"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                /** @description Raw Aperture camera id (32 hex). */
+                cameraId: components["parameters"]["apertureCameraId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Segments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApertureSegments"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["ApertureForbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    apertureEvents: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated camera ids; absent means every visible camera. */
+                cameras?: string;
+                /** @description Window start, epoch milliseconds (default 24 h before to). */
+                from?: components["parameters"]["apertureFrom"];
+                /** @description Window end, epoch milliseconds (default now). */
+                to?: components["parameters"]["apertureTo"];
+                /** @description Comma-separated filter. Each item matches an event's type (motion, audio, package), its category (person, vehicle, animal, package) or one of its labels (car, dog, ...). */
+                types?: string;
+                /** @description Rows per page, 1 to 500 (default 100). */
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApertureEvents"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["ApertureForbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
     haListInstances: {
         parameters: {
             query?: never;
@@ -13235,6 +15834,8 @@ export interface operations {
             query?: {
                 /** @description Restrict to one domain, e.g. light */
                 domain?: string;
+                /** @description Only entities that appear on one of Home Assistant's own dashboards, each with the dashboards it is on */
+                used?: boolean;
             };
             header?: never;
             path: {
@@ -14857,6 +17458,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     discoverCalendars: {
@@ -14890,6 +17492,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     updateCalendar: {
@@ -14921,6 +17524,7 @@ export interface operations {
                     "application/json": components["schemas"]["Calendar"];
                 };
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -14942,6 +17546,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -14965,6 +17570,7 @@ export interface operations {
                     "application/json": components["schemas"]["Calendar"];
                 };
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -14988,6 +17594,7 @@ export interface operations {
                     "application/json": components["schemas"]["CalendarFeed"];
                 };
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -15011,6 +17618,7 @@ export interface operations {
                     "application/json": components["schemas"]["CalendarFeed"];
                 };
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -15032,6 +17640,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -15085,6 +17694,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     updateCalendarEvent: {
@@ -15119,6 +17729,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -15143,6 +17754,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -15436,6 +18048,153 @@ export interface operations {
                 content: {
                     "application/octet-stream": string;
                 };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listGrabs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Downloads, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grab"][];
+                };
+            };
+        };
+    };
+    addGrabs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrabAddRequest"];
+            };
+        };
+        responses: {
+            /** @description One result per link found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrabAddResult"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    clearGrabs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    grabStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Engine availability */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrabEngineState"];
+                };
+            };
+        };
+    };
+    updateGrabEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The engine state after the update */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrabEngineState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteGrab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    retryGrab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             404: components["responses"]["NotFound"];
         };
@@ -15931,6 +18690,1171 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    pbsOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PbsOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    postgresqlOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostgresqlOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    postgresqlTables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                database: components["parameters"]["dbNameParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tables */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostgresqlTable"][];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    unraidOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnraidOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    forgejoOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgejoOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    prometheusOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrometheusOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    grafanaOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrafanaOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    uptimekumaOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UptimekumaOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    ntfyOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NtfyOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    pocketidOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PocketidOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    cloudflaredOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudflaredOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clients */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchClients"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchEvents: {
+        parameters: {
+            query?: {
+                /** @description Unix seconds; only entries at or after it. Absent means everything kept. */
+                since?: number;
+                /** @description Rows per page, 1 to 1000 (default 200). */
+                limit?: number;
+                /** @description Comma-separated entry types (link-down, signin, device-gone, ...). */
+                types?: string;
+                /** @description Only the switch's log or only its event list. */
+                stream?: "log" | "events";
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchEvents"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    switchTraffic: {
+        parameters: {
+            query?: {
+                range?: "15m" | "1h" | "1d";
+                /** @description A port number, or all (default). */
+                port?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Series */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchTraffic"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    switchSetPortEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                port: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is live and HomeHub is checking it; see change.state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchSetPortVlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                port: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    native: number;
+                    tagged?: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description The change is live and HomeHub is checking it; see change.state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchSetPortDescription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                port: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    description: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is live and HomeHub is checking it; see change.state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchSetPortRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+                port: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    egressKbps: number;
+                    ingressKbps: number;
+                    mirrorFrom?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is live and HomeHub is checking it; see change.state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    mac: string;
+                    port: number;
+                    vlan: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is live and HomeHub is checking it; see change.state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchUnpin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    mac: string;
+                    vlan: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is live and HomeHub is checking it; see change.state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    mac: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is live and HomeHub is checking it; see change.state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchUnblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    mac: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The change is live and HomeHub is checking it; see change.state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchSetAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    mac: string;
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchWriteResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchWake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    mac: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchWriteResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchLocate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    seconds: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchWriteResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchSetFan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                    /** @enum {string} */
+                    mode: "auto" | "full" | "fixed";
+                    /** @enum {string} */
+                    profile?: "quiet" | "balanced" | "cool";
+                    fixed?: number;
+                    pwm?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchWriteResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    switchDiscardPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Must be true; the page shows the exact change first. */
+                    confirm: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Pending after the discard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPending"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["UpstreamError"];
+        };
+    };
+    sftpListSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpSession"][];
+                };
+            };
+        };
+    };
+    sftpConnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SftpConnect"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sftpDisconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sftpList: {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpListing"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sftpMkdir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SftpPath"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sftpRename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SftpRename"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    sftpChmod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SftpChmod"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sftpReadText: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpText"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sftpWriteText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["sftpSessionParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SftpTextSave"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpText"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    sftpListTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpTask"][];
+                };
+            };
+        };
+    };
+    sftpStartTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SftpTaskStart"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpTask"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sftpCancelTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
         };
     };
 }

@@ -1,12 +1,13 @@
 import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Boxes, House, Lightbulb, Workflow } from "lucide-react";
+import { AlertTriangle, Boxes, Lightbulb, Workflow } from "lucide-react";
 import { useLiveInvalidate } from "@/lib/live";
 import { cn } from "@/lib/utils";
-import { Badge, StatusDot } from "@/ui/badge";
+import { StatusText } from "@/ui/badge";
 import { PageLoader } from "@/ui/misc";
 import { EmptyState, ErrorState } from "@/ui/states";
 import { Card } from "@/ui/card";
+import { PageHeader } from "@/ui/page-header";
 import { statusTone } from "@/lib/systems";
 import { OpenSystemLink } from "@/components/open-system";
 import { useHaEntities, useHaInstances, useHaLiveStates } from "./shared";
@@ -56,31 +57,24 @@ export function HaModulePage() {
   ].filter(Boolean);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="bg-accent-soft text-accent-soft-fg flex size-10 items-center justify-center rounded-xl">
-          <House className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-fg flex items-center gap-2.5 text-xl font-semibold tracking-tight">
+    <div className="space-y-4">
+      <PageHeader
+        title={
+          <>
             {instance.name}
-            <Badge tone={statusTone[instance.status]}>
-              <StatusDot tone={statusTone[instance.status]} pulse={instance.status !== "connected"} />
+            <StatusText tone={statusTone[instance.status]} className="text-sm font-normal">
               {t(`integrations.status.${instance.status}`)}
-            </Badge>
-          </h1>
-          <p className="text-fg-muted text-sm">
-            {t("ha.title")}
-            {meta.length > 0 && ` · ${meta.join(" · ")}`}
-          </p>
-        </div>
-        <OpenSystemLink instanceId={instanceId} />
-      </div>
+            </StatusText>
+          </>
+        }
+        context={[t("ha.title"), ...meta].join(" · ")}
+        actions={<OpenSystemLink instanceId={instanceId} />}
+      />
 
       {(instance.status === "unreachable" || instance.status === "degraded") && (
         <div
           className={cn(
-            "flex items-start gap-2.5 rounded-lg px-4 py-3 text-[13px]",
+            "flex items-start gap-2 rounded-lg px-3 py-2 text-sm",
             instance.status === "unreachable"
               ? "bg-danger-soft text-danger-soft-fg"
               : "bg-warning-soft text-warning-soft-fg",
@@ -104,7 +98,7 @@ export function HaModulePage() {
               key={tab.to}
               to={tab.to}
               className={cn(
-                "-mb-px shrink-0 border-b-2 px-3.5 py-2 text-[13px] font-medium transition-colors",
+                "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 active
                   ? "border-accent text-fg"
                   : "text-fg-muted hover:text-fg border-transparent",
@@ -138,7 +132,6 @@ function HaStatRow({ entities, areaCount }: { entities: HaEntity[]; areaCount: n
         icon={Lightbulb}
         label={t("ha.stats.lightsOn")}
         value={`${lightsOn}/${lights.length}`}
-        tone={lightsOn > 0 ? "warning" : undefined}
       />
       <MiniStat icon={Workflow} label={t("ha.stats.automations")} value={`${automationsOn}/${automations.length}`} />
       <MiniStat

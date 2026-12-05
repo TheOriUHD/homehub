@@ -10,7 +10,6 @@ import { Input } from "@/ui/input";
 import { Checkbox } from "@/ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { useToast } from "@/ui/toast";
-import { PANE } from "./shared";
 
 /*
  * Visual creation dialogs: a new database (SQL engines), a new table with a
@@ -404,7 +403,7 @@ export function CreateTableDialog({
           </Field>
 
           <div className="space-y-2">
-            <p className="text-fg text-[13px] font-medium">{t("db.create.table.columns")}</p>
+            <p className="text-fg text-sm font-medium">{t("db.create.table.columns")}</p>
             {columns.map((col, index) => (
               <ColumnRow
                 key={index}
@@ -423,26 +422,21 @@ export function CreateTableDialog({
               variant="ghost"
               onClick={() => setColumns((prev) => [...prev, newColumn()])}
             >
-              <Plus className="size-3.5" aria-hidden />
+              <Plus className="size-4" aria-hidden />
               {t("db.create.table.addColumn")}
             </Button>
           </div>
 
           <div>
-            <p className="text-fg-subtle mb-1.5 text-xs font-semibold tracking-wide uppercase">
-              {t("db.create.table.preview")}
-            </p>
-            <pre
-              className="overflow-x-auto rounded-lg border px-3.5 py-3 font-mono text-xs leading-relaxed"
-              style={{ background: PANE.bg, borderColor: PANE.edge, color: PANE.text }}
-            >
+            <p className="text-fg mb-1 text-sm font-medium">{t("db.create.table.preview")}</p>
+            <pre className="bg-bg-subtle border-edge text-fg overflow-x-auto rounded-md border px-3 py-2 font-mono text-xs leading-5">
               {sql}
             </pre>
-            <p className="text-fg-subtle mt-1 text-xs">{t("db.create.table.previewHint")}</p>
+            <p className="text-fg-muted mt-1 text-xs">{t("db.create.table.previewHint")}</p>
           </div>
 
           {errorMsg !== null && (
-            <p role="alert" className="text-danger font-mono text-[12.5px] break-words">
+            <p role="alert" className="text-danger font-mono text-xs break-words">
               {errorMsg}
             </p>
           )}
@@ -471,7 +465,7 @@ function ColumnRow({
   const canAutoInc = AUTO_INC_TYPES.includes(col.base);
 
   return (
-    <div className="border-edge bg-bg-subtle/50 space-y-2 rounded-lg border p-2.5">
+    <div className="border-edge bg-bg-subtle/50 space-y-2 rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Input
           value={col.name}
@@ -480,16 +474,16 @@ function ColumnRow({
           aria-label={t("db.create.table.colName")}
           autoComplete="off"
           spellCheck={false}
-          className="h-8 min-w-28 flex-1 font-mono text-[13px]"
+          className="min-w-28 flex-1 font-mono text-xs"
         />
         <Select value={col.base} onValueChange={(base) => onBase(base as TypeBase)}>
-          <SelectTrigger className="h-8 w-32 font-mono text-[12.5px]" aria-label={t("db.create.table.colType")}>
+          <SelectTrigger className="w-32 font-mono text-xs" aria-label={t("db.create.table.colType")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {TYPE_DEFS.map((def) => (
               <SelectItem key={def.base} value={def.base}>
-                <span className="font-mono text-[12.5px]">
+                <span className="font-mono text-xs">
                   {"param" in def ? `${def.base}(…)` : def.base}
                 </span>
               </SelectItem>
@@ -504,18 +498,18 @@ function ColumnRow({
             aria-invalid={lengthValid(col) ? undefined : true}
             autoComplete="off"
             spellCheck={false}
-            className="h-8 w-18 font-mono text-[13px]"
+            className="w-20 font-mono text-xs"
           />
         )}
         {removable && (
           <Button
             size="icon"
             variant="ghost"
-            className="ml-auto size-8 shrink-0"
+            className="ml-auto"
             aria-label={t("db.create.table.removeColumn", { name: col.name || "?" })}
             onClick={onRemove}
           >
-            <Trash2 className="size-3.5" aria-hidden />
+            <Trash2 className="size-4" aria-hidden />
           </Button>
         )}
       </div>
@@ -527,23 +521,23 @@ function ColumnRow({
           aria-label={t("db.create.table.colDefault")}
           autoComplete="off"
           spellCheck={false}
-          className="h-8 w-40 font-mono text-[13px]"
+          className="w-40 font-mono text-xs"
         />
         <Checkbox
           checked={col.nullable}
           onCheckedChange={(nullable) => onPatch({ nullable })}
-          label={<span className="text-[13px]">{t("db.create.table.nullable")}</span>}
+          label={t("db.create.table.nullable")}
         />
         <Checkbox
           checked={col.pk}
           onCheckedChange={(pk) => onPatch({ pk })}
-          label={<span className="text-[13px]">{t("db.create.table.primaryKey")}</span>}
+          label={t("db.create.table.primaryKey")}
         />
         <Checkbox
           checked={col.ai}
           disabled={!canAutoInc}
           onCheckedChange={(ai) => onPatch({ ai })}
-          label={<span className="text-[13px]">{t("db.create.table.autoIncrement")}</span>}
+          label={t("db.create.table.autoIncrement")}
         />
       </div>
     </div>
