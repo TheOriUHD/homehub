@@ -17,9 +17,17 @@ type Session struct {
 	UserAgent    string     `db:"user_agent"`
 	RevokedAt    *time.Time `db:"revoked_at"`
 	ViewAsRoleID *uuid.UUID `db:"view_as_role_id"`
+	// Set on a session issued to an installed app (see 00052).
+	DeviceName     string `db:"device_name"`
+	DevicePlatform string `db:"device_platform"`
+	DeviceModel    string `db:"device_model"`
 }
 
-const sessionCols = `id, user_id, created_at, last_seen_at, expires_at, ip, user_agent, revoked_at, view_as_role_id`
+// IsDevice reports whether the session belongs to an installed app.
+func (s *Session) IsDevice() bool { return s.DeviceName != "" }
+
+const sessionCols = `id, user_id, created_at, last_seen_at, expires_at, ip, user_agent, revoked_at, view_as_role_id,
+	device_name, device_platform, device_model`
 
 func (s *Store) CreateSession(ctx context.Context, userID uuid.UUID, tokenHash []byte, expiresAt time.Time, ip, userAgent string) (*Session, error) {
 	return scanOne[Session](s.pool.Query(ctx, `
@@ -29,12 +37,21 @@ func (s *Store) CreateSession(ctx context.Context, userID uuid.UUID, tokenHash [
 		userID, tokenHash, expiresAt, ip, userAgent))
 }
 
+// CreateDeviceSession issues a session to an installed app.
+func (s *Store) CreateDeviceSession(ctx context.Context, userID uuid.UUID, tokenHash []byte, expiresAt time.Time, ip, userAgent, name, platform, model string) (*Session, error) {
+	return scanOne[Session](s.pool.Query(ctx, `
+		insert into sessions (user_id, token_hash, expires_at, ip, user_agent, device_name, device_platform, device_model)
+		values ($1, $2, $3, $4, $5, $6, $7, $8)
+		returning `+sessionCols,
+		userID, tokenHash, expiresAt, ip, userAgent, name, platform, model))
+}
+
 // SessionByTokenHash resolves a live (unrevoked, unexpired) session and its
 // user in one round trip. Returns ErrNotFound for anything not usable.
 func (s *Store) SessionByTokenHash(ctx context.Context, tokenHash []byte) (*Session, *User, error) {
 	row := s.pool.QueryRow(ctx, `
 		select s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at, s.ip, s.user_agent,
-		       s.revoked_at, s.view_as_role_id,
+		       s.revoked_at, s.view_as_role_id, s.device_name, s.device_platform, s.device_model,
 		       u.id, u.username, u.display_name, u.email, u.password_hash, u.must_change_password,
 		       u.status, u.failed_login_count, u.locked_until, u.password_changed_at, u.last_login_at,
 		       u.created_at, u.updated_at
@@ -49,7 +66,7 @@ func (s *Store) SessionByTokenHash(ctx context.Context, tokenHash []byte) (*Sess
 	var u User
 	err := row.Scan(
 		&sess.ID, &sess.UserID, &sess.CreatedAt, &sess.LastSeenAt, &sess.ExpiresAt, &sess.IP, &sess.UserAgent,
-		&sess.RevokedAt, &sess.ViewAsRoleID,
+		&sess.RevokedAt, &sess.ViewAsRoleID, &sess.DeviceName, &sess.DevicePlatform, &sess.DeviceModel,
 		&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.MustChangePassword,
 		&u.Status, &u.FailedLoginCount, &u.LockedUntil, &u.PasswordChangedAt, &u.LastLoginAt,
 		&u.CreatedAt, &u.UpdatedAt)

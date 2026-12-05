@@ -431,6 +431,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a device token to an installed app
+         * @description Called by an app (the iOS app) right after the user signs in with the normal flow, MFA included. The token is shown once; the app keeps it and sends "Authorization: Bearer <token>" on every request, the /api/ws upgrade included. It is a session: it appears in /auth/sessions with its device fields, carries the user's normal grants, has no absolute lifetime cap, expires after 180 days unused, and is revoked like any session. A revoked token, or a disabled or deleted user, answers 401 on the next request. A device token cannot issue further device tokens.
+         */
+        post: operations["createDeviceToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/sessions/revoke-others": {
         parameters: {
             query?: never;
@@ -6199,6 +6219,34 @@ export interface components {
             ip: string;
             userAgent: string;
             current: boolean;
+            device?: components["schemas"]["SessionDevice"];
+        };
+        /** @description Present when the session is an installed app's device token. */
+        SessionDevice: {
+            name: string;
+            platform: string;
+            model: string;
+        };
+        DeviceTokenRequest: {
+            /** @description The device's name, e.g. Theo's iPhone */
+            name: string;
+            /**
+             * @description The app's platform
+             * @enum {string}
+             */
+            platform: "ios" | "ipados" | "macos" | "android";
+            /** @description Hardware model, e.g. iPhone17,1 */
+            model?: string;
+        };
+        DeviceToken: {
+            /**
+             * Format: uuid
+             * @description The session id
+             */
+            id: string;
+            /** @description The bearer token. Shown only in this response. */
+            token: string;
+            name: string;
         };
         AuditEntry: {
             /** Format: int64 */
@@ -9921,6 +9969,32 @@ export interface operations {
                     "application/json": components["schemas"]["SessionInfo"][];
                 };
             };
+        };
+    };
+    createDeviceToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The new device token, shown only this once */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceToken"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     revokeOtherSessions: {

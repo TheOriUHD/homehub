@@ -15,6 +15,19 @@ import (
 // month live forever — and with it a stolen cookie.
 const sessionMaxLifetime = 90 * 24 * time.Hour
 
+// deviceIdleLimit is how long a device session lives without being used. A
+// device session has no absolute cap: the app is meant to stay signed in, and
+// it is revoked like any session (Account > Sessions, or an admin).
+const deviceIdleLimit = 180 * 24 * time.Hour
+
+// expiryFor is the next expires_at for sess as of now.
+func expiryFor(sess *store.Session, now time.Time, ttl time.Duration) time.Time {
+	if sess.IsDevice() {
+		return now.Add(deviceIdleLimit)
+	}
+	return sessionExpiry(sess.CreatedAt, now, ttl)
+}
+
 // sessionExpiry is the next expires_at for a session created at created:
 // the rolling TTL from now, never past the absolute cap.
 func sessionExpiry(created, now time.Time, ttl time.Duration) time.Time {
@@ -111,7 +124,7 @@ func (s *Service) SessionActive(ctx context.Context, sessionID uuid.UUID) bool {
 		return err != store.ErrNotFound
 	}
 	now := time.Now()
-	if sess.RevokedAt != nil || !sess.ExpiresAt.After(now) || now.Sub(sess.CreatedAt) > sessionMaxLifetime {
+	if sess.RevokedAt != nil || !sess.ExpiresAt.After(now) || (!sess.IsDevice() && now.Sub(sess.CreatedAt) > sessionMaxLifetime) {
 		return false
 	}
 	user, err := s.store.GetUser(ctx, sess.UserID)

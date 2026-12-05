@@ -211,9 +211,19 @@ func sessionMiddleware(deps Deps) func(http.Handler) http.Handler {
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			cookie, err := r.Cookie(api.SessionCookie)
-			if err == nil && cookie.Value != "" {
-				sess, user, verr := deps.Auth.ValidateSession(r.Context(), cookie.Value, api.ClientIP(r))
+			// A browser sends the session cookie; an installed app sends its
+			// device token as a bearer token. Both name a session row.
+			token := ""
+			if cookie, err := r.Cookie(api.SessionCookie); err == nil {
+				token = cookie.Value
+			}
+			if token == "" {
+				if h := r.Header.Get("Authorization"); len(h) > 7 && strings.EqualFold(h[:7], "Bearer ") {
+					token = strings.TrimSpace(h[7:])
+				}
+			}
+			if token != "" {
+				sess, user, verr := deps.Auth.ValidateSession(r.Context(), token, api.ClientIP(r))
 				if verr == nil {
 					id := &httpctx.Identity{
 						User:       user,

@@ -556,6 +556,37 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/SessionInfo" }
 
+  /auth/devices:
+    post:
+      operationId: createDeviceToken
+      summary: Issue a device token to an installed app
+      description: >
+        Called by an app (the iOS app) right after the user signs in with the
+        normal flow, MFA included. The token is shown once; the app keeps it
+        and sends "Authorization: Bearer <token>" on every request, the
+        /api/ws upgrade included. It is a session: it appears in
+        /auth/sessions with its device fields, carries the user's normal
+        grants, has no absolute lifetime cap, expires after 180 days unused,
+        and is revoked like any session. A revoked token, or a disabled or
+        deleted user, answers 401 on the next request. A device token cannot
+        issue further device tokens.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeviceTokenRequest" }
+      responses:
+        "201":
+          description: The new device token, shown only this once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceToken" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /auth/sessions/revoke-others:
     post:
       operationId: revokeOtherSessions
@@ -9402,6 +9433,33 @@ components:
         ip: { type: string }
         userAgent: { type: string }
         current: { type: boolean }
+        device:
+          $ref: "#/components/schemas/SessionDevice"
+
+    SessionDevice:
+      type: object
+      description: Present when the session is an installed app's device token.
+      required: [name, platform, model]
+      properties:
+        name: { type: string }
+        platform: { type: string }
+        model: { type: string }
+
+    DeviceTokenRequest:
+      type: object
+      required: [name, platform]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100, description: "The device's name, e.g. Theo's iPhone" }
+        platform: { type: string, enum: [ios, ipados, macos, android], description: The app's platform }
+        model: { type: string, maxLength: 100, description: "Hardware model, e.g. iPhone17,1" }
+
+    DeviceToken:
+      type: object
+      required: [id, token, name]
+      properties:
+        id: { type: string, format: uuid, description: The session id, for revoking it }
+        token: { type: string, description: The bearer token. Shown only in this response. }
+        name: { type: string }
 
     AuditEntry:
       type: object

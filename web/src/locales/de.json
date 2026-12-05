@@ -542,7 +542,8 @@
     "regenerateTitle": "Neue Wiederherstellungscodes erzeugen?",
     "removePasskeyTitle": "Passkey entfernen",
     "apiClient": "API-Client",
-    "unknownClient": "Unbekannter Client"
+    "unknownClient": "Unbekannter Client",
+    "deviceSession": "{{name}} (App)"
   },
   "notifications": {
     "title": "Benachrichtigungen",

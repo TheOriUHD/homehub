@@ -542,7 +542,8 @@
     "regenerateTitle": "Generate new recovery codes?",
     "removePasskeyTitle": "Remove passkey",
     "apiClient": "API client",
-    "unknownClient": "Unknown client"
+    "unknownClient": "Unknown client",
+    "deviceSession": "{{name}} (app)"
   },
   "notifications": {
     "title": "Notifications",

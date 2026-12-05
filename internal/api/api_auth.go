@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -281,7 +282,7 @@ func (s *Server) RevokeOtherSessions(ctx context.Context, _ RevokeOtherSessionsR
 func toAPISessions(sessions []store.Session, current uuid.UUID) []SessionInfo {
 	out := make([]SessionInfo, 0, len(sessions))
 	for _, sess := range sessions {
-		out = append(out, SessionInfo{
+		info := SessionInfo{
 			Id:         sess.ID,
 			CreatedAt:  sess.CreatedAt,
 			LastSeenAt: sess.LastSeenAt,
@@ -289,9 +290,43 @@ func toAPISessions(sessions []store.Session, current uuid.UUID) []SessionInfo {
 			Ip:         sess.IP,
 			UserAgent:  sess.UserAgent,
 			Current:    sess.ID == current,
-		})
+		}
+		if sess.IsDevice() {
+			info.Device = &SessionDevice{Name: sess.DeviceName, Platform: sess.DevicePlatform, Model: sess.DeviceModel}
+		}
+		out = append(out, info)
 	}
 	return out
+}
+
+// CreateDeviceToken issues a device session to an installed app, from a
+// signed-in session (MFA already done). A device session cannot mint more:
+// a stolen phone token must not be able to spread itself.
+func (s *Server) CreateDeviceToken(ctx context.Context, req CreateDeviceTokenRequestObject) (CreateDeviceTokenResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	if cur, err := s.store.GetSession(ctx, id.SessionID); err == nil && cur.IsDevice() {
+		return CreateDeviceToken403JSONResponse{ForbiddenJSONResponse(errBody("device_session",
+			"a device token cannot issue another; sign in to issue one"))}, nil
+	}
+	b := req.Body
+	name := strings.TrimSpace(b.Name)
+	model := ""
+	if b.Model != nil {
+		model = strings.TrimSpace(*b.Model)
+	}
+	if name == "" || len(name) > 100 || len(model) > 100 {
+		return CreateDeviceToken400JSONResponse{BadRequestJSONResponse(errBody("bad_device", "name is required (at most 100 characters), model at most 100"))}, nil
+	}
+	token, sess, err := s.auth.IssueDeviceSession(ctx, id.User.ID, id.IP, id.UserAgent, name, string(b.Platform), model)
+	if err != nil {
+		return nil, err
+	}
+	s.audit.Log(ctx, actorFor(id), "auth.device_token_issued", "", "success",
+		map[string]any{"sessionId": sess.ID, "device": name, "platform": string(b.Platform), "model": model})
+	return CreateDeviceToken201JSONResponse{Id: sess.ID, Token: token, Name: name}, nil
 }
 
 // ---- TOTP + recovery management -------------------------------------------

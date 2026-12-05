@@ -15,6 +15,12 @@ the source offers, ready for a phone.
   once when coming back from the background, otherwise on the next page
   change). Phones kept running the old build for days.
 - The assistant button floats above the console's bottom bar instead of on it.
+- Device tokens for installed apps (the iOS app): `POST /api/auth/devices`
+  from a signed-in session returns a token shown once, which the app sends as
+  `Authorization: Bearer` on every request, the `/api/ws` upgrade included. It
+  is a session row with the device's name, platform and model: listed under
+  Account > Sessions as "<name> (app)", revoked like any session, no 90-day
+  cap but expires after 180 days unused, and it cannot issue another token.
 - Console look on phones: the header names the page you are on instead of
   four unlabeled app icons, and tapping it opens the sheet with every page and
   app. The bottom bar shows the current page in its fourth place when it is

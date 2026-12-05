@@ -345,6 +345,20 @@ func (s *Service) IssueSession(ctx context.Context, userID uuid.UUID, ip, userAg
 	return token, sess, nil
 }
 
+// IssueDeviceSession creates a session for an installed app and returns its
+// token, which the app keeps and sends as "Authorization: Bearer".
+func (s *Service) IssueDeviceSession(ctx context.Context, userID uuid.UUID, ip, userAgent, name, platform, model string) (string, *store.Session, error) {
+	token, hash, err := NewToken()
+	if err != nil {
+		return "", nil, err
+	}
+	sess, err := s.store.CreateDeviceSession(ctx, userID, hash, time.Now().Add(deviceIdleLimit), ip, userAgent, name, platform, model)
+	if err != nil {
+		return "", nil, err
+	}
+	return token, sess, nil
+}
+
 // ValidateSession resolves a presented token to a live session and user,
 // refreshing the rolling expiry at most once a minute but never past the
 // absolute lifetime cap.
@@ -354,7 +368,7 @@ func (s *Service) ValidateSession(ctx context.Context, token, ip string) (*store
 		return nil, nil, err
 	}
 	now := time.Now()
-	if now.Sub(sess.CreatedAt) > sessionMaxLifetime {
+	if !sess.IsDevice() && now.Sub(sess.CreatedAt) > sessionMaxLifetime {
 		// Sessions issued before the cap existed can carry a later
 		// expires_at; end them here rather than trusting the column.
 		if rerr := s.RevokeSession(ctx, sess.ID); rerr != nil && rerr != store.ErrNotFound {
@@ -363,7 +377,7 @@ func (s *Service) ValidateSession(ctx context.Context, token, ip string) (*store
 		return nil, nil, store.ErrNotFound
 	}
 	if now.Sub(sess.LastSeenAt) > time.Minute {
-		if terr := s.store.TouchSession(ctx, sess.ID, ip, sessionExpiry(sess.CreatedAt, now, s.settings.SessionTTL(ctx))); terr != nil {
+		if terr := s.store.TouchSession(ctx, sess.ID, ip, expiryFor(sess, now, s.settings.SessionTTL(ctx))); terr != nil {
 			s.logger.Warn("touch session", "error", terr)
 		}
 	}
