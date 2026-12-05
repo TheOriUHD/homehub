@@ -33,6 +33,8 @@ func (s *Server) ListIntegrationTypes(ctx context.Context, _ ListIntegrationType
 			Name:        d.DisplayName(),
 			Description: d.Description(),
 			SecretNames: d.SecretNames(),
+			Fields:      append([]integration.Field{}, integration.FieldsFor(d.TypeID())...),
+			CreateVia:   integration.CreateVia(d.TypeID()),
 		})
 	}
 	return ListIntegrationTypes200JSONResponse(out), nil

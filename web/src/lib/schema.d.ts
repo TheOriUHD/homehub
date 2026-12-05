@@ -6751,7 +6751,7 @@ export interface components {
             model: string;
         };
         DeviceTokenRequest: {
-            /** @description The device's name, e.g. Alex's iPhone */
+            /** @description The device's name, e.g. Alexs iPhone */
             name: string;
             /**
              * @description The app's platform
@@ -7948,7 +7948,40 @@ export interface components {
             id: string;
             name: string;
             description: string;
+            /** @description How a system of this type is added: "" is POST /integrations with the form's config and secrets; "caddyPair" is POST /caddy/pair {name, baseUrl, code} with a code from `sudo caddy-reader pair`. */
+            createVia: string;
             secretNames: string[];
+            /** @description The add/edit form of this type. Values of non-secret fields go into the integration's config under their key, secret fields into its secrets (never returned); a secret left empty on edit keeps the stored one. Required means required on create. An update replaces config as a whole, so send back config keys that are not in the form unchanged (Caddy keeps its Cloudflare link there). PatchPilot has no fields: hosts are onboarded after creation. */
+            fields: components["schemas"]["IntegrationField"][];
+        };
+        IntegrationField: {
+            key: string;
+            /**
+             * @description sshHost holds the id of an SSH registry host (GET /ssh-hosts)
+             * @enum {string}
+             */
+            kind: "text" | "url" | "number" | "bool" | "select" | "password" | "textarea" | "sshHost";
+            label: string;
+            labelDe: string;
+            hint?: string;
+            hintDe?: string;
+            placeholder?: string;
+            secret: boolean;
+            required: boolean;
+            /** @description Initial value (string, number or boolean) */
+            default?: unknown;
+            options?: {
+                value: string;
+                label: string;
+                labelDe: string;
+            }[];
+            min?: number;
+            max?: number;
+            /** @description Shown and sent only while every condition holds; a condition holds when the other field's value is one of equals (null matches a field left unset). Two fields share a key only as alternatives whose conditions never hold together, e.g. a password input and a key textarea both stored as the same secret. */
+            showIf?: {
+                key: string;
+                equals: unknown[];
+            }[];
         };
         Integration: {
             /** Format: uuid */

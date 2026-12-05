@@ -185,6 +185,9 @@ function dockerComplete(form: DockerFormState, isNew: boolean): boolean {
     case "tcp":
       return Boolean(form.host.trim());
     case "ssh":
+      // A saved SSH host brings address, user and secret; the inline fields
+      // are hidden then and must not be demanded.
+      if (form.sshHostId) return true;
       return Boolean(form.host.trim() && form.username.trim() && (form.sshSecret.trim() || !isNew));
   }
 }
