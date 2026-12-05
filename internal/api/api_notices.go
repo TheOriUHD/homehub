@@ -320,10 +320,12 @@ func (s *Server) narrateAndDeliver(ctx context.Context, sig store.Signal, event 
 	}
 }
 
-// deliverNotice broadcasts to every linked chat whose user has the signals
+// deliverNotice pushes to the phones of users who let signals through,
+// broadcasts to every linked chat whose user has the signals
 // surface visible, appends the message to each recipient's Telegram thread,
 // and records what was said.
 func (s *Server) deliverNotice(ctx context.Context, sig store.Signal, event, text string) {
+	s.pushNotice(ctx, sig, event, text)
 	if s.telegram == nil {
 		return
 	}

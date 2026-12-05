@@ -30,6 +30,7 @@ import (
 	"github.com/TheOriUHD/homehub/internal/jobs"
 	"github.com/TheOriUHD/homehub/internal/landing"
 	"github.com/TheOriUHD/homehub/internal/metrics"
+	"github.com/TheOriUHD/homehub/internal/push"
 	"github.com/TheOriUHD/homehub/internal/rbac"
 	"github.com/TheOriUHD/homehub/internal/settings"
 	"github.com/TheOriUHD/homehub/internal/sftpbrowser"
@@ -80,6 +81,7 @@ type Server struct {
 	digestLastCheck time.Time
 	metrics         *metrics.Service
 	telegram        *telegram.Bot
+	push            *push.Service
 	term            *term.Manager
 	sftp            *sftpbrowser.Manager
 	backups         *backuppkg.Service

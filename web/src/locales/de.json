@@ -2621,8 +2621,10 @@
       "docker": {
         "job": "Docker-Job-Ergebnisse"
       },
-      "security": "Sicherheitsereignisse"
-    }
+      "security": "Sicherheitsereignisse",
+      "signals": "Warnungen (so wie die Zustellregeln sie senden)"
+    },
+    "push": "Handy"
   },
   "truenas": {
     "tabs": {
@@ -3735,6 +3737,8 @@
         "askAdmin": "Bitte einen Admin, es hier zu installieren.",
         "update": "yt-dlp aktualisieren",
         "updated": "yt-dlp ist bereit ({{version}})",
+        "installFailed": "yt-dlp konnte nicht installiert werden. Versuche es in einer Minute erneut.",
+        "notAnswering": "yt-dlp ist installiert, hat aber noch nicht geantwortet. Lade die Seite in einer Minute neu.",
         "noFfmpeg": "ffmpeg fehlt auf diesem Server, daher lassen sich Downloads nicht fürs Handy aufbereiten.",
         "version": "yt-dlp {{version}}",
         "updateHint": "Eine Seite geht nicht mehr? Ein Update von yt-dlp behebt das meist."

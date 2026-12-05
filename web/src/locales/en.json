@@ -2621,8 +2621,10 @@
       "docker": {
         "job": "Docker job results"
       },
-      "security": "Security events"
-    }
+      "security": "Security events",
+      "signals": "Alerts (as the notice policy sends them)"
+    },
+    "push": "Phone"
   },
   "truenas": {
     "tabs": {
@@ -3735,6 +3737,8 @@
         "askAdmin": "Ask an admin to install it here.",
         "update": "Update yt-dlp",
         "updated": "yt-dlp is ready ({{version}})",
+        "installFailed": "Could not install yt-dlp. Try again in a minute.",
+        "notAnswering": "yt-dlp is installed but did not answer yet. Reload the page in a minute.",
         "noFfmpeg": "ffmpeg is missing on this server, so downloads cannot be prepared for phones.",
         "version": "yt-dlp {{version}}",
         "updateHint": "A site stopped working? Updating yt-dlp usually fixes it."

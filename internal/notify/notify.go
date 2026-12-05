@@ -8,11 +8,13 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/TheOriUHD/homehub/internal/alerting"
+	"github.com/TheOriUHD/homehub/internal/push"
 	"github.com/TheOriUHD/homehub/internal/store"
 	"github.com/TheOriUHD/homehub/internal/vault"
 	"github.com/TheOriUHD/homehub/internal/ws"
@@ -36,6 +38,7 @@ type Service struct {
 	logger *slog.Logger
 	// enqueue schedules a channel delivery job; wired to the jobs engine.
 	enqueue func(ctx context.Context, payload DeliveryPayload)
+	push    *push.Service
 }
 
 // DeliveryPayload parameterizes one outbound channel delivery.
@@ -55,6 +58,9 @@ func (s *Service) SetEnqueue(fn func(ctx context.Context, payload DeliveryPayloa
 	s.enqueue = fn
 }
 
+// SetPush adds the user's phones as a delivery target.
+func (s *Service) SetPush(p *push.Service) { s.push = p }
+
 // Notify records and routes one notification for one user.
 func (s *Service) Notify(ctx context.Context, userID uuid.UUID, severity, title, body, resource, eventType string) {
 	n, err := s.store.InsertNotification(ctx, &store.Notification{
@@ -72,6 +78,12 @@ func (s *Service) Notify(ctx context.Context, userID uuid.UUID, severity, title,
 	s.hub.PublishUser(userID, "notifications", map[string]any{
 		"id": n.ID, "ts": n.TS, "severity": n.Severity, "title": n.Title,
 		"body": n.Body, "resource": n.Resource, "eventType": n.EventType, "read": false,
+	})
+
+	// The user's phones, unless they switched this event type off for push.
+	s.push.ToUser(ctx, userID, eventType, push.Message{
+		Title: title, Body: body, ThreadID: eventType, Link: LinkFor(resource),
+		Urgent: eventType == "security" && severity == "error",
 	})
 
 	// Outbound routing per the user's preferences for this event type.
@@ -149,4 +161,17 @@ func (s *Service) NotifyResourceViewers(ctx context.Context, resource string,
 		}
 		s.Notify(ctx, user.ID, severity, title, body, resource, eventType)
 	}
+}
+
+// LinkFor is the web page a notification about resource opens.
+func LinkFor(resource string) string {
+	switch {
+	case strings.Contains(resource, "backup"):
+		return "/backups"
+	case strings.HasPrefix(resource, "docker"), strings.Contains(resource, "/docker"):
+		return "/docker"
+	case strings.Contains(resource, "alert"):
+		return "/alerts"
+	}
+	return "/overview"
 }

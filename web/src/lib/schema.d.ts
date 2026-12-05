@@ -451,6 +451,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/devices/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register the calling app for push notifications
+         * @description Called with a device token (Authorization: Bearer) by the app once it has its Apple push token, and again whenever that token changes. The push token belongs to the calling device session: revoking the session or signing out drops it, and a token already held by another session (the same phone signed in again) moves here. Answers 403 not_device_session when called from a browser session.
+         */
+        put: operations["registerDevicePush"];
+        post?: never;
+        /** Stop push notifications to the calling app */
+        delete: operations["unregisterDevicePush"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Apple push (APNs) configuration
+         * @description Readable by anyone signed in, so the app can tell whether pushes can arrive. The key itself is never returned.
+         */
+        get: operations["getPushConfig"];
+        /**
+         * Configure Apple push (APNs) with a .p8 signing key
+         * @description Needs configure on settings. Leave p8 out to keep the stored key.
+         */
+        put: operations["putPushConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test notification to the caller's own phones */
+        post: operations["sendTestPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/sessions/revoke-others": {
         parameters: {
             query?: never;
@@ -5097,6 +5159,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/grab/{id}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream one finished download (raw route, Range supported)
+         * @description A raw route: the body is the file itself, served with Range support, Content-Type of the file and Content-Disposition attachment (inline with ?inline=1). 404 when not the caller's or not finished, 410 when the file was cleaned up.
+         */
+        get: operations["getGrabFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/{id}/files/{fileId}/thumb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A JPEG still of one finished download (raw route) */
+        get: operations["getGrabThumb"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream finished downloads as one ZIP (raw route, signed in)
+         * @description All finished files of the caller, or the ones named by repeated ?file=<fileId>. Streams without a Content-Length; phones should prefer /grab/zip-link.
+         */
+        get: operations["getGrabZip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/zip-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a short-lived download link for a ZIP (raw route)
+         * @description Returns a link that needs no session (the token in the path is the credential, valid 6 hours, kept in memory so a restart ends it), with the exact size in advance. Entries are stored, not compressed.
+         */
+        post: operations["createGrabZipLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/zip/{token}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a ZIP made by /grab/zip-link (raw route, no session)
+         * @description Exact Content-Length; HEAD is answered too. 404 once the link expired.
+         */
+        get: operations["getGrabZipByToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grab/share-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log why a share sheet failed (raw route)
+         * @description Logged with the browser; never carries file names.
+         */
+        post: operations["reportGrabShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/grab/{id}/retry": {
         parameters: {
             query?: never;
@@ -6248,6 +6427,35 @@ export interface components {
             token: string;
             name: string;
         };
+        DevicePushRequest: {
+            /** @description The APNs device token as lowercase or uppercase hex */
+            apnsToken: string;
+            /**
+             * @description sandbox for builds run from Xcode, production for TestFlight and App Store builds
+             * @enum {string}
+             */
+            environment: "sandbox" | "production";
+        };
+        PushConfig: {
+            enabled: boolean;
+            /** @description Enabled and the key is usable: pushes can go out */
+            configured: boolean;
+            keyId: string;
+            teamId: string;
+            bundleId: string;
+            /** @description A .p8 key is stored */
+            hasKey: boolean;
+        };
+        PushConfigRequest: {
+            enabled: boolean;
+            /** @description The 10-character key ID */
+            keyId: string;
+            /** @description The 10-character team ID */
+            teamId: string;
+            bundleId: string;
+            /** @description Contents of the AuthKey_XXXXXXXXXX.p8 file; omit to keep the stored key */
+            p8?: string;
+        };
         AuditEntry: {
             /** Format: int64 */
             id: number;
@@ -6576,8 +6784,14 @@ export interface components {
                 eventType: string;
                 inapp: boolean;
                 channelIds: string[];
+                /** @description Sent to the user's phones (no row means yes) */
+                push: boolean;
             }[];
             channels: components["schemas"]["ChannelRef"][];
+            /** @description Event types that can be pushed to phones: eventTypes plus signals (the alerts the notice policy sends now or in a digest) */
+            pushEventTypes: string[];
+            /** @description The user has a phone registered for push */
+            hasPushDevices: boolean;
         };
         IntegrationType: {
             id: string;
@@ -9995,6 +10209,123 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    registerDevicePush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevicePushRequest"];
+            };
+        };
+        responses: {
+            /** @description Registered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    unregisterDevicePush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unregistered (also when nothing was registered) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPushConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushConfig"];
+                };
+            };
+        };
+    };
+    putPushConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    sendTestPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One result per registered phone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: {
+                            /** Format: uuid */
+                            sessionId: string;
+                            ok: boolean;
+                            error?: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
         };
     };
     revokeOtherSessions: {
@@ -17056,6 +17387,8 @@ export interface operations {
                     eventType: string;
                     inapp: boolean;
                     channelIds: string[];
+                    /** @description Send to the user's phones; omitted keeps the current choice */
+                    push?: boolean;
                 };
             };
         };
@@ -18250,6 +18583,210 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    getGrabFile: {
+        parameters: {
+            query?: {
+                inline?: "1";
+            };
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The requested range */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getGrabThumb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The still */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description No still for this file */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getGrabZip: {
+        parameters: {
+            query?: {
+                file?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Nothing finished to zip */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createGrabZipLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description File ids; empty or absent means all finished files */
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Path under the same origin, /api/grab/zip/{token}/{name} */
+                        url: string;
+                        name: string;
+                        /** Format: int64 */
+                        bytes: number;
+                        count: number;
+                    };
+                };
+            };
+            /** @description Nothing finished to zip */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getGrabZipByToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description The link expired */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportGrabShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    error?: string;
+                    stage?: string;
+                    files?: number;
+                    /** Format: int64 */
+                    bytes?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Logged */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     retryGrab: {

@@ -44,8 +44,10 @@ type Engines struct {
 	// releaseBase is the download location (a variable only so tests can point it elsewhere).
 	releaseBase string
 	mu          sync.Mutex
-	cache       map[string]EngineInfo
-	cachedA     time.Time
+	cache       map[string]cachedInfo
+	good        map[string]EngineInfo // the last answer of a probe that worked
+	probeMu     sync.Mutex            // one version probe at a time
+	installMu   sync.Mutex            // one install at a time; a repeated tap waits for the first
 }
 
 // NewEngines prepares the engine manager. dataDir is HomeHub's data directory.
@@ -83,30 +85,75 @@ func (e *Engines) path(name string) (path string, managed bool) {
 	return "", false
 }
 
-// Info reports an engine's state, probing its version at most every few minutes.
+// Info reports an engine's state, probing its version at most every few
+// minutes. The probe runs detached from the caller's request, so a browser
+// that gives up on a status call cannot kill it halfway and leave "not
+// installed" behind, and only one probe runs at a time. A failed probe of a
+// binary that answered before keeps the last good answer and is retried
+// soon instead of being remembered for minutes.
 func (e *Engines) Info(ctx context.Context, name string) EngineInfo {
-	e.mu.Lock()
-	if e.cache != nil && time.Since(e.cachedA) < 5*time.Minute {
-		if v, ok := e.cache[name]; ok {
-			e.mu.Unlock()
-			return v
-		}
+	if v, ok := e.cached(name); ok {
+		return v
 	}
-	e.mu.Unlock()
+	e.probeMu.Lock()
+	defer e.probeMu.Unlock()
+	if v, ok := e.cached(name); ok { // another caller probed while this one waited
+		return v
+	}
 	info := EngineInfo{Name: name}
+	ttl := infoTTL
 	if p, managed := e.path(name); p != "" {
 		info.Path, info.Managed = p, managed
-		if v, err := e.version(ctx, p); err == nil {
+		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 45*time.Second)
+		v, err := e.version(pctx, p)
+		cancel()
+		switch {
+		case err == nil:
 			info.Installed, info.Version = true, v
+		default:
+			ttl = failTTL
+			e.mu.Lock()
+			last, ok := e.good[name]
+			e.mu.Unlock()
+			if ok && last.Path == p {
+				info = last
+			}
 		}
 	}
 	e.mu.Lock()
-	if e.cache == nil || time.Since(e.cachedA) >= 5*time.Minute {
-		e.cache, e.cachedA = map[string]EngineInfo{}, time.Now()
+	if e.cache == nil {
+		e.cache = map[string]cachedInfo{}
 	}
-	e.cache[name] = info
+	if e.good == nil {
+		e.good = map[string]EngineInfo{}
+	}
+	e.cache[name] = cachedInfo{info, time.Now().Add(ttl)}
+	if info.Installed {
+		e.good[name] = info
+	} else if info.Path == "" {
+		delete(e.good, name)
+	}
 	e.mu.Unlock()
 	return info
+}
+
+const (
+	infoTTL = 5 * time.Minute
+	failTTL = 20 * time.Second
+)
+
+type cachedInfo struct {
+	info  EngineInfo
+	until time.Time
+}
+
+func (e *Engines) cached(name string) (EngineInfo, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if c, ok := e.cache[name]; ok && time.Now().Before(c.until) {
+		return c.info, true
+	}
+	return EngineInfo{}, false
 }
 
 func (e *Engines) forget() {
@@ -126,6 +173,7 @@ func (e *Engines) version(ctx context.Context, path string) (string, error) {
 	if err := e.runner.Prepare(dir); err != nil {
 		return "", err
 	}
+	sweepUnpacked(dir)
 	var first string
 	cmd := e.runner.Command(ctx, dir, Env(dir), exe, "--version")
 	if err := e.runner.Run(ctx, cmd, func(stream, line string) {
@@ -139,6 +187,24 @@ func (e *Engines) version(ctx context.Context, path string) (string, error) {
 		return "", errors.New("no version")
 	}
 	return first, nil
+}
+
+// sweepUnpacked removes what a killed probe left behind: the standalone
+// yt-dlp unpacks itself into a _MEI folder in its TMPDIR on every start and
+// only cleans up when it exits normally.
+func sweepUnpacked(dir string) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, d := range ents {
+		if !d.IsDir() || !strings.HasPrefix(d.Name(), "_MEI") {
+			continue
+		}
+		if fi, err := d.Info(); err == nil && time.Since(fi.ModTime()) > time.Hour {
+			_ = os.RemoveAll(filepath.Join(dir, d.Name()))
+		}
+	}
 }
 
 // executable returns a path the engines' user can execute. When HomeHub runs
@@ -162,21 +228,27 @@ func (e *Engines) executable(src string) (string, error) {
 	if di, err := os.Stat(dst); err == nil && di.Size() == si.Size() && !di.ModTime().Before(si.ModTime()) {
 		return dst, nil
 	}
-	tmp := dst + ".new"
 	in, err := os.Open(src)
 	if err != nil {
 		return "", err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	// A temporary name of its own: two downloads starting together after an
+	// update must not write into the same half-copied file.
+	out, err := os.CreateTemp(e.binDir, "."+filepath.Base(src)+"-*")
 	if err != nil {
 		return "", err
 	}
+	tmp := out.Name()
+	defer os.Remove(tmp)
 	if _, err := io.Copy(out, in); err != nil {
 		out.Close()
 		return "", err
 	}
 	if err := out.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(tmp, 0o755); err != nil {
 		return "", err
 	}
 	if err := os.Rename(tmp, dst); err != nil {
@@ -208,6 +280,8 @@ const ytdlpRelease = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/
 // yt-dlp tracks websites that change weekly, so this is the routine fix for
 // "it stopped working on <platform>".
 func (e *Engines) InstallYtDlp(ctx context.Context) (changed bool, err error) {
+	e.installMu.Lock()
+	defer e.installMu.Unlock()
 	asset := "yt-dlp_linux"
 	if runtime.GOOS != "linux" {
 		return false, errors.New("the managed install is for Linux hosts; install yt-dlp with your package manager")

@@ -86,3 +86,91 @@ func TestDeviceTokenLifecycle(t *testing.T) {
 		t.Fatalf("disabled user's token: %d", res.StatusCode)
 	}
 }
+
+// The app registers its push token on its device session; a browser session
+// cannot; the token moves when the same phone signs in again; signing out and
+// revoking drop it; the notification prefs carry the push switch.
+func TestDevicePushRegistration(t *testing.T) {
+	env := newOIDCEnv(t, oidcDatabase(t))
+	ctx := context.Background()
+	u := env.user("")
+	web := env.signedIn(u)
+	issue := func(name string) (string, []string) {
+		_, body := web.send(http.MethodPost, env.srv.URL+"/api/auth/devices", `{"name":"`+name+`","platform":"ios"}`)
+		var dt struct{ Id, Token string }
+		_ = json.Unmarshal([]byte(body), &dt)
+		return dt.Id, []string{"Authorization", "Bearer " + dt.Token}
+	}
+	tokenOf := func(id string) string {
+		var tok *string
+		_ = env.pool.QueryRow(ctx, `select apns_token from sessions where id = $1`, id).Scan(&tok)
+		if tok == nil {
+			return ""
+		}
+		return *tok
+	}
+	const apns = "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789"
+	reg := `{"apnsToken":"` + apns + `","environment":"sandbox"}`
+
+	if res, _ := web.send(http.MethodPut, env.srv.URL+"/api/auth/devices/push", reg); res.StatusCode != http.StatusForbidden {
+		t.Fatalf("browser registering: %d", res.StatusCode)
+	}
+	app := env.browser()
+	first, b1 := issue("Phone")
+	if res, body := app.send(http.MethodPut, env.srv.URL+"/api/auth/devices/push", `{"apnsToken":"zz","environment":"sandbox"}`, b1...); res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("bad token: %d %s", res.StatusCode, body)
+	}
+	if res, body := app.send(http.MethodPut, env.srv.URL+"/api/auth/devices/push", reg, b1...); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("register: %d %s", res.StatusCode, body)
+	}
+	if got := tokenOf(first); got != strings.ToLower(apns) {
+		t.Fatalf("stored %q", got)
+	}
+	_, prefs := web.send(http.MethodGet, env.srv.URL+"/api/notification-prefs", "")
+	if !strings.Contains(prefs, `"hasPushDevices":true`) || !strings.Contains(prefs, `"signals"`) {
+		t.Fatalf("prefs: %s", prefs)
+	}
+	if res, body := web.send(http.MethodPut, env.srv.URL+"/api/notification-prefs",
+		`{"eventType":"signals","inapp":true,"channelIds":[],"push":false}`); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("pref: %d %s", res.StatusCode, body)
+	}
+	_, prefs = web.send(http.MethodGet, env.srv.URL+"/api/notification-prefs", "")
+	if !strings.Contains(prefs, `"eventType":"signals","inapp":true,"push":false`) && !strings.Contains(prefs, `"push":false`) {
+		t.Fatalf("pref not saved: %s", prefs)
+	}
+
+	// Same phone, new sign-in: the token moves to the new session.
+	second, b2 := issue("Phone again")
+	if res, _ := app.send(http.MethodPut, env.srv.URL+"/api/auth/devices/push", reg, b2...); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("re-register: %d", res.StatusCode)
+	}
+	if tokenOf(first) != "" || tokenOf(second) == "" {
+		t.Fatalf("token did not move: %q %q", tokenOf(first), tokenOf(second))
+	}
+	// Unregister, register again, then sign out: gone.
+	if res, _ := app.send(http.MethodDelete, env.srv.URL+"/api/auth/devices/push", "", b2...); res.StatusCode != http.StatusNoContent || tokenOf(second) != "" {
+		t.Fatalf("unregister: %d %q", res.StatusCode, tokenOf(second))
+	}
+	_, _ = app.send(http.MethodPut, env.srv.URL+"/api/auth/devices/push", reg, b2...)
+	if res, _ := app.send(http.MethodPost, env.srv.URL+"/api/auth/logout", "", b2...); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout: %d", res.StatusCode)
+	}
+	if tokenOf(second) != "" {
+		t.Fatal("token survived sign-out")
+	}
+	// Revoked from the browser: gone too.
+	third, b3 := issue("Phone third")
+	_, _ = app.send(http.MethodPut, env.srv.URL+"/api/auth/devices/push", reg, b3...)
+	if tokenOf(third) == "" {
+		t.Fatal("third not registered")
+	}
+	_, _ = web.send(http.MethodDelete, env.srv.URL+"/api/auth/sessions/"+third, "")
+	if tokenOf(third) != "" {
+		t.Fatal("token survived revoke")
+	}
+	// Push config is readable, and not configured.
+	_, cfg := web.send(http.MethodGet, env.srv.URL+"/api/push/config", "")
+	if !strings.Contains(cfg, `"configured":false`) || !strings.Contains(cfg, `"bundleId":"com.theoriuhd.homehub"`) {
+		t.Fatalf("config: %s", cfg)
+	}
+}

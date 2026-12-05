@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func releaseServer(t *testing.T, payload []byte, advertised string) *httptest.Server {
@@ -115,5 +116,42 @@ func TestInstallNeedsAPublishedChecksum(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(e.dir, EngineYtDlp)); !os.IsNotExist(err) {
 		t.Fatal("installed without a checksum")
+	}
+}
+
+// A status request the browser abandons must not leave "not installed"
+// behind, and a probe that fails once keeps the last good answer.
+func TestInfoSurvivesCancelAndFlakyProbe(t *testing.T) {
+	data := t.TempDir()
+	dir := filepath.Join(data, "engines")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, EngineYtDlp)
+	flag := filepath.Join(data, "fail")
+	script := "#!/bin/sh\nif [ -e " + flag + " ]; then exit 1; fi\nsleep 0.3\necho 2026.11.23\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e := NewEngines(data, &Runner{logger: slog.Default()})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+	if info := e.Info(ctx, EngineYtDlp); !info.Installed || info.Version != "2026.11.23" {
+		t.Fatalf("cancelled request: got %+v", info)
+	}
+
+	e.forget()
+	if err := os.WriteFile(flag, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if info := e.Info(context.Background(), EngineYtDlp); !info.Installed || info.Version != "2026.11.23" {
+		t.Fatalf("flaky probe: got %+v", info)
+	}
+	e.mu.Lock()
+	until := e.cache[EngineYtDlp].until
+	e.mu.Unlock()
+	if time.Until(until) > failTTL {
+		t.Fatalf("a failed probe is remembered for %s", time.Until(until))
 	}
 }

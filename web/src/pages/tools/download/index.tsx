@@ -426,11 +426,19 @@ function EngineBanner({ status }: { status: GrabEngineState | undefined }) {
     mutationFn: async () => unwrap(await api.POST("/grab/engines/update")),
     onSuccess: (state) => {
       queryClient.setQueryData(["grab", "status"], state);
-      const v = state.engines.find((e) => e.name === "yt-dlp")?.version ?? "";
-      toast("success", t("tools.downloader.engine.updated", { version: v }));
+      const y = state.engines.find((e) => e.name === "yt-dlp");
+      if (y?.installed && y.version) {
+        toast(
+          "success",
+          t("tools.downloader.engine.updated", { version: y.version }),
+        );
+      } else {
+        toast("error", t("tools.downloader.engine.notAnswering"));
+      }
     },
-    onError: (e) =>
-      toast("error", e instanceof Error ? e.message : t("common.unknownError")),
+    // The server's reason (a network or checksum error) is in the audit log;
+    // the toast stays a sentence people can read.
+    onError: () => toast("error", t("tools.downloader.engine.installFailed")),
   });
   if (!status) return null;
 

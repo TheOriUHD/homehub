@@ -7,3 +7,6 @@ generate:
   embedded-spec: true
 output-options:
   skip-prune: true
+  # Raw routes (streamed bodies) are documented in the spec for clients but
+  # registered by hand in internal/httpserver, not generated.
+  exclude-tags: [raw]

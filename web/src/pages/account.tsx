@@ -731,6 +731,7 @@ function NotificationPrefsCard() {
       eventType: string;
       inapp: boolean;
       channelIds: string[];
+      push: boolean;
     }) => unwrap(await api.PUT("/notification-prefs", { body })),
     onMutate: async (body) => {
       await queryClient.cancelQueries({ queryKey: ["notification-prefs"] });
@@ -785,7 +786,8 @@ function NotificationPrefsCard() {
                 ) ?? {
                   eventType,
                   inapp: true,
-                  channelIds: [],
+                  channelIds: [] as string[],
+                  push: true,
                 };
                 const channels = data?.channels ?? [];
                 return (
@@ -830,6 +832,7 @@ function NotificationPrefsCard() {
                                     eventType,
                                     inapp: pref.inapp,
                                     channelIds,
+                                    push: pref.push,
                                   });
                                 }}
                                 label={channel.name}
@@ -857,6 +860,7 @@ function NotificationPrefsCard() {
                                 eventType,
                                 inapp,
                                 channelIds: pref.channelIds,
+                                push: pref.push,
                               })
                             }
                           />

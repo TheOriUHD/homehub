@@ -160,26 +160,27 @@ type NotificationPref struct {
 	EventType  string      `db:"event_type"`
 	InApp      bool        `db:"inapp"`
 	ChannelIDs []uuid.UUID `db:"channel_ids"`
+	Push       bool        `db:"push"`
 }
 
 func (s *Store) ListNotificationPrefs(ctx context.Context, userID uuid.UUID) ([]NotificationPref, error) {
 	return scanMany[NotificationPref](s.pool.Query(ctx,
-		`select user_id, event_type, inapp, channel_ids from notification_prefs where user_id = $1`, userID))
+		`select user_id, event_type, inapp, channel_ids, push from notification_prefs where user_id = $1`, userID))
 }
 
 func (s *Store) GetNotificationPref(ctx context.Context, userID uuid.UUID, eventType string) (*NotificationPref, error) {
 	return scanOne[NotificationPref](s.pool.Query(ctx,
-		`select user_id, event_type, inapp, channel_ids from notification_prefs
+		`select user_id, event_type, inapp, channel_ids, push from notification_prefs
 		 where user_id = $1 and event_type = $2`, userID, eventType))
 }
 
 func (s *Store) UpsertNotificationPref(ctx context.Context, pref *NotificationPref) error {
 	_, err := s.pool.Exec(ctx, `
-		insert into notification_prefs (user_id, event_type, inapp, channel_ids)
-		values ($1, $2, $3, $4)
+		insert into notification_prefs (user_id, event_type, inapp, channel_ids, push)
+		values ($1, $2, $3, $4, $5)
 		on conflict (user_id, event_type) do update
-		set inapp = excluded.inapp, channel_ids = excluded.channel_ids`,
-		pref.UserID, pref.EventType, pref.InApp, pref.ChannelIDs)
+		set inapp = excluded.inapp, channel_ids = excluded.channel_ids, push = excluded.push`,
+		pref.UserID, pref.EventType, pref.InApp, pref.ChannelIDs, pref.Push)
 	return err
 }
 

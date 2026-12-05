@@ -91,7 +91,7 @@ func (s *Store) SetSessionViewAs(ctx context.Context, id uuid.UUID, roleID *uuid
 
 func (s *Store) RevokeSession(ctx context.Context, id uuid.UUID) error {
 	tag, err := s.pool.Exec(ctx,
-		`update sessions set revoked_at = now() where id = $1 and revoked_at is null`, id)
+		`update sessions set revoked_at = now(), apns_token = null, apns_env = '' where id = $1 and revoked_at is null`, id)
 	if err != nil {
 		return err
 	}
@@ -105,7 +105,7 @@ func (s *Store) RevokeSession(ctx context.Context, id uuid.UUID) error {
 // (the caller's own).
 func (s *Store) RevokeUserSessions(ctx context.Context, userID uuid.UUID, except *uuid.UUID) (int64, error) {
 	tag, err := s.pool.Exec(ctx, `
-		update sessions set revoked_at = now()
+		update sessions set revoked_at = now(), apns_token = null, apns_env = ''
 		where user_id = $1 and revoked_at is null and ($2::uuid is null or id <> $2)`,
 		userID, except)
 	return tag.RowsAffected(), err

@@ -128,9 +128,29 @@
     "group": {
       "systems": "Systeme",
       "alarms": "Alarme",
-      "activity": "Aktivität"
+      "activity": "Aktivität",
+      "phone": "Nur Handy"
     },
-    "mineIntro": "Wie dich jedes Ereignis erreicht: Die Glocke ist der Posteingang in der App, die anderen Symbole deine Kanäle."
+    "mineIntro": "Wie dich jedes Ereignis erreicht: Die Glocke ist der Posteingang in der App, die anderen Symbole deine Kanäle.",
+    "push": {
+      "tab": "Push",
+      "intro": "Push-Mitteilungen für die HomeHub iOS-App. Braucht einen APNs-Schlüssel (.p8) aus dem Apple Developer Account.",
+      "status": "Status",
+      "ready": "Bereit, Mitteilungen können raus",
+      "notReady": "Nicht eingerichtet",
+      "enabled": "Push-Mitteilungen",
+      "keyFile": "APNs-Schlüssel (.p8)",
+      "keyKept": "Ein Schlüssel ist gespeichert. Wähle nur zum Ersetzen eine Datei.",
+      "keyId": "Key ID",
+      "teamId": "Team ID",
+      "bundleId": "Bundle ID",
+      "test": "Test",
+      "testButton": "Test an meine Geräte senden",
+      "noPhones": "Kein Gerät von dir ist registriert. Melde dich in der iOS-App an und erlaube Mitteilungen.",
+      "testSent_one": "Test an {{count}} Gerät gesendet",
+      "testSent_other": "Test an {{count}} Geräte gesendet",
+      "testFailed": "Test hat {{ok}} von {{count}} Geräten erreicht. Der Grund steht im Server-Log."
+    }
   },
   "activity": {
     "title": "Aktivität",

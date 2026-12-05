@@ -60,6 +60,7 @@ import (
 	"github.com/TheOriUHD/homehub/internal/jobs"
 	"github.com/TheOriUHD/homehub/internal/metrics"
 	"github.com/TheOriUHD/homehub/internal/notify"
+	"github.com/TheOriUHD/homehub/internal/push"
 	"github.com/TheOriUHD/homehub/internal/pve"
 	"github.com/TheOriUHD/homehub/internal/rbac"
 	"github.com/TheOriUHD/homehub/internal/settings"
@@ -152,7 +153,9 @@ func Run(ctx context.Context) error {
 	})
 	termMgr := term.NewManager()
 
+	pushSvc := push.NewService(st, settingsSvc, v, logger)
 	notifySvc := notify.New(st, hub, v, logger)
+	notifySvc.SetPush(pushSvc)
 	notifySvc.SetEnqueue(func(ctx context.Context, payload notify.DeliveryPayload) {
 		if _, err := jobEngine.Enqueue(ctx, "notify.deliver", payload); err != nil {
 			logger.Error("enqueue channel delivery", "error", err)
@@ -398,6 +401,7 @@ func Run(ctx context.Context) error {
 		EnabledFn: func(ctx context.Context) bool { return settingsSvc.Telegram(ctx) },
 	}
 	apiServer.SetTelegramBot(tgBot)
+	apiServer.SetPush(pushSvc)
 	tgBot.Reload(ctx)
 
 	// Signals push to Telegram: warning/critical firings, escalations, and

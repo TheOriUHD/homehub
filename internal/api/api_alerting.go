@@ -384,15 +384,18 @@ func (s *Server) GetNotificationPrefs(ctx context.Context, _ GetNotificationPref
 		ChannelIds []uuid.UUID `json:"channelIds"`
 		EventType  string      `json:"eventType"`
 		Inapp      bool        `json:"inapp"`
+		Push       bool        `json:"push"`
 	}
 	out := GetNotificationPrefs200JSONResponse{
-		EventTypes: notify.EventTypes,
-		Prefs:      []prefRow{},
-		Channels:   []ChannelRef{},
+		EventTypes:     notify.EventTypes,
+		Prefs:          []prefRow{},
+		Channels:       []ChannelRef{},
+		PushEventTypes: pushEventTypes(),
+		HasPushDevices: s.store.HasPushTargets(ctx, id.User.ID),
 	}
 	for _, pref := range prefs {
 		out.Prefs = append(out.Prefs, prefRow{
-			EventType: pref.EventType, Inapp: pref.InApp, ChannelIds: pref.ChannelIDs,
+			EventType: pref.EventType, Inapp: pref.InApp, ChannelIds: pref.ChannelIDs, Push: pref.Push,
 		})
 	}
 	for _, channel := range channels {
@@ -409,7 +412,7 @@ func (s *Server) PutNotificationPref(ctx context.Context, req PutNotificationPre
 		return nil, ErrUnauthenticated
 	}
 	known := false
-	for _, eventType := range notify.EventTypes {
+	for _, eventType := range pushEventTypes() {
 		if eventType == req.Body.EventType {
 			known = true
 		}
@@ -433,11 +436,16 @@ func (s *Server) PutNotificationPref(ctx context.Context, req PutNotificationPre
 			return PutNotificationPref400JSONResponse{BadRequestJSONResponse(errBody("unknown_channel", "one of the channels does not exist or is disabled"))}, nil
 		}
 	}
+	push := s.store.PushAllowed(ctx, id.User.ID, req.Body.EventType)
+	if req.Body.Push != nil {
+		push = *req.Body.Push
+	}
 	if err := s.store.UpsertNotificationPref(ctx, &store.NotificationPref{
 		UserID:     id.User.ID,
 		EventType:  req.Body.EventType,
 		InApp:      req.Body.Inapp,
 		ChannelIDs: req.Body.ChannelIds,
+		Push:       push,
 	}); err != nil {
 		return nil, err
 	}

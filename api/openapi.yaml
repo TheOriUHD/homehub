@@ -587,6 +587,99 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /auth/devices/push:
+    put:
+      operationId: registerDevicePush
+      summary: Register the calling app for push notifications
+      description: >
+        Called with a device token (Authorization: Bearer) by the app once it
+        has its Apple push token, and again whenever that token changes. The
+        push token belongs to the calling device session: revoking the session
+        or signing out drops it, and a token already held by another session
+        (the same phone signed in again) moves here. Answers 403
+        not_device_session when called from a browser session.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DevicePushRequest" }
+      responses:
+        "204":
+          description: Registered
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      operationId: unregisterDevicePush
+      summary: Stop push notifications to the calling app
+      tags: [auth]
+      responses:
+        "204":
+          description: Unregistered (also when nothing was registered)
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /push/config:
+    get:
+      operationId: getPushConfig
+      summary: The Apple push (APNs) configuration
+      description: Readable by anyone signed in, so the app can tell whether pushes can arrive. The key itself is never returned.
+      tags: [notifications]
+      responses:
+        "200":
+          description: The configuration
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushConfig" }
+    put:
+      operationId: putPushConfig
+      summary: Configure Apple push (APNs) with a .p8 signing key
+      description: Needs configure on settings. Leave p8 out to keep the stored key.
+      tags: [notifications]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushConfigRequest" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushConfig" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /push/test:
+    post:
+      operationId: sendTestPush
+      summary: Send a test notification to the caller's own phones
+      tags: [notifications]
+      responses:
+        "200":
+          description: One result per registered phone
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [sessionId, ok]
+                      properties:
+                        sessionId: { type: string, format: uuid }
+                        ok: { type: boolean }
+                        error: { type: string }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
   /auth/sessions/revoke-others:
     post:
       operationId: revokeOtherSessions
@@ -6815,6 +6908,7 @@ paths:
                 channelIds:
                   type: array
                   items: { type: string, format: uuid }
+                push: { type: boolean, description: "Send to the user's phones; omitted keeps the current choice" }
       responses:
         "204":
           description: Saved
@@ -7594,6 +7688,148 @@ paths:
       responses:
         "204": { description: Deleted }
         "404": { $ref: "#/components/responses/NotFound" }
+  /grab/{id}/files/{fileId}:
+    get:
+      operationId: getGrabFile
+      summary: Stream one finished download (raw route, Range supported)
+      description: >
+        A raw route: the body is the file itself, served with Range support,
+        Content-Type of the file and Content-Disposition attachment (inline
+        with ?inline=1). 404 when not the caller's or not finished, 410 when
+        the file was cleaned up.
+      tags: [grab, raw]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: inline, in: query, required: false, schema: { type: string, enum: ["1"] } }
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "206":
+          description: The requested range
+        "404":
+          description: Not found
+        "410":
+          description: The file is gone
+
+  /grab/{id}/files/{fileId}/thumb:
+    get:
+      operationId: getGrabThumb
+      summary: A JPEG still of one finished download (raw route)
+      tags: [grab, raw]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The still
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "404":
+          description: No still for this file
+
+  /grab/zip:
+    get:
+      operationId: getGrabZip
+      summary: Stream finished downloads as one ZIP (raw route, signed in)
+      description: All finished files of the caller, or the ones named by repeated ?file=<fileId>. Streams without a Content-Length; phones should prefer /grab/zip-link.
+      tags: [grab, raw]
+      parameters:
+        - name: file
+          in: query
+          required: false
+          schema: { type: array, items: { type: string, format: uuid } }
+          style: form
+          explode: true
+      responses:
+        "200":
+          description: The archive
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "404":
+          description: Nothing finished to zip
+
+  /grab/zip-link:
+    post:
+      operationId: createGrabZipLink
+      summary: Make a short-lived download link for a ZIP (raw route)
+      description: >
+        Returns a link that needs no session (the token in the path is the
+        credential, valid 6 hours, kept in memory so a restart ends it), with
+        the exact size in advance. Entries are stored, not compressed.
+      tags: [grab, raw]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  description: File ids; empty or absent means all finished files
+                  items: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, name, bytes, count]
+                properties:
+                  url: { type: string, description: "Path under the same origin, /api/grab/zip/{token}/{name}" }
+                  name: { type: string }
+                  bytes: { type: integer, format: int64 }
+                  count: { type: integer }
+        "404":
+          description: Nothing finished to zip
+
+  /grab/zip/{token}/{name}:
+    get:
+      operationId: getGrabZipByToken
+      summary: Download a ZIP made by /grab/zip-link (raw route, no session)
+      description: Exact Content-Length; HEAD is answered too. 404 once the link expired.
+      security: []
+      tags: [grab, raw]
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The archive
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "404":
+          description: The link expired
+
+  /grab/share-report:
+    post:
+      operationId: reportGrabShare
+      summary: Log why a share sheet failed (raw route)
+      description: Logged with the browser; never carries file names.
+      tags: [grab, raw]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                error: { type: string, maxLength: 300 }
+                stage: { type: string }
+                files: { type: integer }
+                bytes: { type: integer, format: int64 }
+      responses:
+        "204":
+          description: Logged
+
   /grab/{id}/retry:
     post:
       operationId: retryGrab
@@ -9461,6 +9697,34 @@ components:
         token: { type: string, description: The bearer token. Shown only in this response. }
         name: { type: string }
 
+    DevicePushRequest:
+      type: object
+      required: [apnsToken, environment]
+      properties:
+        apnsToken: { type: string, description: "The APNs device token as lowercase or uppercase hex" }
+        environment: { type: string, enum: [sandbox, production], description: "sandbox for builds run from Xcode, production for TestFlight and App Store builds" }
+
+    PushConfig:
+      type: object
+      required: [enabled, configured, keyId, teamId, bundleId, hasKey]
+      properties:
+        enabled: { type: boolean }
+        configured: { type: boolean, description: "Enabled and the key is usable: pushes can go out" }
+        keyId: { type: string }
+        teamId: { type: string }
+        bundleId: { type: string }
+        hasKey: { type: boolean, description: "A .p8 key is stored" }
+
+    PushConfigRequest:
+      type: object
+      required: [enabled, keyId, teamId, bundleId]
+      properties:
+        enabled: { type: boolean }
+        keyId: { type: string, description: "The 10-character key ID" }
+        teamId: { type: string, description: "The 10-character team ID" }
+        bundleId: { type: string }
+        p8: { type: string, description: "Contents of the AuthKey_XXXXXXXXXX.p8 file; omit to keep the stored key" }
+
     AuditEntry:
       type: object
       required: [id, ts, actorKind, actorName, action, resource, outcome, ip]
@@ -9829,7 +10093,7 @@ components:
 
     NotificationPrefs:
       type: object
-      required: [eventTypes, prefs, channels]
+      required: [eventTypes, prefs, channels, pushEventTypes, hasPushDevices]
       properties:
         eventTypes:
           type: array
@@ -9838,16 +10102,22 @@ components:
           type: array
           items:
             type: object
-            required: [eventType, inapp, channelIds]
+            required: [eventType, inapp, channelIds, push]
             properties:
               eventType: { type: string }
               inapp: { type: boolean }
               channelIds:
                 type: array
                 items: { type: string, format: uuid }
+              push: { type: boolean, description: "Sent to the user's phones (no row means yes)" }
         channels:
           type: array
           items: { $ref: "#/components/schemas/ChannelRef" }
+        pushEventTypes:
+          type: array
+          description: "Event types that can be pushed to phones: eventTypes plus signals (the alerts the notice policy sends now or in a digest)"
+          items: { type: string }
+        hasPushDevices: { type: boolean, description: "The user has a phone registered for push" }
 
     IntegrationType:
       type: object

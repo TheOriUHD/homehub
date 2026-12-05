@@ -128,9 +128,29 @@
     "group": {
       "systems": "Systems",
       "alarms": "Alarms",
-      "activity": "Activity"
+      "activity": "Activity",
+      "phone": "Phone only"
     },
-    "mineIntro": "Choose how each event reaches you: the bell is the in-app inbox, the other icons are your channels."
+    "mineIntro": "Choose how each event reaches you: the bell is the in-app inbox, the other icons are your channels.",
+    "push": {
+      "tab": "Push",
+      "intro": "Push notifications for the HomeHub iOS app. Needs an APNs key (.p8) from the Apple Developer account.",
+      "status": "Status",
+      "ready": "Ready, pushes can go out",
+      "notReady": "Not set up",
+      "enabled": "Push notifications",
+      "keyFile": "APNs key (.p8)",
+      "keyKept": "A key is stored. Choose a file only to replace it.",
+      "keyId": "Key ID",
+      "teamId": "Team ID",
+      "bundleId": "Bundle ID",
+      "test": "Test",
+      "testButton": "Send a test to my phones",
+      "noPhones": "No phone of yours is registered. Sign in with the iOS app and allow notifications.",
+      "testSent_one": "Test sent to {{count}} phone",
+      "testSent_other": "Test sent to {{count}} phones",
+      "testFailed": "Test reached {{ok}} of {{count}} phones. The server log has the reason."
+    }
   },
   "activity": {
     "title": "Activity",
