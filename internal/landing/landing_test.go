@@ -55,12 +55,12 @@ func TestParseServiceURL(t *testing.T) {
 	kept := map[string]string{
 		"https://node-a.homehub.example.com":     "https://node-a.homehub.example.com",
 		"  https://node-a.homehub.example.com\n": "https://node-a.homehub.example.com",
-		"http://192.168.1.67:8006":            "http://192.168.1.67:8006",
-		"https://EXAMPLE.com/Path/?a=1#frag":   "https://EXAMPLE.com/Path/?a=1#frag",
-		"HTTPS://example.com":                  "HTTPS://example.com",
-		"https://example.com/":                 "https://example.com/",
-		"":                                     "",
-		"   ":                                  "",
+		"http://192.168.1.67:8006":               "http://192.168.1.67:8006",
+		"https://EXAMPLE.com/Path/?a=1#frag":     "https://EXAMPLE.com/Path/?a=1#frag",
+		"HTTPS://example.com":                    "HTTPS://example.com",
+		"https://example.com/":                   "https://example.com/",
+		"":                                       "",
+		"   ":                                    "",
 	}
 	for in, want := range kept {
 		got, err := ParseServiceURL(in)
