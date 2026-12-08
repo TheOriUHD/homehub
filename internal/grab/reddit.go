@@ -2,10 +2,13 @@ package grab
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -190,4 +193,175 @@ func (s *Service) writeCookieFile(dir string, lines []string) (string, error) {
 		return "", err
 	}
 	return p, nil
+}
+
+// ---- the post's JSON (with the saved login) -------------------------------------
+
+// redditMedia is one thing to download from a post.
+type redditMedia struct {
+	url    string
+	stream bool // yt-dlp (a stream or a RedGifs page); otherwise a plain file
+}
+
+type rVideo struct {
+	HLS      string `json:"hls_url"`
+	Fallback string `json:"fallback_url"`
+}
+
+type rPost struct {
+	Dest        string `json:"url_overridden_by_dest"`
+	URL         string `json:"url"`
+	PostHint    string `json:"post_hint"`
+	GalleryData *struct {
+		Items []struct {
+			MediaID string `json:"media_id"`
+		} `json:"items"`
+	} `json:"gallery_data"`
+	MediaMetadata map[string]struct {
+		Status string `json:"status"`
+		E      string `json:"e"`
+		S      struct {
+			U   string `json:"u"`
+			Gif string `json:"gif"`
+			MP4 string `json:"mp4"`
+		} `json:"s"`
+		HLS string `json:"hlsUrl"`
+	} `json:"media_metadata"`
+	SecureMedia *struct {
+		RedditVideo *rVideo `json:"reddit_video"`
+	} `json:"secure_media"`
+	Media *struct {
+		RedditVideo *rVideo `json:"reddit_video"`
+	} `json:"media"`
+	Preview *struct {
+		RVP *rVideo `json:"reddit_video_preview"`
+	} `json:"preview"`
+	Crosspost []rPost `json:"crosspost_parent_list"`
+}
+
+// postJSONURL turns a post address into its JSON listing.
+func postJSONURL(canonical string) string {
+	u, err := url.Parse(canonical)
+	if err != nil || !strings.Contains(u.Path, "/comments/") {
+		return ""
+	}
+	return "https://www.reddit.com" + strings.TrimRight(u.Path, "/") + ".json?raw_json=1"
+}
+
+func videoURL(v *rVideo) string {
+	if v == nil {
+		return ""
+	}
+	if v.HLS != "" {
+		return v.HLS
+	}
+	return v.Fallback
+}
+
+// postMedia lists the post's media in order. fallback is Reddit's own
+// soundless copy of an external clip, used only when the clip itself is gone.
+func postMedia(p rPost) (items, fallback []redditMedia) {
+	if p.GalleryData != nil && len(p.GalleryData.Items) > 0 {
+		for _, it := range p.GalleryData.Items {
+			m, ok := p.MediaMetadata[it.MediaID]
+			if !ok || (m.Status != "" && m.Status != "valid") {
+				continue
+			}
+			switch {
+			case m.E == "RedditVideo" && m.HLS != "":
+				items = append(items, redditMedia{url: m.HLS, stream: true})
+			case m.S.MP4 != "":
+				items = append(items, redditMedia{url: m.S.MP4})
+			case m.S.U != "":
+				items = append(items, redditMedia{url: m.S.U})
+			case m.S.Gif != "":
+				items = append(items, redditMedia{url: m.S.Gif})
+			}
+			if len(items) >= maxItemsPerLink {
+				break
+			}
+		}
+		return items, nil
+	}
+	for _, v := range []*rVideo{videoOf(p.SecureMedia), videoOf(p.Media)} {
+		if u := videoURL(v); u != "" {
+			return []redditMedia{{url: u, stream: true}}, nil
+		}
+	}
+	dest := firstNonEmpty(p.Dest, p.URL)
+	var preview []redditMedia
+	if p.Preview != nil {
+		if u := videoURL(p.Preview.RVP); u != "" {
+			preview = []redditMedia{{url: u, stream: true}}
+		}
+	}
+	switch {
+	case reRedgifs.MatchString(dest) || reRedgifsI.MatchString(dest):
+		return []redditMedia{{url: dest, stream: true}}, preview
+	case p.PostHint == "image" || strings.HasPrefix(dest, "https://i.redd.it/"):
+		return []redditMedia{{url: dest}}, nil
+	case len(preview) > 0:
+		return preview, nil
+	}
+	if len(p.Crosspost) > 0 {
+		return postMedia(p.Crosspost[0])
+	}
+	return nil, nil
+}
+
+func videoOf(m *struct {
+	RedditVideo *rVideo `json:"reddit_video"`
+}) *rVideo {
+	if m == nil {
+		return nil
+	}
+	return m.RedditVideo
+}
+
+// parsePostJSON reads the post out of Reddit's [post listing, comments] reply.
+func parsePostJSON(body []byte) (rPost, error) {
+	var listings []struct {
+		Data struct {
+			Children []struct {
+				Data rPost `json:"data"`
+			} `json:"children"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &listings); err != nil {
+		return rPost{}, err
+	}
+	if len(listings) == 0 || len(listings[0].Data.Children) == 0 {
+		return rPost{}, errors.New("no post in the reply")
+	}
+	return listings[0].Data.Children[0].Data, nil
+}
+
+// fetchPostJSON asks Reddit for the post as the saved login.
+func fetchPostJSON(ctx context.Context, c *http.Client, canonical, cookieHeader string) (rPost, error) {
+	target := postJSONURL(canonical)
+	if target == "" {
+		return rPost{}, errors.New("not a post address")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return rPost{}, err
+	}
+	req.Header.Set("User-Agent", browserUA)
+	req.Header.Set("Accept", "application/json")
+	if cookieHeader != "" {
+		req.Header.Set("Cookie", cookieHeader)
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return rPost{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return rPost{}, fmt.Errorf("reddit answered HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return rPost{}, err
+	}
+	return parsePostJSON(body)
 }

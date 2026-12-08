@@ -85,3 +85,63 @@ func TestRedditLoginCheck(t *testing.T) {
 		t.Fatalf("header: %q %v", got, err)
 	}
 }
+
+func TestRedditPostJSON(t *testing.T) {
+	gallery := `[{"data":{"children":[{"data":{
+		"gallery_data":{"items":[{"media_id":"b"},{"media_id":"a"},{"media_id":"c"},{"media_id":"gone"}]},
+		"media_metadata":{
+			"a":{"status":"valid","e":"Image","s":{"u":"https://i.redd.it/a.jpg"}},
+			"b":{"status":"valid","e":"AnimatedImage","s":{"gif":"https://i.redd.it/b.gif","mp4":"https://preview.redd.it/b.mp4"}},
+			"c":{"status":"valid","e":"RedditVideo","hlsUrl":"https://v.redd.it/c/HLSPlaylist.m3u8"},
+			"gone":{"status":"failed"}}}}]}},{"data":{"children":[]}}]`
+	p, err := parsePostJSON([]byte(gallery))
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, fb := postMedia(p)
+	want := []redditMedia{{url: "https://preview.redd.it/b.mp4"}, {url: "https://i.redd.it/a.jpg"}, {url: "https://v.redd.it/c/HLSPlaylist.m3u8", stream: true}}
+	if len(items) != 3 || len(fb) != 0 {
+		t.Fatalf("gallery: %+v %+v", items, fb)
+	}
+	for i := range want {
+		if items[i] != want[i] {
+			t.Fatalf("gallery item %d: %+v", i, items[i])
+		}
+	}
+
+	rg := `[{"data":{"children":[{"data":{"url_overridden_by_dest":"https://www.redgifs.com/watch/somegif",
+		"preview":{"reddit_video_preview":{"hls_url":"https://v.redd.it/x/HLSPlaylist.m3u8"}}}}]}}]`
+	p, _ = parsePostJSON([]byte(rg))
+	items, fb = postMedia(p)
+	if len(items) != 1 || !items[0].stream || len(fb) != 1 || fb[0].url != "https://v.redd.it/x/HLSPlaylist.m3u8" {
+		t.Fatalf("redgifs: %+v %+v", items, fb)
+	}
+
+	xp := `[{"data":{"children":[{"data":{"url":"https://www.reddit.com/r/a/comments/1/x/",
+		"crosspost_parent_list":[{"secure_media":{"reddit_video":{"hls_url":"https://v.redd.it/y/HLSPlaylist.m3u8"}}}]}}]}}]`
+	p, _ = parsePostJSON([]byte(xp))
+	if items, _ = postMedia(p); len(items) != 1 || items[0].url != "https://v.redd.it/y/HLSPlaylist.m3u8" {
+		t.Fatalf("crosspost: %+v", items)
+	}
+
+	if got := postJSONURL("https://www.reddit.com/r/a/comments/abc/title/?share_id=x"); got != "https://www.reddit.com/r/a/comments/abc/title.json?raw_json=1" {
+		t.Fatalf("json url: %q", got)
+	}
+	if postJSONURL("https://www.reddit.com/r/a/s/xyz") != "" {
+		t.Fatal("share link taken as a post")
+	}
+	if !reGone.MatchString("[RedGifs] x: Unable to download JSON metadata: HTTP Error 410: Gone") {
+		t.Fatal("410 not recognised")
+	}
+}
+
+func TestProgressFraction(t *testing.T) {
+	m := reProgress.FindStringSubmatch("[HH] 50/NA/NA/3/12")
+	if f, ok := itemFraction(m); !ok || f != 0.25 {
+		t.Fatalf("fragments: %v %v", f, ok)
+	}
+	m = reProgress.FindStringSubmatch("[HH] 50/NA/200.5/NA/NA")
+	if f, ok := itemFraction(m); !ok || f < 0.24 || f > 0.26 {
+		t.Fatalf("estimate: %v %v", f, ok)
+	}
+}

@@ -32,7 +32,8 @@ const maxItemsPerLink = 20
 var errUnsupported = errors.New("the engine found nothing to download here")
 
 var (
-	reProgress = regexp.MustCompile(`\[HH\]\s+(\d+|NA|None)/(\d+|NA|None)/(\d+|NA|None)`)
+	reProgress = regexp.MustCompile(`\[HH\]\s+([\d.]+|NA|None)/([\d.]+|NA|None)/([\d.]+|NA|None)(?:/([\d.]+|NA|None)/([\d.]+|NA|None))?`)
+	reItem     = regexp.MustCompile(`Downloading item (\d+) of (\d+)`)
 	reNoMedia  = regexp.MustCompile(`(?i)unsupported url|no video could be found|there'?s no video|no video formats|no media found|no suitable|unable to extract|no results|does not contain any (video|media)|is not a valid url|no (images|videos?) in this`)
 )
 
@@ -51,9 +52,10 @@ func ytdlpArgs(proxyURL, rawURL string, extra ...string) []string {
 		"--merge-output-format", "mp4",
 		"--max-filesize", strconv.FormatInt(MaxFileBytes, 10),
 		"--socket-timeout", "30", "--retries", "5", "--fragment-retries", "10", "--concurrent-fragments", "4",
+		"--retry-sleep", "http:exp=1:20", "--retry-sleep", "fragment:exp=1:20", // back off when a site says slow down
 		"--no-mtime", "--no-cache-dir",
 		"--write-info-json", "--no-write-playlist-metafiles",
-		"--progress-template", "download:[HH] %(progress.downloaded_bytes)s/%(progress.total_bytes)s/%(progress.total_bytes_estimate)s",
+		"--progress-template", "download:[HH] %(progress.downloaded_bytes)s/%(progress.total_bytes)s/%(progress.total_bytes_estimate)s/%(progress.fragment_index)s/%(progress.fragment_count)s",
 		"-o", "dl/%(playlist_index|1)s-%(id).60B.%(ext)s",
 	}
 	args = append(args, extra...)
@@ -73,15 +75,22 @@ func galleryArgs(proxyURL, rawURL string) []string {
 // runYtDlp downloads a link with yt-dlp into dir/dl and returns its files.
 func (s *Service) runYtDlp(ctx context.Context, bin, dir, rawURL string, progress func(float32), extra ...string) ([]raw, error) {
 	cmd := s.runner.Command(ctx, dir, Env(dir), bin, ytdlpArgs(s.proxy.URL(), rawURL, extra...)...)
+	// A post with several items reports "item N of M"; each item's own
+	// progress is bytes, or fragments when a stream's size is unknown.
+	item, items := 1.0, 1.0
 	err := s.runner.Run(ctx, cmd, func(_, line string) {
-		if m := reProgress.FindStringSubmatch(line); m != nil && progress != nil {
-			done, _ := strconv.ParseFloat(m[1], 64)
-			total, _ := strconv.ParseFloat(m[2], 64)
-			if total == 0 {
-				total, _ = strconv.ParseFloat(m[3], 64)
+		if m := reItem.FindStringSubmatch(line); m != nil {
+			item, _ = strconv.ParseFloat(m[1], 64)
+			items, _ = strconv.ParseFloat(m[2], 64)
+			items = max(items, 1)
+			if progress != nil {
+				progress(float32((item - 1) / items))
 			}
-			if total > 0 {
-				progress(float32(min(done/total, 1)))
+			return
+		}
+		if m := reProgress.FindStringSubmatch(line); m != nil && progress != nil {
+			if f, ok := itemFraction(m); ok {
+				progress(float32((item - 1 + f) / items))
 			}
 		}
 	})
@@ -90,6 +99,11 @@ func (s *Service) runYtDlp(ctx context.Context, bin, dir, rawURL string, progres
 		// --max-downloads makes yt-dlp exit non-zero once it has downloaded
 		// its quota; files on disk mean it worked.
 		if len(files) > 0 && strings.Contains(err.Error(), "max-downloads") {
+			return files, nil
+		}
+		// One bad item in a many-item post keeps the ones that arrived.
+		if len(files) > 0 && items > 1 {
+			s.logger.Info("some items of the link did not download", "got", len(files), "of", int(items), "error", err)
 			return files, nil
 		}
 		if reNoMedia.MatchString(err.Error()) {
@@ -143,6 +157,25 @@ type infoJSON struct {
 	Extractor    string `json:"extractor"`
 }
 
+// itemFraction reads one progress line: bytes when the size is known,
+// otherwise fragments.
+func itemFraction(m []string) (float64, bool) {
+	done, _ := strconv.ParseFloat(m[1], 64)
+	total, _ := strconv.ParseFloat(m[2], 64)
+	if total == 0 {
+		total, _ = strconv.ParseFloat(m[3], 64)
+	}
+	if total > 0 {
+		return min(done/total, 1), true
+	}
+	fi, _ := strconv.ParseFloat(m[4], 64)
+	fc, _ := strconv.ParseFloat(m[5], 64)
+	if fc > 0 {
+		return min(fi/fc, 1), true
+	}
+	return 0, false
+}
+
 // collectYtDlp pairs each media file in dir with its .info.json.
 func collectYtDlp(dir string) []raw {
 	entries, err := os.ReadDir(dir)
@@ -157,7 +190,9 @@ func collectYtDlp(dir string) []raw {
 		}
 		low := strings.ToLower(name)
 		switch {
-		case strings.HasSuffix(low, ".json"), strings.HasSuffix(low, ".part"), strings.HasSuffix(low, ".ytdl"),
+		case strings.Contains(low, ".part"), strings.Contains(low, "-frag"), strings.HasSuffix(low, ".ytdl"):
+			continue // unfinished pieces of a download
+		case strings.HasSuffix(low, ".json"),
 			strings.HasSuffix(low, ".temp"), strings.HasSuffix(low, ".vtt"), strings.HasSuffix(low, ".srt"):
 			continue
 		}

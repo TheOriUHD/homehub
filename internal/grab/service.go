@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -539,9 +540,11 @@ func (s *Service) fetchReddit(ctx context.Context, client *http.Client, link, wo
 	if s.RedditCookies != nil {
 		lines = cookieLines(s.RedditCookies(ctx))
 	}
+	header := cookieHeader(lines)
 	sink.set("resolving", 0, true)
 	progress := func(f float32) { sink.set("downloading", f, false) }
-	post, perr := resolveReddit(ctx, client, link, cookieHeader(lines))
+	post, perr := resolveReddit(ctx, client, link, header)
+	var firstErr error
 	if perr == nil && post.media != "" {
 		files, err := s.runYtDlp(ctx, bin, work, post.media, progress)
 		if err == nil {
@@ -552,13 +555,43 @@ func (s *Service) fetchReddit(ctx context.Context, client *http.Client, link, wo
 			}
 			return files, nil
 		}
-		s.logger.Info("reddit: the post's own media did not download, trying the post", "error", err)
+		s.logger.Info("reddit: the post's own media did not download, reading the post", "error", err)
+		firstErr = err
 		s.clearDir(filepath.Join(work, "dl"))
 	}
 	target := link
 	if perr == nil && post.canonical != "" && isReddit(post.canonical) {
 		target = post.canonical // a share link resolved to the post itself
 	}
+
+	// The post's JSON lists every gallery item and Reddit's own copy of an
+	// external clip. Reddit answers it to a signed-in session.
+	if p, err := fetchPostJSON(ctx, client, target, header); err == nil {
+		items, fallback := postMedia(p)
+		if len(items) > 0 {
+			files, err := s.downloadRedditItems(ctx, bin, client, work, items, sink)
+			if err == nil {
+				return files, nil
+			}
+			s.logger.Info("reddit: the post's media did not download", "error", err)
+			if firstErr == nil {
+				firstErr = err
+			}
+			if len(fallback) > 0 {
+				s.logger.Info("reddit: the linked clip is gone, taking Reddit's soundless copy")
+				if files, ferr := s.downloadRedditItems(ctx, bin, client, work, fallback, sink); ferr == nil {
+					return files, nil
+				}
+			}
+			return nil, redditErr(firstErr)
+		}
+	} else {
+		s.logger.Info("reddit: post json unavailable", "error", err, "login", len(lines) > 0)
+	}
+	if firstErr != nil {
+		return nil, redditErr(firstErr)
+	}
+
 	var extra []string
 	if len(lines) > 0 {
 		p, err := s.writeCookieFile(work, lines)
@@ -580,6 +613,73 @@ func (s *Service) fetchReddit(ctx context.Context, client *http.Client, link, wo
 		return nil, errors.New("This Reddit post has no video or picture HomeHub can download")
 	}
 	return nil, err
+}
+
+// redditErr names the common dead ends in words.
+func redditErr(err error) error {
+	if reGone.MatchString(err.Error()) {
+		return errors.New("The linked clip was deleted where it was hosted, and Reddit kept no copy")
+	}
+	return err
+}
+
+var reGone = regexp.MustCompile(`(?i)http error 410|\b410: gone|http 410|http error 404|http 404`)
+
+// downloadRedditItems fetches the post's items one after another, each in its
+// own directory. Items that fail are skipped; it fails only when none worked.
+func (s *Service) downloadRedditItems(ctx context.Context, bin string, client *http.Client, work string, items []redditMedia, sink *progressSink) ([]raw, error) {
+	n := float32(len(items))
+	var out []raw
+	var firstErr error
+	for i, it := range items {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if i > 0 {
+			time.Sleep(250 * time.Millisecond) // one at a time, gently
+		}
+		dir := filepath.Join(work, "items", fmt.Sprintf("%02d", i+1))
+		for _, d := range []string{filepath.Dir(dir), dir, filepath.Join(dir, "dl")} {
+			if err := s.runner.Prepare(d); err != nil {
+				return nil, err
+			}
+		}
+		base := float32(i)
+		sink.set("downloading", base/n, false)
+		var files []raw
+		var err error
+		if it.stream {
+			files, err = s.runYtDlp(ctx, bin, dir, it.url, func(f float32) { sink.set("downloading", (base+f)/n, false) })
+		} else {
+			var p string
+			p, err = fetchDirect(ctx, client, it.url, filepath.Join(dir, "dl"), func(done, total int64) {
+				if total > 0 {
+					sink.set("downloading", (base+float32(done)/float32(total))/n, false)
+				}
+			})
+			files = []raw{{path: p}}
+		}
+		if err != nil {
+			s.logger.Info("reddit: an item did not download", "item", i+1, "of", len(items), "error", err)
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		for k := range files {
+			if files[k].meta.Platform == "" {
+				files[k].meta.Platform = "Reddit"
+			}
+		}
+		out = append(out, files...)
+	}
+	if len(out) == 0 {
+		if firstErr == nil {
+			firstErr = errUnsupported
+		}
+		return nil, firstErr
+	}
+	return out, nil
 }
 
 func (s *Service) clearDir(dir string) {
