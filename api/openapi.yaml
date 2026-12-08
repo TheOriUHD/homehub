@@ -7709,6 +7709,57 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GrabEngineState" }
+  /grab/reddit-login:
+    get:
+      operationId: getGrabRedditLogin
+      summary: Whether a Reddit login is saved for the downloader
+      tags: [grab]
+      responses:
+        "200":
+          description: The login state (never the cookies)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrabRedditLogin" }
+    put:
+      operationId: putGrabRedditLogin
+      summary: Save a Reddit login (browser cookies) for the downloader
+      description: >
+        Reddit refuses its API to anonymous clients from many servers. With
+        the cookies of a signed-in browser session (a cookies.txt export or a
+        "name=value; name=value" Cookie header; reddit_session is the one that
+        matters) the downloader reads posts as that account. On save the
+        server asks Reddit which account the cookies belong to. Needs
+        configure on settings.
+      tags: [grab]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cookies]
+              properties:
+                cookies: { type: string, maxLength: 65536 }
+      responses:
+        "200":
+          description: Saved, with the result of the check
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrabRedditLogin" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      operationId: deleteGrabRedditLogin
+      summary: Forget the saved Reddit login
+      tags: [grab]
+      responses:
+        "204":
+          description: Forgotten
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /grab/engines/update:
     post:
       operationId: updateGrabEngine
@@ -12971,6 +13022,15 @@ components:
         installed: { type: boolean }
         managed: { type: boolean, description: "Lives in HomeHub's engines directory, so it can be updated from the UI" }
         version: { type: string }
+    GrabRedditLogin:
+      type: object
+      required: [saved, canManage]
+      properties:
+        saved: { type: boolean }
+        canManage: { type: boolean, description: "The caller may save or forget the login" }
+        account: { type: string, nullable: true, description: "The Reddit account name the cookies signed in as at the last check" }
+        checked: { type: string, enum: [ok, signedOut, unknown], description: "ok: Reddit named the account; signedOut: Reddit treated the cookies as logged out; unknown: Reddit did not answer the check" }
+        checkedAt: { type: string, format: date-time, nullable: true }
     GrabEngineState:
       type: object
       required: [engines, ffmpeg, canManage]

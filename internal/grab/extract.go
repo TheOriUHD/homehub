@@ -41,8 +41,8 @@ var (
 // among equals (so a phone needs no re-encode when a compatible stream of the
 // top resolution exists), then bitrate. Audio-only links fall back to the best
 // audio stream.
-func ytdlpArgs(proxyURL, rawURL string) []string {
-	return []string{
+func ytdlpArgs(proxyURL, rawURL string, extra ...string) []string {
+	args := []string{
 		"--ignore-config", "--no-colors", "--newline", "--no-warnings",
 		"--proxy", proxyURL,
 		"--no-playlist", "--playlist-end", strconv.Itoa(maxItemsPerLink), "--max-downloads", strconv.Itoa(maxItemsPerLink),
@@ -55,8 +55,9 @@ func ytdlpArgs(proxyURL, rawURL string) []string {
 		"--write-info-json", "--no-write-playlist-metafiles",
 		"--progress-template", "download:[HH] %(progress.downloaded_bytes)s/%(progress.total_bytes)s/%(progress.total_bytes_estimate)s",
 		"-o", "dl/%(playlist_index|1)s-%(id).60B.%(ext)s",
-		"--", rawURL,
 	}
+	args = append(args, extra...)
+	return append(args, "--", rawURL)
 }
 
 func galleryArgs(proxyURL, rawURL string) []string {
@@ -70,8 +71,8 @@ func galleryArgs(proxyURL, rawURL string) []string {
 }
 
 // runYtDlp downloads a link with yt-dlp into dir/dl and returns its files.
-func (s *Service) runYtDlp(ctx context.Context, bin, dir, rawURL string, progress func(float32)) ([]raw, error) {
-	cmd := s.runner.Command(ctx, dir, Env(dir), bin, ytdlpArgs(s.proxy.URL(), rawURL)...)
+func (s *Service) runYtDlp(ctx context.Context, bin, dir, rawURL string, progress func(float32), extra ...string) ([]raw, error) {
+	cmd := s.runner.Command(ctx, dir, Env(dir), bin, ytdlpArgs(s.proxy.URL(), rawURL, extra...)...)
 	err := s.runner.Run(ctx, cmd, func(_, line string) {
 		if m := reProgress.FindStringSubmatch(line); m != nil && progress != nil {
 			done, _ := strconv.ParseFloat(m[1], 64)
@@ -93,6 +94,9 @@ func (s *Service) runYtDlp(ctx context.Context, bin, dir, rawURL string, progres
 		}
 		if reNoMedia.MatchString(err.Error()) {
 			return nil, errUnsupported
+		}
+		if reRedditBlocked.MatchString(err.Error()) {
+			return nil, errRedditBlocked
 		}
 		return nil, errors.New(Friendly(err.Error()))
 	}
@@ -121,6 +125,9 @@ func (s *Service) runGalleryDl(ctx context.Context, bin, dir, rawURL string) ([]
 	if err != nil {
 		if reNoMedia.MatchString(err.Error()) {
 			return nil, errUnsupported
+		}
+		if reRedditBlocked.MatchString(err.Error()) {
+			return nil, errRedditBlocked
 		}
 		return nil, errors.New(Friendly(err.Error()))
 	}

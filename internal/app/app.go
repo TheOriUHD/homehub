@@ -364,6 +364,10 @@ func Run(ctx context.Context) error {
 		logger.Error("downloader unavailable", "error", err)
 	} else {
 		defer grabSvc.Close()
+		grabSvc.RedditCookies = func(ctx context.Context) string {
+			l, _ := grab.LoadRedditLogin(ctx, v)
+			return l.Cookies
+		}
 		grabSvc.Start(ctx)
 	}
 

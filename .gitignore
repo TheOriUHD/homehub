@@ -27,3 +27,4 @@ companion/**/.gradle/
 /references/
 /.claude/
 *_live_test.go
+*.tsbuildinfo

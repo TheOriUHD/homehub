@@ -50,6 +50,7 @@ import {
   reportShare,
   type SaveFile,
 } from "./share";
+import { RedditLoginLink } from "./reddit-login";
 
 /** A finished file with the link it came from, the unit everything below acts on. */
 type Item = SaveFile & { file: GrabFile; grab: Grab };
@@ -508,6 +509,14 @@ function EngineBanner({ status }: { status: GrabEngineState | undefined }) {
           />
           {t("tools.downloader.engine.update")}
         </button>
+        <RedditLoginLink />
+      </div>
+    );
+  }
+  if (status.canManage) {
+    return (
+      <div className="text-fg-subtle flex flex-wrap items-center gap-2 px-1 text-xs">
+        <RedditLoginLink />
       </div>
     );
   }

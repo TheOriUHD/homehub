@@ -5162,6 +5162,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/grab/reddit-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether a Reddit login is saved for the downloader */
+        get: operations["getGrabRedditLogin"];
+        /**
+         * Save a Reddit login (browser cookies) for the downloader
+         * @description Reddit refuses its API to anonymous clients from many servers. With the cookies of a signed-in browser session (a cookies.txt export or a "name=value; name=value" Cookie header; reddit_session is the one that matters) the downloader reads posts as that account. On save the server asks Reddit which account the cookies belong to. Needs configure on settings.
+         */
+        put: operations["putGrabRedditLogin"];
+        post?: never;
+        /** Forget the saved Reddit login */
+        delete: operations["deleteGrabRedditLogin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/grab/engines/update": {
         parameters: {
             query?: never;
@@ -8773,6 +8795,20 @@ export interface components {
             /** @description Lives in HomeHub's engines directory, so it can be updated from the UI */
             managed: boolean;
             version?: string;
+        };
+        GrabRedditLogin: {
+            saved: boolean;
+            /** @description The caller may save or forget the login */
+            canManage: boolean;
+            /** @description The Reddit account name the cookies signed in as at the last check */
+            account?: string | null;
+            /**
+             * @description ok: Reddit named the account; signedOut: Reddit treated the cookies as logged out; unknown: Reddit did not answer the check
+             * @enum {string}
+             */
+            checked?: "ok" | "signedOut" | "unknown";
+            /** Format: date-time */
+            checkedAt?: string | null;
         };
         GrabEngineState: {
             engines: components["schemas"]["GrabEngine"][];
@@ -19773,6 +19809,73 @@ export interface operations {
                     "application/json": components["schemas"]["GrabEngineState"];
                 };
             };
+        };
+    };
+    getGrabRedditLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The login state (never the cookies) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrabRedditLogin"];
+                };
+            };
+        };
+    };
+    putGrabRedditLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cookies: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved, with the result of the check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrabRedditLogin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteGrabRedditLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     updateGrabEngine: {

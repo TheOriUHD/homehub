@@ -394,3 +394,76 @@ func toAPIGrab(g *store.Grab) Grab {
 	}
 	return out
 }
+
+// redditLoginState reports the saved Reddit login; the account name is shown
+// only to those who may manage it, the cookies never.
+func (s *Server) redditLoginState(ctx context.Context, id *httpctx.Identity) GrabRedditLogin {
+	out := GrabRedditLogin{CanManage: s.can(ctx, id, ResSettings, rbac.LevelConfigure)}
+	l, ok := grab.LoadRedditLogin(ctx, s.vault)
+	out.Saved = ok
+	if !ok || !out.CanManage {
+		return out
+	}
+	if l.Account != "" {
+		a := l.Account
+		out.Account = &a
+	}
+	if l.Checked != "" {
+		c := GrabRedditLoginChecked(l.Checked)
+		out.Checked = &c
+	}
+	if !l.CheckedAt.IsZero() {
+		t := l.CheckedAt
+		out.CheckedAt = &t
+	}
+	return out
+}
+
+func (s *Server) GetGrabRedditLogin(ctx context.Context, _ GetGrabRedditLoginRequestObject) (GetGrabRedditLoginResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	return GetGrabRedditLogin200JSONResponse(s.redditLoginState(ctx, id)), nil
+}
+
+func (s *Server) PutGrabRedditLogin(ctx context.Context, req PutGrabRedditLoginRequestObject) (PutGrabRedditLoginResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	if !s.can(ctx, id, ResSettings, rbac.LevelConfigure) {
+		s.deniedAudit(ctx, id, "grab.reddit.save", ResSettings)
+		return PutGrabRedditLogin403JSONResponse{ForbiddenJSONResponse(errBody("forbidden", "you may not change the Reddit login"))}, nil
+	}
+	if req.Body == nil {
+		return PutGrabRedditLogin400JSONResponse{BadRequestJSONResponse(errBody("invalid_body", "cookies are required"))}, nil
+	}
+	cookies, err := grab.NormalizeRedditCookies(req.Body.Cookies)
+	if err != nil {
+		return PutGrabRedditLogin400JSONResponse{BadRequestJSONResponse(errBody("no_cookies", err.Error()))}, nil
+	}
+	account, checked := grab.CheckRedditLogin(ctx, cookies)
+	l := grab.RedditLogin{Cookies: cookies, Account: account, Checked: checked, CheckedAt: time.Now().UTC()}
+	if err := grab.SaveRedditLogin(ctx, s.vault, l); err != nil {
+		return nil, err
+	}
+	s.audit.Log(ctx, actorFor(id), "grab.reddit.save", ResSettings, "success", map[string]any{"checked": checked})
+	return PutGrabRedditLogin200JSONResponse(s.redditLoginState(ctx, id)), nil
+}
+
+func (s *Server) DeleteGrabRedditLogin(ctx context.Context, _ DeleteGrabRedditLoginRequestObject) (DeleteGrabRedditLoginResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	if !s.can(ctx, id, ResSettings, rbac.LevelConfigure) {
+		s.deniedAudit(ctx, id, "grab.reddit.forget", ResSettings)
+		return DeleteGrabRedditLogin403JSONResponse{ForbiddenJSONResponse(errBody("forbidden", "you may not change the Reddit login"))}, nil
+	}
+	if err := grab.ForgetRedditLogin(ctx, s.vault); err != nil {
+		return nil, err
+	}
+	s.audit.Log(ctx, actorFor(id), "grab.reddit.forget", ResSettings, "success", nil)
+	return DeleteGrabRedditLogin204Response{}, nil
+}

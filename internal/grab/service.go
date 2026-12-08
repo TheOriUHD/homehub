@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,6 +50,8 @@ type Service struct {
 	publish  PublishFunc
 	queue    chan uuid.UUID
 	startOne sync.Once
+	// RedditCookies returns the saved Reddit login, if any (set before Start).
+	RedditCookies RedditCookiesFunc
 }
 
 // NewService builds the service and starts the guarded proxy. Call Start to
@@ -472,6 +475,10 @@ func (s *Service) fetch(ctx context.Context, link, work string, sink *progressSi
 		}
 	}
 
+	if isReddit(link) {
+		return s.fetchReddit(ctx, client, link, work, sink)
+	}
+
 	var lastErr error = errUnsupported
 	if bin, err := s.engines.Exec(ctx, EngineYtDlp); err == nil {
 		sink.set("resolving", 0, true)
@@ -519,6 +526,60 @@ func (s *Service) fetch(ctx context.Context, link, work string, sink *progressSi
 		}
 	}
 	return nil, lastErr
+}
+
+// fetchReddit downloads a Reddit post: the media its page names (RedGifs or
+// Reddit's stream with audio), else yt-dlp on the post, with the saved login.
+func (s *Service) fetchReddit(ctx context.Context, client *http.Client, link, work string, sink *progressSink) ([]raw, error) {
+	bin, err := s.engines.Exec(ctx, EngineYtDlp)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	if s.RedditCookies != nil {
+		lines = cookieLines(s.RedditCookies(ctx))
+	}
+	sink.set("resolving", 0, true)
+	progress := func(f float32) { sink.set("downloading", f, false) }
+	post, perr := resolveReddit(ctx, client, link, cookieHeader(lines))
+	if perr == nil && post.media != "" {
+		files, err := s.runYtDlp(ctx, bin, work, post.media, progress)
+		if err == nil {
+			for i := range files {
+				if files[i].meta.Platform == "" {
+					files[i].meta.Platform = post.platform
+				}
+			}
+			return files, nil
+		}
+		s.logger.Info("reddit: the post's own media did not download, trying the post", "error", err)
+		s.clearDir(filepath.Join(work, "dl"))
+	}
+	target := link
+	if perr == nil && post.canonical != "" && isReddit(post.canonical) {
+		target = post.canonical // a share link resolved to the post itself
+	}
+	var extra []string
+	if len(lines) > 0 {
+		p, err := s.writeCookieFile(work, lines)
+		if err != nil {
+			return nil, err
+		}
+		defer os.Remove(p)
+		extra = []string{"--cookies", p}
+	}
+	files, err := s.runYtDlp(ctx, bin, work, target, progress, extra...)
+	switch {
+	case err == nil:
+		return files, nil
+	case errors.Is(err, errRedditBlocked) && len(lines) > 0:
+		return nil, errors.New("Reddit refused the saved login. The cookies may have expired, save fresh ones in the downloader")
+	case errors.Is(err, errRedditBlocked):
+		return nil, errors.New("Reddit blocks anonymous downloads from this server. Save a Reddit login in the downloader to fetch this post")
+	case errors.Is(err, errUnsupported):
+		return nil, errors.New("This Reddit post has no video or picture HomeHub can download")
+	}
+	return nil, err
 }
 
 func (s *Service) clearDir(dir string) {

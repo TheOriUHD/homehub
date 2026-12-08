@@ -3744,7 +3744,29 @@
         "updateHint": "Eine Seite geht nicht mehr? Ein Update von yt-dlp behebt das meist."
       },
       "zipFailed": "ZIP konnte nicht erstellt werden",
-      "allPartsDone": "Alle {{count}} Teile erledigt"
+      "allPartsDone": "Alle {{count}} Teile erledigt",
+      "reddit": {
+        "link": "Reddit-Anmeldung",
+        "linkSaved": "Reddit-Anmeldung gespeichert",
+        "linkAs": "Reddit: u/{{account}}",
+        "title": "Reddit-Anmeldung",
+        "body": "Reddit sperrt anonyme Downloads von vielen Servern. Mit den Cookies eines angemeldeten Browsers klappt es.",
+        "statusNone": "Keine Reddit-Anmeldung gespeichert. Öffentliche Beiträge werden trotzdem ohne versucht.",
+        "statusOk": "Angemeldet als u/{{account}}.",
+        "statusSignedOut": "Reddit hat die gespeicherten Cookies als abgemeldet behandelt. Füge neue ein.",
+        "statusUnknown": "Eine Anmeldung ist gespeichert. Reddit hat nicht gesagt, zu welchem Konto sie gehört.",
+        "cookies": "Cookies",
+        "cookiesHint": "Ein cookies.txt-Export oder der Cookie-Header von reddit.com. Verschlüsselt, nie wieder angezeigt.",
+        "save": "Anmeldung speichern",
+        "savedAs": "Reddit-Anmeldung gespeichert (u/{{account}})",
+        "savedUnchecked": "Reddit-Anmeldung gespeichert. Reddit hat das Konto noch nicht bestätigt.",
+        "savedSignedOut": "Gespeichert, aber Reddit behandelt diese Cookies als abgemeldet",
+        "noCookies": "In diesem Text wurden keine Reddit-Cookies gefunden",
+        "forget": "Anmeldung vergessen",
+        "forgetTitle": "Reddit-Anmeldung vergessen?",
+        "forgetBody": "Downloads lesen Reddit dann wieder ohne Konto.",
+        "forgotten": "Reddit-Anmeldung vergessen"
+      }
     },
     "workbench": {
       "allUtilities": "Alle Werkzeuge"

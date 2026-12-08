@@ -3744,7 +3744,29 @@
         "updateHint": "A site stopped working? Updating yt-dlp usually fixes it."
       },
       "zipFailed": "Could not make the ZIP",
-      "allPartsDone": "All {{count}} parts done"
+      "allPartsDone": "All {{count}} parts done",
+      "reddit": {
+        "link": "Reddit login",
+        "linkSaved": "Reddit login saved",
+        "linkAs": "Reddit: u/{{account}}",
+        "title": "Reddit login",
+        "body": "Reddit blocks anonymous downloads from many servers. With a signed-in browser's cookies it works.",
+        "statusNone": "No Reddit login is saved. Public posts are still tried without one.",
+        "statusOk": "Signed in as u/{{account}}.",
+        "statusSignedOut": "Reddit treated the saved cookies as signed out. Paste fresh ones.",
+        "statusUnknown": "A login is saved. Reddit did not say which account it belongs to.",
+        "cookies": "Cookies",
+        "cookiesHint": "A cookies.txt export or the Cookie header from reddit.com. Kept sealed, never shown again.",
+        "save": "Save login",
+        "savedAs": "Reddit login saved (u/{{account}})",
+        "savedUnchecked": "Reddit login saved. Reddit did not confirm the account yet.",
+        "savedSignedOut": "Saved, but Reddit treated these cookies as signed out",
+        "noCookies": "No Reddit cookies found in that text",
+        "forget": "Forget login",
+        "forgetTitle": "Forget the Reddit login?",
+        "forgetBody": "Downloads go back to reading Reddit without an account.",
+        "forgotten": "Reddit login forgotten"
+      }
     },
     "workbench": {
       "allUtilities": "All utilities"
