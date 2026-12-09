@@ -2,6 +2,7 @@ package aperture
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"sort"
@@ -80,6 +81,32 @@ type Camera struct {
 	RecordHeight int    `json:"recordHeight"`
 	RecordFps    int    `json:"recordFps"`
 	Vendor       string `json:"vendor"`
+	// Host is the camera's address, cut out of its RTSP link at decode; the
+	// link itself (with the camera's password) is never kept.
+	Host string `json:"-"`
+}
+
+// UnmarshalJSON decodes the whitelist and keeps only the host of rtspMainUrl.
+func (c *Camera) UnmarshalJSON(b []byte) error {
+	type plain Camera
+	var v struct {
+		plain
+		RTSP string `json:"rtspMainUrl"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*c = Camera(v.plain)
+	c.Host = rtspHost(v.RTSP)
+	return nil
+}
+
+func rtspHost(link string) string {
+	u, err := url.Parse(link)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Hostname()
 }
 
 type versionResponse struct {

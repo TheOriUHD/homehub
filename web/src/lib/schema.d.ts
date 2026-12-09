@@ -2167,7 +2167,7 @@ export interface paths {
         put?: never;
         /**
          * Open an interactive terminal to this host
-         * @description Requires control on the host. Audited.
+         * @description Requires the shell level (configure) on SSH hosts or on this host. Audited.
          */
         post: operations["openSSHHostTerminal"];
         delete?: never;
@@ -9203,6 +9203,8 @@ export interface components {
             recordFps?: number;
             /** @description Vendor marking in Aperture, empty when unmarked. */
             vendor?: string;
+            /** @description The camera's own address (IP or hostname), taken from its stream link in Aperture; never the link itself, which carries the camera's password. Absent when Aperture has no link. Aperture reports no MAC address or firmware version. */
+            host?: string;
             motionDetection?: boolean;
             audioDetection?: boolean;
             retentionDays?: number;

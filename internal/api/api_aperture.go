@@ -94,6 +94,7 @@ func (s *Server) ApertureOverview(ctx context.Context, req ApertureOverviewReque
 			RecordHeight:    ptr(cam.RecordHeight),
 			RecordFps:       ptr(cam.RecordFps),
 			Vendor:          ptr(cam.Vendor),
+			Host:            strPtr(cam.Host),
 			MotionDetection: ptr(cam.MotionDetection),
 			AudioDetection:  ptr(cam.AudioDetection),
 			RetentionDays:   ptr(cam.RetentionDays),
