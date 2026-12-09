@@ -47,7 +47,7 @@ type Server struct {
 	pstart  int
 
 	quorate   bool
-	offline   map[string]bool // node names /cluster/status reports offline
+	offline   map[string]bool   // node names /cluster/status reports offline
 	failTasks map[string]string // task type -> exit status of the next such task
 	repl      []*replicationJob
 }

@@ -11932,7 +11932,7 @@ components:
     IntegrationField:
       type: object
       x-go-type: integration.Field
-      x-go-type-import: { path: homehub/internal/integration }
+      x-go-type-import: { path: github.com/TheOriUHD/homehub/internal/integration }
       required: [key, kind, label, labelDe, secret, required]
       properties:
         key: { type: string }
