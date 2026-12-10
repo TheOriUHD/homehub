@@ -4572,6 +4572,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready-made sets of series for History
+         * @description One-click comparisons built from the caller's live series: a starter (CPU, memory used, a temperature) and per system sets such as Proxmox load, container CPU, network throughput, disk temperatures. Only series the caller may view and that recorded in the last day.
+         */
+        get: operations["listMetricPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/alerts": {
         parameters: {
             query?: never;
@@ -7947,6 +7967,40 @@ export interface components {
              * @description Newest recorded point, across raw samples and rollups. A series that stopped recording — a removed container, an entity that went quiet — keeps its row while its integration exists; absent means it never recorded anything.
              */
             lastSeen?: string | null;
+            /**
+             * Format: uuid
+             * @description The integration the series belongs to
+             */
+            systemId?: string;
+            /** @description That integration's display name */
+            systemName?: string;
+            /** @description Human name of the item inside the system (VM, container, camera, sensor, port, disk, server); absent for a series of the system itself. Taken from the system's own item list, else from the resource path. */
+            itemName?: string | null;
+            /** @description node, vm, container, camera, sensor, interface, disk, host, server, or the system's own kind word; absent for the system itself. */
+            itemKind?: string;
+            /** @description English label of the metric, e.g. CPU, Memory used, Temperature */
+            metricLabel?: string;
+            /**
+             * @description What the values are, for axis formatting: fraction is 0..1 (show as percent), percent is 0..100, bytes are bytes (unit may say MB/MiB/GB for scaled values), bitrate is bits per second, rate is per minute or per second, temperature follows unit.
+             * @enum {string}
+             */
+            kind?: "fraction" | "percent" | "bytes" | "bitrate" | "rate" | "temperature" | "duration" | "count" | "bool" | "power" | "energy" | "other";
+        };
+        MetricPreset: {
+            /** @description Stable while the systems stay the same */
+            id: string;
+            /** @description What kind of set it is, for translating the label: starter, nodeCpu, nodeMemory, guestCpu, containerCpu, containerMemory, throughput, temperatures, diskTemperatures, players, tickRate, cameraStorage, dnsQueries, switchHealth. */
+            key: string;
+            /** @description English, e.g. Proxmox load */
+            label: string;
+            /** @description The system the preset is about; absent for the starter */
+            systemName?: string;
+            /** @description The one-click starter for an empty chart */
+            starter?: boolean;
+            series: {
+                resource: string;
+                metric: string;
+            }[];
         };
         AlertRule: {
             /** Format: uuid */
@@ -18520,6 +18574,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetricSeriesInfo"][];
+                };
+            };
+        };
+    };
+    listMetricPresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Presets, the starter first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricPreset"][];
                 };
             };
         };

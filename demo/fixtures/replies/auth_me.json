@@ -17,14 +17,14 @@
   ],
   "signalsHidden": false,
   "user": {
-    "createdAt": "2026-12-10T15:07:29.866803+01:00",
+    "createdAt": "2026-12-10T17:01:38.532406+01:00",
     "displayName": "Demo",
     "hideSignals": false,
-    "id": "4259b200-0246-43a9-8417-97fd7c6e71ee",
+    "id": "a45b0427-1c30-4d14-8e48-573a842c57ad",
     "mustChangePassword": false,
     "passkeyCount": 0,
     "roleIds": [
-      "8a4e5560-828b-4c2f-9368-906da6c55471"
+      "99591c07-82b6-4afc-8dac-677974823045"
     ],
     "status": "active",
     "totpEnabled": false,

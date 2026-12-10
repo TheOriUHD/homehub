@@ -76,6 +76,7 @@ type Server struct {
 	hub          *ws.Hub
 	vault        *vault.Vault
 	integrations *integration.Manager
+	names        itemNames
 	// digest bookkeeping: the last schedule check between minute ticks.
 	digestMu        sync.Mutex
 	digestLastCheck time.Time

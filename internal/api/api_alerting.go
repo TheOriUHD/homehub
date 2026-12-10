@@ -23,22 +23,9 @@ const ResNotifications = "system/notifications"
 // ---- series catalog --------------------------------------------------------
 
 func (s *Server) ListMetricSeries(ctx context.Context, _ ListMetricSeriesRequestObject) (ListMetricSeriesResponseObject, error) {
-	id := httpctx.IdentityFrom(ctx)
-	if id == nil {
-		return nil, ErrUnauthenticated
-	}
-	series, err := s.store.ListMetricSeries(ctx)
+	out, err := s.visibleSeries(ctx)
 	if err != nil {
 		return nil, err
-	}
-	out := []MetricSeriesInfo{}
-	for _, info := range series {
-		if !s.can(ctx, id, info.Resource, rbac.LevelView) {
-			continue
-		}
-		entry := MetricSeriesInfo{Resource: info.Resource, Metric: info.Metric, Unit: info.Unit}
-		entry.LastSeen = info.LastSeen
-		out = append(out, entry)
 	}
 	return ListMetricSeries200JSONResponse(out), nil
 }

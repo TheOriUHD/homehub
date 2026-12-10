@@ -1,0 +1,122 @@
+[
+  {
+    "id": "starter",
+    "key": "starter",
+    "label": "CPU, memory and temperature",
+    "series": [
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/node/pve1"
+      },
+      {
+        "metric": "mem_used",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/node/pve1"
+      },
+      {
+        "metric": "temperature",
+        "resource": "truenas/473fd61f-8893-4b01-b948-58cf3cab9251/disk/nvme0n1"
+      }
+    ],
+    "starter": true
+  },
+  {
+    "id": "cameraStorage:db389068-ea19-4792-8707-1e695f5d1c09",
+    "key": "cameraStorage",
+    "label": "Camera storage",
+    "series": [
+      {
+        "metric": "storage_bytes",
+        "resource": "aperture/db389068-ea19-4792-8707-1e695f5d1c09/camera/b2a26f0042e85ef0685168eab03f4283"
+      },
+      {
+        "metric": "storage_bytes",
+        "resource": "aperture/db389068-ea19-4792-8707-1e695f5d1c09/camera/4dc6bf3f3699967fcfd2abc16cfee84c"
+      },
+      {
+        "metric": "storage_bytes",
+        "resource": "aperture/db389068-ea19-4792-8707-1e695f5d1c09/camera/03274ba04e9b42c6755e4376ddd17caa"
+      },
+      {
+        "metric": "storage_bytes",
+        "resource": "aperture/db389068-ea19-4792-8707-1e695f5d1c09/camera/e9f1fc8e89ca92e22a653c3bb540ea67"
+      }
+    ],
+    "systemName": "Cameras"
+  },
+  {
+    "id": "players:5f7a9184-a4ae-4ad9-b971-233378562383",
+    "key": "players",
+    "label": "Players online",
+    "series": [
+      {
+        "metric": "players",
+        "resource": "amp/5f7a9184-a4ae-4ad9-b971-233378562383/instance/5f4c88a1-aaaa-4bbb-8ccc-00000010bb70"
+      }
+    ],
+    "systemName": "Game servers"
+  },
+  {
+    "id": "nodeCpu:031ae144-9a39-4643-9eb9-649a6803af7d",
+    "key": "nodeCpu",
+    "label": "Node CPU",
+    "series": [
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/node/pve1"
+      },
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/node/pve2"
+      }
+    ],
+    "systemName": "Proxmox"
+  },
+  {
+    "id": "nodeMemory:031ae144-9a39-4643-9eb9-649a6803af7d",
+    "key": "nodeMemory",
+    "label": "Node memory",
+    "series": [
+      {
+        "metric": "mem_used",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/node/pve1"
+      },
+      {
+        "metric": "mem_used",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/node/pve2"
+      }
+    ],
+    "systemName": "Proxmox"
+  },
+  {
+    "id": "guestCpu:031ae144-9a39-4643-9eb9-649a6803af7d",
+    "key": "guestCpu",
+    "label": "VM and container CPU",
+    "series": [
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guest/102"
+      },
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guest/103"
+      },
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guest/104"
+      },
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guest/202"
+      },
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guest/201"
+      },
+      {
+        "metric": "cpu",
+        "resource": "proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guest/200"
+      }
+    ],
+    "systemName": "Proxmox"
+  }
+]

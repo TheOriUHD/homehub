@@ -1,14 +1,14 @@
 {
   "appName": "HomeHub",
-  "generatedAt": "2026-12-10T15:07:38.227400685+01:00",
+  "generatedAt": "2026-12-10T17:01:46.991004521+01:00",
   "items": [
     {
       "tile": {
         "detail": "online",
         "icon": "server",
-        "key": "integration:97d25f86-deba-414d-993d-65ccbd6c41b4",
+        "key": "integration:031ae144-9a39-4643-9eb9-649a6803af7d",
         "kind": "Proxmox VE",
-        "modulePath": "/pve/97d25f86-deba-414d-993d-65ccbd6c41b4",
+        "modulePath": "/pve/031ae144-9a39-4643-9eb9-649a6803af7d",
         "stats": [
           {
             "key": "cpu",
@@ -42,9 +42,9 @@
       "tile": {
         "detail": "degraded",
         "icon": "cctv",
-        "key": "integration:cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+        "key": "integration:db389068-ea19-4792-8707-1e695f5d1c09",
         "kind": "Aperture",
-        "modulePath": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+        "modulePath": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09",
         "stats": [
           {
             "key": "recording",
@@ -55,7 +55,7 @@
           {
             "key": "bitrate",
             "unit": "bps",
-            "value": 5728480
+            "value": 6214117
           },
           {
             "key": "storage",
@@ -72,9 +72,9 @@
       "tile": {
         "detail": "online",
         "icon": "hard-drive",
-        "key": "integration:28c9c59a-9bdc-468d-b4a8-5ff9029a694c",
+        "key": "integration:473fd61f-8893-4b01-b948-58cf3cab9251",
         "kind": "TrueNAS",
-        "modulePath": "/truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c",
+        "modulePath": "/truenas/473fd61f-8893-4b01-b948-58cf3cab9251",
         "status": "up",
         "title": "TrueNAS"
       },
@@ -84,9 +84,9 @@
       "tile": {
         "detail": "online",
         "icon": "gamepad-2",
-        "key": "integration:79242fa2-a039-4817-bd7b-a14d6fb5973b",
+        "key": "integration:5f7a9184-a4ae-4ad9-b971-233378562383",
         "kind": "AMP",
-        "modulePath": "/amp/79242fa2-a039-4817-bd7b-a14d6fb5973b",
+        "modulePath": "/amp/5f7a9184-a4ae-4ad9-b971-233378562383",
         "status": "up",
         "title": "Game servers"
       },
@@ -96,9 +96,9 @@
       "tile": {
         "detail": "online",
         "icon": "network",
-        "key": "integration:fa364305-8323-4d61-80dd-ea0876a5fe5b",
+        "key": "integration:8d33ccbd-113e-425f-8d6b-ffa2f8d8c732",
         "kind": "Tailscale",
-        "modulePath": "/ts/fa364305-8323-4d61-80dd-ea0876a5fe5b",
+        "modulePath": "/ts/8d33ccbd-113e-425f-8d6b-ffa2f8d8c732",
         "stats": [
           {
             "key": "devices",

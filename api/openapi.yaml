@@ -6830,6 +6830,25 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/MetricSeriesInfo" }
 
+  /metrics/presets:
+    get:
+      operationId: listMetricPresets
+      summary: Ready-made sets of series for History
+      description: >-
+        One-click comparisons built from the caller's live series: a starter
+        (CPU, memory used, a temperature) and per system sets such as
+        Proxmox load, container CPU, network throughput, disk temperatures.
+        Only series the caller may view and that recorded in the last day.
+      tags: [metrics]
+      responses:
+        "200":
+          description: Presets, the starter first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MetricPreset" }
+
   /alerts:
     get:
       operationId: listAlertRules
@@ -11887,6 +11906,56 @@ components:
             stopped recording — a removed container, an entity that went quiet —
             keeps its row while its integration exists; absent means it never
             recorded anything.
+        systemId: { type: string, format: uuid, description: "The integration the series belongs to" }
+        systemName: { type: string, description: "That integration's display name" }
+        itemName:
+          type: string
+          nullable: true
+          description: >-
+            Human name of the item inside the system (VM, container, camera,
+            sensor, port, disk, server); absent for a series of the system
+            itself. Taken from the system's own item list, else from the
+            resource path.
+        itemKind:
+          type: string
+          description: >-
+            node, vm, container, camera, sensor, interface, disk, host,
+            server, or the system's own kind word; absent for the system
+            itself.
+        metricLabel: { type: string, description: "English label of the metric, e.g. CPU, Memory used, Temperature" }
+        kind:
+          type: string
+          enum: [fraction, percent, bytes, bitrate, rate, temperature, duration, count, bool, power, energy, other]
+          description: >-
+            What the values are, for axis formatting: fraction is 0..1
+            (show as percent), percent is 0..100, bytes are bytes (unit may
+            say MB/MiB/GB for scaled values), bitrate is bits per second,
+            rate is per minute or per second, temperature follows unit.
+
+    MetricPreset:
+      type: object
+      required: [id, key, label, series]
+      properties:
+        id: { type: string, description: "Stable while the systems stay the same" }
+        key:
+          type: string
+          description: >-
+            What kind of set it is, for translating the label: starter,
+            nodeCpu, nodeMemory, guestCpu, containerCpu, containerMemory,
+            throughput, temperatures, diskTemperatures, players, tickRate,
+            cameraStorage, dnsQueries, switchHealth.
+        label: { type: string, description: "English, e.g. Proxmox load" }
+        systemName: { type: string, description: "The system the preset is about; absent for the starter" }
+        starter: { type: boolean, description: "The one-click starter for an empty chart" }
+        series:
+          type: array
+          maxItems: 6
+          items:
+            type: object
+            required: [resource, metric]
+            properties:
+              resource: { type: string }
+              metric: { type: string }
 
     AlertRule:
       type: object

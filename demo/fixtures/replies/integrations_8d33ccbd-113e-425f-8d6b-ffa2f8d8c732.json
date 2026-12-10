@@ -1,0 +1,14 @@
+{
+  "config": {
+    "baseUrl": "http://127.0.0.1:44927",
+    "tailnet": "example.com"
+  },
+  "createdAt": "2026-12-10T17:01:38.535242+01:00",
+  "enabled": true,
+  "id": "8d33ccbd-113e-425f-8d6b-ffa2f8d8c732",
+  "name": "Tailscale",
+  "status": "connected",
+  "statusChangedAt": "2026-12-10T17:01:38.537136+01:00",
+  "statusMessage": "",
+  "type": "tailscale"
+}

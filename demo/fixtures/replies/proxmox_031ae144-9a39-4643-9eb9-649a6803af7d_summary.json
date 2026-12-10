@@ -2,20 +2,20 @@
   "clusterName": "homelab",
   "nodes": [
     {
-      "cpu": 0.12767254,
+      "cpu": 0.07398064,
       "maxCpu": 8,
       "maxMemBytes": 34359738368,
-      "memBytes": 11014048436,
+      "memBytes": 16414226845,
       "name": "pve1",
       "pveVersion": "pve-manager/8.4.1",
       "status": "online",
       "uptimeSeconds": 1814408
     },
     {
-      "cpu": 0.13476405,
+      "cpu": 0.025178548,
       "maxCpu": 16,
       "maxMemBytes": 68719476736,
-      "memBytes": 28036469175,
+      "memBytes": 29154685965,
       "name": "pve2",
       "pveVersion": "pve-manager/8.4.1",
       "status": "online",

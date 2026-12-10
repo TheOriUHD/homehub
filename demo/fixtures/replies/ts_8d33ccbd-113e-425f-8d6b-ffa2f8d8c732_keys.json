@@ -1,9 +1,9 @@
 [
   {
-    "created": "2026-10-11T14:07:29Z",
+    "created": "2026-10-11T16:01:38Z",
     "description": "NAS bootstrap",
     "ephemeral": false,
-    "expires": "2027-01-09T14:07:29Z",
+    "expires": "2027-01-09T16:01:38Z",
     "id": "k1234567CNTRL",
     "invalid": false,
     "preauthorized": false,
@@ -11,10 +11,10 @@
     "tags": []
   },
   {
-    "created": "2026-09-21T14:07:29Z",
+    "created": "2026-09-21T16:01:38Z",
     "description": "homehub",
     "ephemeral": false,
-    "expires": "2026-12-20T14:07:29Z",
+    "expires": "2026-12-20T16:01:38Z",
     "id": "kHOMEHUBSIM1",
     "invalid": false,
     "preauthorized": false,

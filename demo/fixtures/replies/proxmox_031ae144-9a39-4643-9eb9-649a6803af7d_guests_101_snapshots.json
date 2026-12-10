@@ -2,7 +2,7 @@
   {
     "description": "before nginx 1.26",
     "name": "pre-upgrade",
-    "snaptime": "2026-12-07T15:07:29+01:00",
+    "snaptime": "2026-12-07T17:01:38+01:00",
     "vmstate": false
   }
 ]

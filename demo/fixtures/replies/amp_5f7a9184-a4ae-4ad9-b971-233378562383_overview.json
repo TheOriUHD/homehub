@@ -7,13 +7,13 @@
       "instanceId": "5f4c88a1-aaaa-4bbb-8ccc-00000000ad50",
       "instances": [
         {
-          "cpuPercent": 1.3,
+          "cpuPercent": 1,
           "diskUsageMb": 2048,
           "friendlyName": "Controller",
           "id": "5f4c88a1-aaaa-4bbb-8ccc-00000000ad50",
           "ip": "127.0.0.1",
           "memMaxMb": 4096,
-          "memUsedMb": 1203,
+          "memUsedMb": 1109,
           "module": "ADS",
           "moduleName": "Application Deployment Server",
           "name": "ADS01",
@@ -23,7 +23,7 @@
           "suspended": false
         },
         {
-          "cpuPercent": 6.1,
+          "cpuPercent": 4.2,
           "description": "Velocity lobby server",
           "diskUsageMb": 2048,
           "friendlyName": "Lobby",
@@ -31,7 +31,7 @@
           "ip": "127.0.0.1",
           "maxPlayers": 20,
           "memMaxMb": 4096,
-          "memUsedMb": 1203,
+          "memUsedMb": 1109,
           "module": "Minecraft",
           "moduleName": "Minecraft",
           "name": "Lobby01",

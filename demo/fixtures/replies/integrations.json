@@ -1,70 +1,70 @@
 [
   {
     "config": {
-      "baseUrl": "http://127.0.0.1:38105"
+      "baseUrl": "http://127.0.0.1:39249"
     },
-    "createdAt": "2026-12-10T15:07:29.868953+01:00",
+    "createdAt": "2026-12-10T17:01:38.534529+01:00",
     "enabled": true,
-    "id": "cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+    "id": "db389068-ea19-4792-8707-1e695f5d1c09",
     "name": "Cameras",
     "status": "degraded",
-    "statusChangedAt": "2026-12-10T15:07:29.872061+01:00",
+    "statusChangedAt": "2026-12-10T17:01:38.537234+01:00",
     "statusMessage": "1 camera is not recording",
     "type": "aperture"
   },
   {
     "config": {
-      "host": "http://127.0.0.1:39341",
+      "host": "http://127.0.0.1:37713",
       "username": "admin"
     },
-    "createdAt": "2026-12-10T15:07:29.869537+01:00",
+    "createdAt": "2026-12-10T17:01:38.535009+01:00",
     "enabled": true,
-    "id": "79242fa2-a039-4817-bd7b-a14d6fb5973b",
+    "id": "5f7a9184-a4ae-4ad9-b971-233378562383",
     "name": "Game servers",
     "status": "connected",
-    "statusChangedAt": "2026-12-10T15:07:29.873553+01:00",
+    "statusChangedAt": "2026-12-10T17:01:38.537932+01:00",
     "statusMessage": "",
     "type": "amp"
   },
   {
     "config": {
-      "host": "http://127.0.0.1:43221",
+      "host": "http://127.0.0.1:36629",
       "tokenId": "root@pam!homehub"
     },
-    "createdAt": "2026-12-10T15:07:29.86844+01:00",
+    "createdAt": "2026-12-10T17:01:38.533988+01:00",
     "enabled": true,
-    "id": "97d25f86-deba-414d-993d-65ccbd6c41b4",
+    "id": "031ae144-9a39-4643-9eb9-649a6803af7d",
     "name": "Proxmox",
     "status": "connected",
-    "statusChangedAt": "2026-12-10T15:07:29.872099+01:00",
+    "statusChangedAt": "2026-12-10T17:01:38.53775+01:00",
     "statusMessage": "",
     "type": "proxmox"
   },
   {
     "config": {
-      "baseUrl": "http://127.0.0.1:36863",
+      "baseUrl": "http://127.0.0.1:44927",
       "tailnet": "example.com"
     },
-    "createdAt": "2026-12-10T15:07:29.86981+01:00",
+    "createdAt": "2026-12-10T17:01:38.535242+01:00",
     "enabled": true,
-    "id": "fa364305-8323-4d61-80dd-ea0876a5fe5b",
+    "id": "8d33ccbd-113e-425f-8d6b-ffa2f8d8c732",
     "name": "Tailscale",
     "status": "connected",
-    "statusChangedAt": "2026-12-10T15:07:29.872164+01:00",
+    "statusChangedAt": "2026-12-10T17:01:38.537136+01:00",
     "statusMessage": "",
     "type": "tailscale"
   },
   {
     "config": {
-      "host": "http://127.0.0.1:33823",
+      "host": "http://127.0.0.1:39161",
       "username": "simuser"
     },
-    "createdAt": "2026-12-10T15:07:29.869244+01:00",
+    "createdAt": "2026-12-10T17:01:38.534777+01:00",
     "enabled": true,
-    "id": "28c9c59a-9bdc-468d-b4a8-5ff9029a694c",
+    "id": "473fd61f-8893-4b01-b948-58cf3cab9251",
     "name": "TrueNAS",
     "status": "connected",
-    "statusChangedAt": "2026-12-10T15:07:29.872609+01:00",
+    "statusChangedAt": "2026-12-10T17:01:38.53759+01:00",
     "statusMessage": "",
     "type": "truenas"
   }

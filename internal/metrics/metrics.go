@@ -105,16 +105,35 @@ func (s *Service) Query(ctx context.Context, resource, metric string, from, to t
 	}
 	span := to.Sub(from)
 	var rows []store.MetricPoint
+	var bucket time.Duration
 	switch {
 	case span <= 6*time.Hour:
 		rows, err = s.store.QueryMetricRaw(ctx, seriesID, from, to)
 	case span <= 4*24*time.Hour:
+		bucket = 5 * time.Minute
 		rows, err = s.store.QueryMetricRollup(ctx, seriesID, "5m", from, to)
 	default:
+		bucket = time.Hour
 		rows, err = s.store.QueryMetricRollup(ctx, seriesID, "1h", from, to)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if bucket > 0 {
+		// Rollups cover completed windows only: the newest stretch (and
+		// everything on a fresh install) is still raw. Bucket it here so the
+		// chart reaches now.
+		tailFrom := from
+		if len(rows) > 0 {
+			tailFrom = rows[len(rows)-1].TS.Add(bucket)
+		}
+		if tailFrom.Before(to) {
+			raw, err := s.store.QueryMetricRaw(ctx, seriesID, tailFrom, to)
+			if err != nil {
+				return nil, err
+			}
+			rows = append(rows, bucketPoints(raw, bucket)...)
+		}
 	}
 	points := make([]Point, 0, len(rows))
 	for _, r := range rows {
@@ -174,4 +193,30 @@ func (s *Service) pruneOrphans(ctx context.Context) error {
 	s.mu.Unlock()
 	s.logger.Info("pruned orphaned metric series", "count", len(gone))
 	return nil
+}
+
+// bucketPoints aggregates raw points (oldest first) into buckets of size d,
+// stamped with the bucket start like the rollup tiers.
+func bucketPoints(raw []store.MetricPoint, d time.Duration) []store.MetricPoint {
+	var out []store.MetricPoint
+	n := 0
+	for _, p := range raw {
+		ts := p.TS.Truncate(d)
+		if len(out) == 0 || !out[len(out)-1].TS.Equal(ts) {
+			if n > 0 {
+				out[len(out)-1].Avg /= float64(n)
+			}
+			out = append(out, store.MetricPoint{TS: ts, Avg: 0, Min: p.Min, Max: p.Max})
+			n = 0
+		}
+		b := &out[len(out)-1]
+		b.Avg += p.Avg
+		b.Min = min(b.Min, p.Min)
+		b.Max = max(b.Max, p.Max)
+		n++
+	}
+	if n > 0 {
+		out[len(out)-1].Avg /= float64(n)
+	}
+	return out
 }

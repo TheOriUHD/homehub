@@ -14,18 +14,18 @@
     "tags": "prod;web"
   },
   "guest": {
-    "cpu": 0.11539176,
+    "cpu": 0.025247231,
     "diskBytes": 0,
     "kind": "qemu",
     "maxCpu": 2,
     "maxDiskBytes": 34359738368,
     "maxMemBytes": 4294967296,
-    "memBytes": 2343867613,
+    "memBytes": 2256579630,
     "name": "web-01",
     "node": "pve1",
     "status": "running",
     "template": false,
-    "uptimeSeconds": 162009,
+    "uptimeSeconds": 162008,
     "vmid": 101
   }
 }

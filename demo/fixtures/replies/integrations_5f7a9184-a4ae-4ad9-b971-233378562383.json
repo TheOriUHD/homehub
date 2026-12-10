@@ -1,0 +1,14 @@
+{
+  "config": {
+    "host": "http://127.0.0.1:37713",
+    "username": "admin"
+  },
+  "createdAt": "2026-12-10T17:01:38.535009+01:00",
+  "enabled": true,
+  "id": "5f7a9184-a4ae-4ad9-b971-233378562383",
+  "name": "Game servers",
+  "status": "connected",
+  "statusChangedAt": "2026-12-10T17:01:38.537932+01:00",
+  "statusMessage": "",
+  "type": "amp"
+}

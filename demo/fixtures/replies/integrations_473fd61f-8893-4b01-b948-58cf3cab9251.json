@@ -1,0 +1,14 @@
+{
+  "config": {
+    "host": "http://127.0.0.1:39161",
+    "username": "simuser"
+  },
+  "createdAt": "2026-12-10T17:01:38.534777+01:00",
+  "enabled": true,
+  "id": "473fd61f-8893-4b01-b948-58cf3cab9251",
+  "name": "TrueNAS",
+  "status": "connected",
+  "statusChangedAt": "2026-12-10T17:01:38.53759+01:00",
+  "statusMessage": "",
+  "type": "truenas"
+}

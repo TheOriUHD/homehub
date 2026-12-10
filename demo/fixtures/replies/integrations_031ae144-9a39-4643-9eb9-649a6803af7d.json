@@ -1,0 +1,14 @@
+{
+  "config": {
+    "host": "http://127.0.0.1:36629",
+    "tokenId": "root@pam!homehub"
+  },
+  "createdAt": "2026-12-10T17:01:38.533988+01:00",
+  "enabled": true,
+  "id": "031ae144-9a39-4643-9eb9-649a6803af7d",
+  "name": "Proxmox",
+  "status": "connected",
+  "statusChangedAt": "2026-12-10T17:01:38.53775+01:00",
+  "statusMessage": "",
+  "type": "proxmox"
+}

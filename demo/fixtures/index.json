@@ -1,6 +1,6 @@
 {
   "version": "dev",
-  "generatedAt": "2026-12-10T14:07:38.009309187Z",
+  "generatedAt": "2026-12-10T16:01:46.684785144Z",
   "entries": [
     {
       "template": "/alerts",
@@ -135,6 +135,12 @@
       "file": "replies/mc_downloads.json"
     },
     {
+      "template": "/metrics/presets",
+      "path": "/metrics/presets",
+      "status": 200,
+      "file": "replies/metrics_presets.json"
+    },
+    {
       "template": "/metrics/series",
       "path": "/metrics/series",
       "status": 200,
@@ -232,225 +238,225 @@
     },
     {
       "template": "/amp/{id}/overview",
-      "path": "/amp/79242fa2-a039-4817-bd7b-a14d6fb5973b/overview",
+      "path": "/amp/5f7a9184-a4ae-4ad9-b971-233378562383/overview",
       "status": 200,
-      "file": "replies/amp_79242fa2-a039-4817-bd7b-a14d6fb5973b_overview.json"
+      "file": "replies/amp_5f7a9184-a4ae-4ad9-b971-233378562383_overview.json"
     },
     {
       "template": "/integrations/{id}",
-      "path": "/integrations/cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+      "path": "/integrations/db389068-ea19-4792-8707-1e695f5d1c09",
       "status": 200,
-      "file": "replies/integrations_cb5b4f20-8e8a-4016-922e-8a6532ade0ab.json"
+      "file": "replies/integrations_db389068-ea19-4792-8707-1e695f5d1c09.json"
     },
     {
       "template": "/integrations/{id}",
-      "path": "/integrations/79242fa2-a039-4817-bd7b-a14d6fb5973b",
+      "path": "/integrations/5f7a9184-a4ae-4ad9-b971-233378562383",
       "status": 200,
-      "file": "replies/integrations_79242fa2-a039-4817-bd7b-a14d6fb5973b.json"
+      "file": "replies/integrations_5f7a9184-a4ae-4ad9-b971-233378562383.json"
     },
     {
       "template": "/integrations/{id}",
-      "path": "/integrations/97d25f86-deba-414d-993d-65ccbd6c41b4",
+      "path": "/integrations/031ae144-9a39-4643-9eb9-649a6803af7d",
       "status": 200,
-      "file": "replies/integrations_97d25f86-deba-414d-993d-65ccbd6c41b4.json"
+      "file": "replies/integrations_031ae144-9a39-4643-9eb9-649a6803af7d.json"
     },
     {
       "template": "/integrations/{id}",
-      "path": "/integrations/fa364305-8323-4d61-80dd-ea0876a5fe5b",
+      "path": "/integrations/8d33ccbd-113e-425f-8d6b-ffa2f8d8c732",
       "status": 200,
-      "file": "replies/integrations_fa364305-8323-4d61-80dd-ea0876a5fe5b.json"
+      "file": "replies/integrations_8d33ccbd-113e-425f-8d6b-ffa2f8d8c732.json"
     },
     {
       "template": "/integrations/{id}",
-      "path": "/integrations/28c9c59a-9bdc-468d-b4a8-5ff9029a694c",
+      "path": "/integrations/473fd61f-8893-4b01-b948-58cf3cab9251",
       "status": 200,
-      "file": "replies/integrations_28c9c59a-9bdc-468d-b4a8-5ff9029a694c.json"
+      "file": "replies/integrations_473fd61f-8893-4b01-b948-58cf3cab9251.json"
     },
     {
       "template": "/nvr/{id}/events",
-      "path": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events",
+      "path": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09/events",
       "status": 200,
-      "file": "replies/nvr_cb5b4f20-8e8a-4016-922e-8a6532ade0ab_events.json"
+      "file": "replies/nvr_db389068-ea19-4792-8707-1e695f5d1c09_events.json"
     },
     {
       "template": "/nvr/{id}/overview",
-      "path": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/overview",
+      "path": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09/overview",
       "status": 200,
-      "file": "replies/nvr_cb5b4f20-8e8a-4016-922e-8a6532ade0ab_overview.json"
+      "file": "replies/nvr_db389068-ea19-4792-8707-1e695f5d1c09_overview.json"
     },
     {
       "template": "/proxmox/{id}/backup-jobs",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/backup-jobs",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/backup-jobs",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_backup-jobs.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_backup-jobs.json"
     },
     {
       "template": "/proxmox/{id}/guests",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests.json"
     },
     {
       "template": "/proxmox/{id}/storage",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/storage",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/storage",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_storage.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_storage.json"
     },
     {
       "template": "/proxmox/{id}/summary",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/summary",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/summary",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_summary.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_summary.json"
     },
     {
       "template": "/proxmox/{id}/tasks",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/tasks",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/tasks",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_tasks.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_tasks.json"
     },
     {
       "template": "/truenas/{id}/alerts",
-      "path": "/truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/alerts",
+      "path": "/truenas/473fd61f-8893-4b01-b948-58cf3cab9251/alerts",
       "status": 200,
-      "file": "replies/truenas_28c9c59a-9bdc-468d-b4a8-5ff9029a694c_alerts.json"
+      "file": "replies/truenas_473fd61f-8893-4b01-b948-58cf3cab9251_alerts.json"
     },
     {
       "template": "/truenas/{id}/datasets",
-      "path": "/truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/datasets",
+      "path": "/truenas/473fd61f-8893-4b01-b948-58cf3cab9251/datasets",
       "status": 200,
-      "file": "replies/truenas_28c9c59a-9bdc-468d-b4a8-5ff9029a694c_datasets.json"
+      "file": "replies/truenas_473fd61f-8893-4b01-b948-58cf3cab9251_datasets.json"
     },
     {
       "template": "/truenas/{id}/overview",
-      "path": "/truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/overview",
+      "path": "/truenas/473fd61f-8893-4b01-b948-58cf3cab9251/overview",
       "status": 200,
-      "file": "replies/truenas_28c9c59a-9bdc-468d-b4a8-5ff9029a694c_overview.json"
+      "file": "replies/truenas_473fd61f-8893-4b01-b948-58cf3cab9251_overview.json"
     },
     {
       "template": "/truenas/{id}/shares",
-      "path": "/truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/shares",
+      "path": "/truenas/473fd61f-8893-4b01-b948-58cf3cab9251/shares",
       "status": 200,
-      "file": "replies/truenas_28c9c59a-9bdc-468d-b4a8-5ff9029a694c_shares.json"
+      "file": "replies/truenas_473fd61f-8893-4b01-b948-58cf3cab9251_shares.json"
     },
     {
       "template": "/truenas/{id}/snapshots",
-      "path": "/truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/snapshots",
+      "path": "/truenas/473fd61f-8893-4b01-b948-58cf3cab9251/snapshots",
       "status": 200,
-      "file": "replies/truenas_28c9c59a-9bdc-468d-b4a8-5ff9029a694c_snapshots.json"
+      "file": "replies/truenas_473fd61f-8893-4b01-b948-58cf3cab9251_snapshots.json"
     },
     {
       "template": "/truenas/{id}/stats",
-      "path": "/truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/stats",
+      "path": "/truenas/473fd61f-8893-4b01-b948-58cf3cab9251/stats",
       "status": 200,
-      "file": "replies/truenas_28c9c59a-9bdc-468d-b4a8-5ff9029a694c_stats.json"
+      "file": "replies/truenas_473fd61f-8893-4b01-b948-58cf3cab9251_stats.json"
     },
     {
       "template": "/ts/{id}/devices",
-      "path": "/ts/fa364305-8323-4d61-80dd-ea0876a5fe5b/devices",
+      "path": "/ts/8d33ccbd-113e-425f-8d6b-ffa2f8d8c732/devices",
       "status": 200,
-      "file": "replies/ts_fa364305-8323-4d61-80dd-ea0876a5fe5b_devices.json"
+      "file": "replies/ts_8d33ccbd-113e-425f-8d6b-ffa2f8d8c732_devices.json"
     },
     {
       "template": "/ts/{id}/dns",
-      "path": "/ts/fa364305-8323-4d61-80dd-ea0876a5fe5b/dns",
+      "path": "/ts/8d33ccbd-113e-425f-8d6b-ffa2f8d8c732/dns",
       "status": 200,
-      "file": "replies/ts_fa364305-8323-4d61-80dd-ea0876a5fe5b_dns.json"
+      "file": "replies/ts_8d33ccbd-113e-425f-8d6b-ffa2f8d8c732_dns.json"
     },
     {
       "template": "/ts/{id}/keys",
-      "path": "/ts/fa364305-8323-4d61-80dd-ea0876a5fe5b/keys",
+      "path": "/ts/8d33ccbd-113e-425f-8d6b-ffa2f8d8c732/keys",
       "status": 200,
-      "file": "replies/ts_fa364305-8323-4d61-80dd-ea0876a5fe5b_keys.json"
+      "file": "replies/ts_8d33ccbd-113e-425f-8d6b-ffa2f8d8c732_keys.json"
     },
     {
       "template": "/nvr/{id}/cameras/{cameraId}/coverage",
-      "path": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/cameras/e9f1fc8e89ca92e22a653c3bb540ea67/coverage",
+      "path": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09/cameras/e9f1fc8e89ca92e22a653c3bb540ea67/coverage",
       "status": 200,
-      "file": "replies/nvr_cb5b4f20-8e8a-4016-922e-8a6532ade0ab_cameras_e9f1fc8e89ca92e22a653c3bb540ea67_coverage.json"
+      "file": "replies/nvr_db389068-ea19-4792-8707-1e695f5d1c09_cameras_e9f1fc8e89ca92e22a653c3bb540ea67_coverage.json"
     },
     {
       "template": "/nvr/{id}/cameras/{cameraId}/coverage",
-      "path": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/cameras/03274ba04e9b42c6755e4376ddd17caa/coverage",
+      "path": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09/cameras/03274ba04e9b42c6755e4376ddd17caa/coverage",
       "status": 200,
-      "file": "replies/nvr_cb5b4f20-8e8a-4016-922e-8a6532ade0ab_cameras_03274ba04e9b42c6755e4376ddd17caa_coverage.json"
+      "file": "replies/nvr_db389068-ea19-4792-8707-1e695f5d1c09_cameras_03274ba04e9b42c6755e4376ddd17caa_coverage.json"
     },
     {
       "template": "/nvr/{id}/cameras/{cameraId}/coverage",
-      "path": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/cameras/b2a26f0042e85ef0685168eab03f4283/coverage",
+      "path": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09/cameras/b2a26f0042e85ef0685168eab03f4283/coverage",
       "status": 200,
-      "file": "replies/nvr_cb5b4f20-8e8a-4016-922e-8a6532ade0ab_cameras_b2a26f0042e85ef0685168eab03f4283_coverage.json"
+      "file": "replies/nvr_db389068-ea19-4792-8707-1e695f5d1c09_cameras_b2a26f0042e85ef0685168eab03f4283_coverage.json"
     },
     {
       "template": "/nvr/{id}/cameras/{cameraId}/segments",
-      "path": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/cameras/e9f1fc8e89ca92e22a653c3bb540ea67/segments",
+      "path": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09/cameras/e9f1fc8e89ca92e22a653c3bb540ea67/segments",
       "status": 200,
-      "file": "replies/nvr_cb5b4f20-8e8a-4016-922e-8a6532ade0ab_cameras_e9f1fc8e89ca92e22a653c3bb540ea67_segments.json"
+      "file": "replies/nvr_db389068-ea19-4792-8707-1e695f5d1c09_cameras_e9f1fc8e89ca92e22a653c3bb540ea67_segments.json"
     },
     {
       "template": "/nvr/{id}/cameras/{cameraId}/segments",
-      "path": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/cameras/03274ba04e9b42c6755e4376ddd17caa/segments",
+      "path": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09/cameras/03274ba04e9b42c6755e4376ddd17caa/segments",
       "status": 200,
-      "file": "replies/nvr_cb5b4f20-8e8a-4016-922e-8a6532ade0ab_cameras_03274ba04e9b42c6755e4376ddd17caa_segments.json"
+      "file": "replies/nvr_db389068-ea19-4792-8707-1e695f5d1c09_cameras_03274ba04e9b42c6755e4376ddd17caa_segments.json"
     },
     {
       "template": "/nvr/{id}/cameras/{cameraId}/segments",
-      "path": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/cameras/b2a26f0042e85ef0685168eab03f4283/segments",
+      "path": "/nvr/db389068-ea19-4792-8707-1e695f5d1c09/cameras/b2a26f0042e85ef0685168eab03f4283/segments",
       "status": 200,
-      "file": "replies/nvr_cb5b4f20-8e8a-4016-922e-8a6532ade0ab_cameras_b2a26f0042e85ef0685168eab03f4283_segments.json"
+      "file": "replies/nvr_db389068-ea19-4792-8707-1e695f5d1c09_cameras_b2a26f0042e85ef0685168eab03f4283_segments.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/100",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/100",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_100.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_100.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/101",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/101",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_101.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_101.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/102",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/102",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_102.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_102.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}/agent",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/100/agent",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/100/agent",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_100_agent.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_100_agent.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}/agent",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/101/agent",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/101/agent",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_101_agent.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_101_agent.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}/agent",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/102/agent",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/102/agent",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_102_agent.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_102_agent.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}/snapshots",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/100/snapshots",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/100/snapshots",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_100_snapshots.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_100_snapshots.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}/snapshots",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/101/snapshots",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/101/snapshots",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_101_snapshots.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_101_snapshots.json"
     },
     {
       "template": "/proxmox/{id}/guests/{vmid}/snapshots",
-      "path": "/proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guests/102/snapshots",
+      "path": "/proxmox/031ae144-9a39-4643-9eb9-649a6803af7d/guests/102/snapshots",
       "status": 200,
-      "file": "replies/proxmox_97d25f86-deba-414d-993d-65ccbd6c41b4_guests_102_snapshots.json"
+      "file": "replies/proxmox_031ae144-9a39-4643-9eb9-649a6803af7d_guests_102_snapshots.json"
     }
   ]
 }

@@ -1,1 +1,139 @@
-[]
+[
+  {
+    "file": "homehub-companion-paper-0.1.0.jar",
+    "loader": "paper",
+    "mcVersions": "1.13 – 26.x",
+    "sizeBytes": 175685
+  },
+  {
+    "file": "homehub-companion-paper-0.1.0.jar",
+    "loader": "spigot",
+    "mcVersions": "1.13 – 26.x",
+    "sizeBytes": 175685
+  },
+  {
+    "file": "homehub-companion-velocity-0.1.0.jar",
+    "loader": "velocity",
+    "mcVersions": "Velocity 3.3 – 4.x",
+    "sizeBytes": 164393
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc26.2.jar",
+    "loader": "fabric",
+    "mcVersions": "26.2.x",
+    "minecraft": "26.2",
+    "sizeBytes": 175626
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc26.1.2.jar",
+    "loader": "fabric",
+    "mcVersions": "26.1.x",
+    "minecraft": "26.1.2",
+    "sizeBytes": 175625
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc1.21.11.jar",
+    "loader": "fabric",
+    "mcVersions": "1.21.11",
+    "minecraft": "1.21.11",
+    "sizeBytes": 178540
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc1.21.10.jar",
+    "loader": "fabric",
+    "mcVersions": "1.21.9 – 1.21.10",
+    "minecraft": "1.21.10",
+    "sizeBytes": 178468
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc1.21.8.jar",
+    "loader": "fabric",
+    "mcVersions": "1.21.5 – 1.21.8",
+    "minecraft": "1.21.8",
+    "sizeBytes": 178470
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc1.21.4.jar",
+    "loader": "fabric",
+    "mcVersions": "1.21.2 – 1.21.4",
+    "minecraft": "1.21.4",
+    "sizeBytes": 178501
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc1.21.1.jar",
+    "loader": "fabric",
+    "mcVersions": "1.21 – 1.21.1",
+    "minecraft": "1.21.1",
+    "sizeBytes": 178499
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc1.20.4.jar",
+    "loader": "fabric",
+    "mcVersions": "1.20.2 – 1.20.4",
+    "minecraft": "1.20.4",
+    "sizeBytes": 178468
+  },
+  {
+    "file": "homehub-companion-fabric-0.1.0-mc1.20.1.jar",
+    "loader": "fabric",
+    "mcVersions": "1.20 – 1.20.1",
+    "minecraft": "1.20.1",
+    "sizeBytes": 178419
+  },
+  {
+    "file": "homehub-companion-forge-0.1.0-mc26.2.jar",
+    "loader": "forge",
+    "mcVersions": "26.2.x",
+    "minecraft": "26.2",
+    "sizeBytes": 164935
+  },
+  {
+    "file": "homehub-companion-forge-0.1.0-mc26.1.2.jar",
+    "loader": "forge",
+    "mcVersions": "26.1.x",
+    "minecraft": "26.1.2",
+    "sizeBytes": 164934
+  },
+  {
+    "file": "homehub-companion-forge-0.1.0-mc1.21.11.jar",
+    "loader": "forge",
+    "mcVersions": "1.21.11",
+    "minecraft": "1.21.11",
+    "sizeBytes": 164902
+  },
+  {
+    "file": "homehub-companion-forge-0.1.0-mc1.21.10.jar",
+    "loader": "forge",
+    "mcVersions": "1.21.9 – 1.21.10",
+    "minecraft": "1.21.10",
+    "sizeBytes": 164823
+  },
+  {
+    "file": "homehub-companion-forge-0.1.0-mc1.21.8.jar",
+    "loader": "forge",
+    "mcVersions": "1.21.6 – 1.21.8",
+    "minecraft": "1.21.8",
+    "sizeBytes": 164832
+  },
+  {
+    "file": "homehub-companion-forge-0.1.0-mc1.21.5.jar",
+    "loader": "forge",
+    "mcVersions": "1.21.5",
+    "minecraft": "1.21.5",
+    "sizeBytes": 164783
+  },
+  {
+    "file": "homehub-companion-forge-0.1.0-mc1.21.4.jar",
+    "loader": "forge",
+    "mcVersions": "1.21.2 – 1.21.4",
+    "minecraft": "1.21.4",
+    "sizeBytes": 164781
+  },
+  {
+    "file": "homehub-companion-forge-0.1.0-mc1.21.1.jar",
+    "loader": "forge",
+    "mcVersions": "1.21 – 1.21.1",
+    "minecraft": "1.21.1",
+    "sizeBytes": 164780
+  }
+]
