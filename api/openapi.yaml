@@ -7844,6 +7844,57 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /grab/x-login:
+    get:
+      operationId: getGrabXLogin
+      summary: Whether an X login is saved for the downloader
+      tags: [grab]
+      responses:
+        "200":
+          description: The login state (never the cookies)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrabRedditLogin" }
+    put:
+      operationId: putGrabXLogin
+      summary: Save an X login (browser cookies) for the downloader
+      description: >
+        X shows the media of posts marked sensitive only to signed-in
+        accounts. With the cookies of a signed-in browser session (a
+        cookies.txt export or a Cookie header; auth_token and ct0 are
+        required) the downloader reads posts as that account. On save the
+        server asks X which account the cookies belong to (account is the
+        @handle). Needs configure on settings.
+      tags: [grab]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cookies]
+              properties:
+                cookies: { type: string, maxLength: 65536 }
+      responses:
+        "200":
+          description: Saved, with the result of the check
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrabRedditLogin" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      operationId: deleteGrabXLogin
+      summary: Forget the saved X login
+      tags: [grab]
+      responses:
+        "204":
+          description: Forgotten
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /grab/engines/update:
     post:
       operationId: updateGrabEngine
@@ -13189,7 +13240,7 @@ components:
       properties:
         saved: { type: boolean }
         canManage: { type: boolean, description: "The caller may save or forget the login" }
-        account: { type: string, nullable: true, description: "The Reddit account name the cookies signed in as at the last check" }
+        account: { type: string, nullable: true, description: "The account name (Reddit user, X handle) the cookies signed in as at the last check" }
         checked: { type: string, enum: [ok, signedOut, unknown], description: "ok: Reddit named the account; signedOut: Reddit treated the cookies as logged out; unknown: Reddit did not answer the check" }
         checkedAt: { type: string, format: date-time, nullable: true }
     GrabEngineState:

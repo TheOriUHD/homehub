@@ -145,6 +145,13 @@ func resolveReddit(ctx context.Context, c *http.Client, link, cookieHeader strin
 // cookieLines parses saved cookies, either a cookies.txt export or a
 // "name=value; name=value" header, into Netscape lines for Reddit's domain.
 func cookieLines(saved string) []string {
+	return cookieLinesFor(saved, []string{"reddit.com"}, ".reddit.com")
+}
+
+// cookieLinesFor reads a cookies.txt export (keeping only lines for one of
+// domains) or a "name=value; …" Cookie header (stamped with defaultDomain)
+// into cookies.txt lines.
+func cookieLinesFor(saved string, domains []string, defaultDomain string) []string {
 	saved = strings.TrimSpace(saved)
 	if saved == "" {
 		return nil
@@ -154,8 +161,14 @@ func cookieLines(saved string) []string {
 		for _, l := range strings.Split(saved, "\n") {
 			l = strings.TrimRight(l, "\r")
 			f := strings.Split(l, "\t")
-			if len(f) == 7 && strings.Contains(strings.ToLower(f[0]), "reddit.com") {
-				out = append(out, l)
+			if len(f) != 7 {
+				continue
+			}
+			for _, d := range domains {
+				if strings.Contains(strings.ToLower(f[0]), d) {
+					out = append(out, l)
+					break
+				}
 			}
 		}
 		return out
@@ -165,7 +178,7 @@ func cookieLines(saved string) []string {
 		if !ok || name == "" {
 			continue
 		}
-		out = append(out, strings.Join([]string{".reddit.com", "TRUE", "/", "TRUE", "0", name, value}, "\t"))
+		out = append(out, strings.Join([]string{defaultDomain, "TRUE", "/", "TRUE", "0", name, value}, "\t"))
 	}
 	return out
 }
@@ -183,7 +196,7 @@ func cookieHeader(lines []string) string {
 // writeCookieFile puts the cookies where only the engine's user can read
 // them, for yt-dlp's --cookies; the work directory is removed afterwards.
 func (s *Service) writeCookieFile(dir string, lines []string) (string, error) {
-	p := filepath.Join(dir, "reddit-cookies.txt")
+	p := filepath.Join(dir, "site-cookies.txt")
 	data := "# Netscape HTTP Cookie File\n" + strings.Join(lines, "\n") + "\n"
 	if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
 		return "", err

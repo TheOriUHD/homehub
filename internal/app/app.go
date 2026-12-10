@@ -381,6 +381,10 @@ func Run(ctx context.Context) error {
 			l, _ := grab.LoadRedditLogin(ctx, v)
 			return l.Cookies
 		}
+		grabSvc.XCookies = func(ctx context.Context) string {
+			l, _ := grab.LoadXLogin(ctx, v)
+			return l.Cookies
+		}
 		grabSvc.Start(ctx)
 	}
 

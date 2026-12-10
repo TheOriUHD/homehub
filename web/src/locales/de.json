@@ -3852,7 +3852,29 @@
         "forgetBody": "Downloads lesen Reddit dann wieder ohne Konto.",
         "forgotten": "Reddit-Anmeldung vergessen"
       },
-      "itemOf": "Element {{item}} von {{items}}"
+      "itemOf": "Element {{item}} von {{items}}",
+      "x": {
+        "link": "X-Login",
+        "linkSaved": "X-Login gespeichert",
+        "linkAs": "X: @{{account}}",
+        "title": "X-Login",
+        "body": "X zeigt Medien sensibler Beiträge nur angemeldeten Konten. Mit den Cookies eines angemeldeten Browsers klappt es.",
+        "statusNone": "Kein X-Login gespeichert. Öffentliche Beiträge werden weiterhin ohne geladen.",
+        "statusOk": "Angemeldet als @{{account}}.",
+        "statusSignedOut": "X hat die gespeicherten Cookies als abgemeldet behandelt. Füge neue ein.",
+        "statusUnknown": "Ein Login ist gespeichert. X hat das Konto nicht genannt.",
+        "cookies": "Cookies",
+        "cookiesHint": "Von x.com: auth_token und ct0, als Cookie-Header oder cookies.txt-Export. Wird versiegelt gespeichert.",
+        "save": "Login speichern",
+        "savedAs": "X-Login gespeichert (@{{account}})",
+        "savedUnchecked": "X-Login gespeichert. X hat das Konto noch nicht bestätigt.",
+        "savedSignedOut": "Gespeichert, aber X hat diese Cookies als abgemeldet behandelt",
+        "noCookies": "Keine auth_token- und ct0-Cookies in diesem Text gefunden",
+        "forget": "Login vergessen",
+        "forgetTitle": "X-Login vergessen?",
+        "forgetBody": "Downloads lesen X dann wieder ohne Konto.",
+        "forgotten": "X-Login vergessen"
+      }
     },
     "workbench": {
       "allUtilities": "Alle Werkzeuge"

@@ -53,6 +53,8 @@ type Service struct {
 	startOne sync.Once
 	// RedditCookies returns the saved Reddit login, if any (set before Start).
 	RedditCookies RedditCookiesFunc
+	// XCookies returns the saved X login, if any (set before Start).
+	XCookies RedditCookiesFunc
 }
 
 // NewService builds the service and starts the guarded proxy. Call Start to
@@ -517,9 +519,23 @@ func (s *Service) fetch(ctx context.Context, link, work string, sink *progressSi
 	}
 
 	var lastErr error = errUnsupported
+	// X shows sensitive posts' media only to signed-in accounts.
+	var ytExtra []string
+	xLogin := false
+	if isTwitter(link) && s.XCookies != nil {
+		if lines := xCookieLines(s.XCookies(ctx)); len(lines) > 0 {
+			p, err := s.writeCookieFile(work, lines)
+			if err != nil {
+				return nil, err
+			}
+			defer os.Remove(p)
+			ytExtra = []string{"--cookies", p}
+			xLogin = true
+		}
+	}
 	if bin, err := s.engines.Exec(ctx, EngineYtDlp); err == nil {
 		sink.set("resolving", 0, true)
-		files, err := s.runYtDlp(ctx, bin, work, link, sink.ytdlp())
+		files, err := s.runYtDlp(ctx, bin, work, link, sink.ytdlp(), ytExtra...)
 		if err == nil {
 			return files, nil
 		}
@@ -548,10 +564,18 @@ func (s *Service) fetch(ctx context.Context, link, work string, sink *progressSi
 		if err == nil {
 			return files, nil
 		}
+		s.clearDir(dl)
+		// yt-dlp found the post but no media, and the public mirror does not
+		// have it: X is hiding it from this (anonymous or not) account.
+		if errors.Is(lastErr, errUnsupported) && (errors.Is(err, errUnsupported) || errors.Is(err, errXNotFound)) {
+			if xLogin {
+				return nil, errors.New("X did not show this post's media to the saved login. It may be deleted, or the account needs sensitive media turned on in X's settings")
+			}
+			return nil, errors.New("X shows this post's media only to signed-in accounts (it is likely marked sensitive). Save an X login in the downloader to fetch it")
+		}
 		if !errors.Is(err, errUnsupported) {
 			lastErr = err
 		}
-		s.clearDir(dl)
 	}
 	if !looksDirect(link) {
 		files, err := direct()

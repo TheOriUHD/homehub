@@ -471,3 +471,76 @@ func (s *Server) DeleteGrabRedditLogin(ctx context.Context, _ DeleteGrabRedditLo
 	s.audit.Log(ctx, actorFor(id), "grab.reddit.forget", ResSettings, "success", nil)
 	return DeleteGrabRedditLogin204Response{}, nil
 }
+
+// xLoginState reports the saved X login; the account name is shown
+// only to those who may manage it, the cookies never.
+func (s *Server) xLoginState(ctx context.Context, id *httpctx.Identity) GrabRedditLogin {
+	out := GrabRedditLogin{CanManage: s.can(ctx, id, ResSettings, rbac.LevelConfigure)}
+	l, ok := grab.LoadXLogin(ctx, s.vault)
+	out.Saved = ok
+	if !ok || !out.CanManage {
+		return out
+	}
+	if l.Account != "" {
+		a := l.Account
+		out.Account = &a
+	}
+	if l.Checked != "" {
+		c := GrabRedditLoginChecked(l.Checked)
+		out.Checked = &c
+	}
+	if !l.CheckedAt.IsZero() {
+		t := l.CheckedAt
+		out.CheckedAt = &t
+	}
+	return out
+}
+
+func (s *Server) GetGrabXLogin(ctx context.Context, _ GetGrabXLoginRequestObject) (GetGrabXLoginResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	return GetGrabXLogin200JSONResponse(s.xLoginState(ctx, id)), nil
+}
+
+func (s *Server) PutGrabXLogin(ctx context.Context, req PutGrabXLoginRequestObject) (PutGrabXLoginResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	if !s.can(ctx, id, ResSettings, rbac.LevelConfigure) {
+		s.deniedAudit(ctx, id, "grab.x.save", ResSettings)
+		return PutGrabXLogin403JSONResponse{ForbiddenJSONResponse(errBody("forbidden", "you may not change the X login"))}, nil
+	}
+	if req.Body == nil {
+		return PutGrabXLogin400JSONResponse{BadRequestJSONResponse(errBody("invalid_body", "cookies are required"))}, nil
+	}
+	cookies, err := grab.NormalizeXCookies(req.Body.Cookies)
+	if err != nil {
+		return PutGrabXLogin400JSONResponse{BadRequestJSONResponse(errBody("no_cookies", err.Error()))}, nil
+	}
+	account, checked := grab.CheckXLogin(ctx, cookies)
+	l := grab.RedditLogin{Cookies: cookies, Account: account, Checked: checked, CheckedAt: time.Now().UTC()}
+	if err := grab.SaveXLogin(ctx, s.vault, l); err != nil {
+		return nil, err
+	}
+	s.audit.Log(ctx, actorFor(id), "grab.x.save", ResSettings, "success", map[string]any{"checked": checked})
+	return PutGrabXLogin200JSONResponse(s.xLoginState(ctx, id)), nil
+}
+
+func (s *Server) DeleteGrabXLogin(ctx context.Context, _ DeleteGrabXLoginRequestObject) (DeleteGrabXLoginResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	if !s.can(ctx, id, ResSettings, rbac.LevelConfigure) {
+		s.deniedAudit(ctx, id, "grab.x.forget", ResSettings)
+		return DeleteGrabXLogin403JSONResponse{ForbiddenJSONResponse(errBody("forbidden", "you may not change the X login"))}, nil
+	}
+	if err := grab.ForgetXLogin(ctx, s.vault); err != nil {
+		return nil, err
+	}
+	s.audit.Log(ctx, actorFor(id), "grab.x.forget", ResSettings, "success", nil)
+	return DeleteGrabXLogin204Response{}, nil
+}

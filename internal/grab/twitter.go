@@ -3,7 +3,7 @@ package grab
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -16,6 +16,10 @@ import (
 // yt-dlp uses, and answers "no video could be found". The same posts are
 // readable through fxtwitter's public API, which hands out the original
 // media URLs on X's own CDN, so it is the fallback when yt-dlp comes up empty.
+
+// errXNotFound is the mirror's answer for a post it cannot see: deleted,
+// protected, suspended, or marked sensitive.
+var errXNotFound = errors.New("the post is deleted, private or its account is suspended")
 
 var reTweetID = regexp.MustCompile(`(?i)/status(?:es)?/(\d{5,25})`)
 
@@ -109,7 +113,7 @@ func (s *Service) fetchTwitter(ctx context.Context, c *http.Client, link, dl str
 		return nil, errUnsupported
 	}
 	if resp.StatusCode == http.StatusNotFound || r.Code == 404 {
-		return nil, fmt.Errorf("the post is deleted, private or its account is suspended")
+		return nil, errXNotFound
 	}
 	meta := Meta{Platform: "X", Title: firstLine(r.Tweet.Text), Uploader: r.Tweet.Author.ScreenName}
 	var out []raw

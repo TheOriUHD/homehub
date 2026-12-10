@@ -3852,7 +3852,29 @@
         "forgetBody": "Downloads go back to reading Reddit without an account.",
         "forgotten": "Reddit login forgotten"
       },
-      "itemOf": "item {{item}} of {{items}}"
+      "itemOf": "item {{item}} of {{items}}",
+      "x": {
+        "link": "X login",
+        "linkSaved": "X login saved",
+        "linkAs": "X: @{{account}}",
+        "title": "X login",
+        "body": "X shows the media of posts marked sensitive only to signed-in accounts. With a signed-in browser's cookies it works.",
+        "statusNone": "No X login is saved. Public posts are still downloaded without one.",
+        "statusOk": "Signed in as @{{account}}.",
+        "statusSignedOut": "X treated the saved cookies as signed out. Paste fresh ones.",
+        "statusUnknown": "A login is saved. X did not say which account it belongs to.",
+        "cookies": "Cookies",
+        "cookiesHint": "From x.com: auth_token and ct0, as a Cookie header or a cookies.txt export. Kept sealed.",
+        "save": "Save login",
+        "savedAs": "X login saved (@{{account}})",
+        "savedUnchecked": "X login saved. X did not confirm the account yet.",
+        "savedSignedOut": "Saved, but X treated these cookies as signed out",
+        "noCookies": "No auth_token and ct0 cookies found in that text",
+        "forget": "Forget login",
+        "forgetTitle": "Forget the X login?",
+        "forgetBody": "Downloads go back to reading X without an account.",
+        "forgotten": "X login forgotten"
+      }
     },
     "workbench": {
       "allUtilities": "All utilities"
