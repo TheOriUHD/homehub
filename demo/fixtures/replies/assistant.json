@@ -1,0 +1,203 @@
+{
+  "autoAdvanced": "",
+  "autoAvailable": true,
+  "autoBasic": "",
+  "baseUrl": "",
+  "canConfigure": false,
+  "enabled": false,
+  "keySet": false,
+  "keysSet": [],
+  "model": "claude-sonnet-5",
+  "notifyModel": "",
+  "provider": "anthropic",
+  "providers": [
+    {
+      "defaultModel": "claude-sonnet-5",
+      "id": "anthropic",
+      "kind": "cloud",
+      "label": "Anthropic",
+      "modelHint": "e.g. claude-sonnet-5, claude-opus-5",
+      "models": [
+        {
+          "aliases": [
+            "claude-haiku-4-5-20251001"
+          ],
+          "autoLane": "basic",
+          "blurb": "Fastest and cheapest. Fine for lookups and status questions.",
+          "id": "claude-haiku-4-5",
+          "label": "Haiku 4.5"
+        },
+        {
+          "autoLane": "advanced",
+          "blurb": "The balanced default — strong reasoning at a moderate price.",
+          "id": "claude-sonnet-5",
+          "label": "Sonnet 5"
+        },
+        {
+          "blurb": "Deeper reasoning for hard diagnosis.",
+          "costNote": "About 2.5× the price of Sonnet 5 per token.",
+          "id": "claude-opus-5",
+          "label": "Opus 5",
+          "tier": "premium"
+        },
+        {
+          "blurb": "The most capable model, for the hardest problems.",
+          "costNote": "Twice the price of Opus 5 — about 5× Sonnet 5 — per token.",
+          "id": "claude-fable-5",
+          "label": "Fable 5",
+          "tier": "ultra"
+        }
+      ],
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "https://api.openai.com/v1",
+      "defaultModel": "gpt-5.6-terra",
+      "id": "openai",
+      "kind": "cloud",
+      "label": "OpenAI",
+      "modelHint": "e.g. gpt-5.6-terra, gpt-5.6-sol",
+      "models": [
+        {
+          "autoLane": "basic",
+          "blurb": "Cost-optimised. Fine for lookups and status questions.",
+          "id": "gpt-5.6-luna",
+          "label": "GPT-5.6 Luna"
+        },
+        {
+          "autoLane": "advanced",
+          "blurb": "The balanced default — intelligence against cost.",
+          "id": "gpt-5.6-terra",
+          "label": "GPT-5.6 Terra"
+        },
+        {
+          "blurb": "Frontier model for complex professional work.",
+          "costNote": "About 2.5× the price of Terra per token.",
+          "id": "gpt-5.6-sol",
+          "label": "GPT-5.6 Sol",
+          "tier": "premium"
+        }
+      ],
+      "requiresKey": true
+    },
+    {
+      "defaultModel": "gemini-2.5-flash",
+      "id": "google",
+      "kind": "cloud",
+      "label": "Google Gemini",
+      "modelHint": "e.g. gemini-2.5-pro, gemini-2.5-flash",
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "https://api.mistral.ai/v1",
+      "defaultModel": "mistral-large-latest",
+      "id": "mistral",
+      "kind": "cloud",
+      "label": "Mistral",
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "https://api.x.ai/v1",
+      "defaultModel": "grok-4",
+      "id": "xai",
+      "kind": "cloud",
+      "label": "xAI Grok",
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "https://api.deepseek.com/v1",
+      "defaultModel": "deepseek-chat",
+      "id": "deepseek",
+      "kind": "cloud",
+      "label": "DeepSeek",
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "https://api.groq.com/openai/v1",
+      "defaultModel": "llama-3.3-70b-versatile",
+      "id": "groq",
+      "kind": "cloud",
+      "label": "Groq",
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+      "defaultModel": "anthropic/claude-sonnet-4.5",
+      "id": "openrouter",
+      "kind": "cloud",
+      "label": "OpenRouter",
+      "modelHint": "any OpenRouter model path",
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "https://api.together.xyz/v1",
+      "defaultModel": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+      "id": "together",
+      "kind": "cloud",
+      "label": "Together AI",
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "https://api.fireworks.ai/inference/v1",
+      "defaultModel": "accounts/fireworks/models/llama-v3p3-70b-instruct",
+      "id": "fireworks",
+      "kind": "cloud",
+      "label": "Fireworks AI",
+      "requiresKey": true
+    },
+    {
+      "defaultBaseUrl": "http://127.0.0.1:11434/v1",
+      "defaultModel": "qwen3:8b",
+      "id": "ollama",
+      "kind": "local",
+      "label": "Ollama (local)",
+      "modelHint": "a pulled model that supports tools, e.g. qwen3:8b, llama3.3",
+      "requiresKey": false
+    },
+    {
+      "defaultBaseUrl": "http://127.0.0.1:1234/v1",
+      "defaultModel": "local-model",
+      "id": "lmstudio",
+      "kind": "local",
+      "label": "LM Studio (local)",
+      "modelHint": "the model identifier shown in LM Studio",
+      "requiresKey": false
+    },
+    {
+      "defaultBaseUrl": "http://127.0.0.1:8080/v1",
+      "defaultModel": "default",
+      "id": "llamacpp",
+      "kind": "local",
+      "label": "llama.cpp server (local)",
+      "modelHint": "llama.cpp serves one model; the name is informational",
+      "requiresKey": false
+    },
+    {
+      "defaultBaseUrl": "http://127.0.0.1:8000/v1",
+      "defaultModel": "Qwen/Qwen3-8B",
+      "id": "vllm",
+      "kind": "local",
+      "label": "vLLM (local)",
+      "modelHint": "the --model the server was started with",
+      "requiresKey": false
+    },
+    {
+      "defaultBaseUrl": "http://127.0.0.1:8080/v1",
+      "defaultModel": "gpt-4",
+      "id": "localai",
+      "kind": "local",
+      "label": "LocalAI (local)",
+      "modelHint": "an installed LocalAI model name",
+      "requiresKey": false
+    },
+    {
+      "defaultBaseUrl": "http://127.0.0.1:8000/v1",
+      "defaultModel": "",
+      "id": "custom",
+      "kind": "local",
+      "label": "Custom (OpenAI-compatible)",
+      "modelHint": "whatever your endpoint serves",
+      "requiresKey": false
+    }
+  ]
+}

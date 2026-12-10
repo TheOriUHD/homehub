@@ -1,0 +1,28 @@
+[
+  {
+    "comment": "Movies and music",
+    "enabled": true,
+    "name": "media",
+    "path": "/mnt/tank/media",
+    "type": "smb"
+  },
+  {
+    "comment": "Time Machine + PC backups",
+    "enabled": true,
+    "name": "backups",
+    "path": "/mnt/tank/backups",
+    "type": "smb"
+  },
+  {
+    "comment": "Kodi library",
+    "enabled": true,
+    "name": "/mnt/tank/media",
+    "path": "/mnt/tank/media",
+    "type": "nfs"
+  },
+  {
+    "enabled": true,
+    "name": "vmstore",
+    "type": "iscsi"
+  }
+]

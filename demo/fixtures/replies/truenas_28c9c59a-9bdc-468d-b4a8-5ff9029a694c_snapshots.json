@@ -1,0 +1,14 @@
+[
+  {
+    "createdAt": "2025-08-17T05:06:40+02:00",
+    "dataset": "tank/backups",
+    "name": "tank/backups@auto-2026-08-17",
+    "usedBytes": 12884901888
+  },
+  {
+    "createdAt": "2025-08-16T05:06:40+02:00",
+    "dataset": "tank/media",
+    "name": "tank/media@auto-2026-08-16",
+    "usedBytes": 3221225472
+  }
+]

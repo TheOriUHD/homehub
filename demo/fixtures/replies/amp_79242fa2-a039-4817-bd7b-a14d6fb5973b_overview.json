@@ -1,0 +1,79 @@
+{
+  "targets": [
+    {
+      "cores": 8,
+      "cpuModel": "Ryzen 7 5800X",
+      "friendlyName": "Local",
+      "instanceId": "5f4c88a1-aaaa-4bbb-8ccc-00000000ad50",
+      "instances": [
+        {
+          "cpuPercent": 1.3,
+          "diskUsageMb": 2048,
+          "friendlyName": "Controller",
+          "id": "5f4c88a1-aaaa-4bbb-8ccc-00000000ad50",
+          "ip": "127.0.0.1",
+          "memMaxMb": 4096,
+          "memUsedMb": 1203,
+          "module": "ADS",
+          "moduleName": "Application Deployment Server",
+          "name": "ADS01",
+          "port": 8080,
+          "running": true,
+          "state": "running",
+          "suspended": false
+        },
+        {
+          "cpuPercent": 6.1,
+          "description": "Velocity lobby server",
+          "diskUsageMb": 2048,
+          "friendlyName": "Lobby",
+          "id": "5f4c88a1-aaaa-4bbb-8ccc-00000010bb70",
+          "ip": "127.0.0.1",
+          "maxPlayers": 20,
+          "memMaxMb": 4096,
+          "memUsedMb": 1203,
+          "module": "Minecraft",
+          "moduleName": "Minecraft",
+          "name": "Lobby01",
+          "players": 2,
+          "port": 25565,
+          "running": true,
+          "state": "running",
+          "suspended": false
+        },
+        {
+          "description": "Container stopped",
+          "diskUsageMb": 2048,
+          "friendlyName": "Rust",
+          "id": "5f4c88a1-aaaa-4bbb-8ccc-000000005357",
+          "ip": "127.0.0.1",
+          "module": "GenericModule",
+          "moduleName": "Generic",
+          "name": "Rust01",
+          "port": 28015,
+          "running": false,
+          "state": "offline",
+          "suspended": false
+        },
+        {
+          "description": "Weekend world",
+          "diskUsageMb": 2048,
+          "friendlyName": "Valheim",
+          "id": "5f4c88a1-aaaa-4bbb-8ccc-0000007a1e00",
+          "ip": "127.0.0.1",
+          "module": "GenericModule",
+          "moduleName": "Generic",
+          "name": "Valheim01",
+          "port": 2456,
+          "running": true,
+          "state": "stopped",
+          "suspended": false
+        }
+      ],
+      "online": true,
+      "platform": "Linux",
+      "ramMb": 32768,
+      "state": "running"
+    }
+  ]
+}

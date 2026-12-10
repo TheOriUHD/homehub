@@ -1,0 +1,16 @@
+[
+  {
+    "createdAt": "2025-08-17T02:20:00+02:00",
+    "dismissed": false,
+    "level": "INFO",
+    "message": "Scrub of pool 'tank' finished.",
+    "uuid": "alert-scrub-1"
+  },
+  {
+    "createdAt": "2025-08-17T02:36:40+02:00",
+    "dismissed": false,
+    "level": "WARNING",
+    "message": "Pool 'tank' has one offline disk.",
+    "uuid": "alert-degraded-1"
+  }
+]

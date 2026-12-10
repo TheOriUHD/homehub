@@ -1,0 +1,233 @@
+{
+  "baseUrl": "http://127.0.0.1:38105",
+  "bitrate": [
+    {
+      "bps": 6152788,
+      "ts": 1796909849872
+    },
+    {
+      "bps": 5627054,
+      "ts": 1796909909872
+    },
+    {
+      "bps": 5913397,
+      "ts": 1796909969872
+    },
+    {
+      "bps": 5740239,
+      "ts": 1796910029872
+    },
+    {
+      "bps": 5687811,
+      "ts": 1796910089872
+    },
+    {
+      "bps": 6074419,
+      "ts": 1796910149872
+    },
+    {
+      "bps": 5673102,
+      "ts": 1796910209872
+    },
+    {
+      "bps": 5615536,
+      "ts": 1796910269872
+    },
+    {
+      "bps": 5995161,
+      "ts": 1796910329872
+    },
+    {
+      "bps": 6168746,
+      "ts": 1796910389872
+    },
+    {
+      "bps": 5935407,
+      "ts": 1796910449872
+    },
+    {
+      "bps": 5925608,
+      "ts": 1796910509872
+    },
+    {
+      "bps": 5610020,
+      "ts": 1796910569872
+    },
+    {
+      "bps": 5703523,
+      "ts": 1796910629872
+    },
+    {
+      "bps": 5759749,
+      "ts": 1796910689872
+    },
+    {
+      "bps": 5865389,
+      "ts": 1796910749872
+    },
+    {
+      "bps": 5533038,
+      "ts": 1796910809872
+    },
+    {
+      "bps": 5580143,
+      "ts": 1796910869872
+    },
+    {
+      "bps": 5667901,
+      "ts": 1796910929872
+    },
+    {
+      "bps": 5715936,
+      "ts": 1796910989872
+    },
+    {
+      "bps": 6201130,
+      "ts": 1796911049872
+    },
+    {
+      "bps": 6209009,
+      "ts": 1796911109872
+    },
+    {
+      "bps": 5709524,
+      "ts": 1796911169872
+    },
+    {
+      "bps": 6205105,
+      "ts": 1796911229872
+    },
+    {
+      "bps": 5814679,
+      "ts": 1796911289872
+    },
+    {
+      "bps": 5581561,
+      "ts": 1796911349872
+    },
+    {
+      "bps": 5911474,
+      "ts": 1796911409872
+    },
+    {
+      "bps": 5974152,
+      "ts": 1796911469872
+    },
+    {
+      "bps": 5758198,
+      "ts": 1796911529872
+    },
+    {
+      "bps": 5728480,
+      "ts": 1796911589872
+    }
+  ],
+  "cameras": [
+    {
+      "audioDetection": false,
+      "coveragePercent": 97,
+      "enabled": true,
+      "host": "10.0.30.b2",
+      "id": "b2a26f0042e85ef0685168eab03f4283",
+      "lastSegmentTs": 1796911640871,
+      "liveOk": true,
+      "motionDetection": true,
+      "name": "3D-Drucker",
+      "newestTs": 1796911640872,
+      "oldestTs": 1796681249872,
+      "online": true,
+      "recordFps": 15,
+      "recordHeight": 1080,
+      "recordMode": "continuous",
+      "recordingExpected": true,
+      "recordingNow": true,
+      "recordingOk": true,
+      "restartsToday": 0,
+      "retentionDays": 3,
+      "sortOrder": 1,
+      "storageBytes": 9000000000,
+      "vendor": "reolink",
+      "watchdogStale": false
+    },
+    {
+      "audioDetection": false,
+      "coveragePercent": 95,
+      "enabled": true,
+      "host": "10.0.30.4d",
+      "id": "4dc6bf3f3699967fcfd2abc16cfee84c",
+      "lastSegmentTs": 1796911640871,
+      "liveOk": true,
+      "motionDetection": true,
+      "name": "A1 Mini",
+      "newestTs": 1796911640872,
+      "oldestTs": 1796677649872,
+      "online": true,
+      "recordFps": 15,
+      "recordHeight": 1080,
+      "recordMode": "continuous",
+      "recordingExpected": true,
+      "recordingNow": true,
+      "recordingOk": true,
+      "restartsToday": 0,
+      "retentionDays": 3,
+      "sortOrder": 2,
+      "storageBytes": 10500000000,
+      "vendor": "reolink",
+      "watchdogStale": false
+    },
+    {
+      "audioDetection": false,
+      "coveragePercent": 93,
+      "enabled": true,
+      "host": "10.0.30.e9",
+      "id": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "lastSegmentTs": 1796911640871,
+      "liveOk": true,
+      "motionDetection": true,
+      "name": "Zimmer PH",
+      "newestTs": 1796911640872,
+      "oldestTs": 1796674049872,
+      "online": true,
+      "recordFps": 15,
+      "recordHeight": 1080,
+      "recordMode": "continuous",
+      "recordingExpected": true,
+      "recordingNow": true,
+      "recordingOk": true,
+      "restartsToday": 0,
+      "retentionDays": 3,
+      "sortOrder": 3,
+      "storageBytes": 12000000000,
+      "vendor": "reolink",
+      "watchdogStale": false
+    },
+    {
+      "audioDetection": false,
+      "coveragePercent": 61,
+      "enabled": true,
+      "host": "10.0.30.03",
+      "id": "03274ba04e9b42c6755e4376ddd17caa",
+      "lastSegmentTs": 1796911640871,
+      "liveOk": false,
+      "motionDetection": true,
+      "name": "Bedroom",
+      "newestTs": 1796911640872,
+      "oldestTs": 1796670449872,
+      "online": false,
+      "recordFps": 15,
+      "recordHeight": 1080,
+      "recordMode": "continuous",
+      "recordingExpected": true,
+      "recordingNow": true,
+      "recordingOk": false,
+      "restartsToday": 17,
+      "retentionDays": 3,
+      "sortOrder": 4,
+      "storageBytes": 13500000000,
+      "vendor": "reolink",
+      "watchdogStale": true
+    }
+  ],
+  "capBytes": 53687091200,
+  "serverVersion": "1.2.0-sim"
+}

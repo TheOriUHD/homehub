@@ -1,0 +1,13 @@
+{
+  "config": {
+    "baseUrl": "http://127.0.0.1:38105"
+  },
+  "createdAt": "2026-12-10T15:07:29.868953+01:00",
+  "enabled": true,
+  "id": "cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+  "name": "Cameras",
+  "status": "degraded",
+  "statusChangedAt": "2026-12-10T15:07:29.872061+01:00",
+  "statusMessage": "1 camera is not recording",
+  "type": "aperture"
+}

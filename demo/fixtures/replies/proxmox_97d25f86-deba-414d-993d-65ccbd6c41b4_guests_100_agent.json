@@ -1,0 +1,5 @@
+{
+  "available": false,
+  "interfaces": [],
+  "reason": "the QEMU guest agent is not running in this VM"
+}

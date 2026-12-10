@@ -1,0 +1,71 @@
+{
+  "arcSize": [
+    {
+      "ts": 1755399900,
+      "value": 24696061952
+    },
+    {
+      "ts": 1755400000,
+      "value": 25769803776
+    }
+  ],
+  "cpu": [
+    {
+      "ts": 1755399900,
+      "value": 12
+    },
+    {
+      "ts": 1755400000,
+      "value": 17
+    }
+  ],
+  "interfaces": [
+    {
+      "addresses": [
+        "192.168.1.8"
+      ],
+      "linkState": "LINK_STATE_UP",
+      "media": "1000baseT/Full",
+      "name": "eno1",
+      "points": [
+        {
+          "inBps": 120500,
+          "outBps": 30250,
+          "ts": 1755399900
+        },
+        {
+          "inBps": 950000,
+          "outBps": 12500,
+          "ts": 1755400000
+        }
+      ],
+      "type": "PHYSICAL",
+      "up": true
+    }
+  ],
+  "load": [
+    {
+      "load1": 0.5,
+      "load15": 0.3,
+      "load5": 0.4,
+      "ts": 1755399900
+    },
+    {
+      "load1": 0.7,
+      "load15": 0.35,
+      "load5": 0.5,
+      "ts": 1755400000
+    }
+  ],
+  "memoryAvailable": [
+    {
+      "ts": 1755399900,
+      "value": 23622320128
+    },
+    {
+      "ts": 1755400000,
+      "value": 22548578304
+    }
+  ],
+  "totalMemoryBytes": 68719476736
+}

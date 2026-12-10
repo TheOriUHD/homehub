@@ -1,0 +1,34 @@
+{
+  "available": true,
+  "hostname": "db-01",
+  "interfaces": [
+    {
+      "addresses": [
+        {
+          "address": "127.0.0.1",
+          "prefix": 8,
+          "type": "ipv4"
+        }
+      ],
+      "mac": "00:00:00:00:00:00",
+      "name": "lo"
+    },
+    {
+      "addresses": [
+        {
+          "address": "192.168.1.102",
+          "prefix": 24,
+          "type": "ipv4"
+        },
+        {
+          "address": "fe80::be24:11ff:fe00:66",
+          "prefix": 64,
+          "type": "ipv6"
+        }
+      ],
+      "mac": "bc:24:11:00:00:66",
+      "name": "eth0"
+    }
+  ],
+  "os": "Debian GNU/Linux 13 (trixie)"
+}

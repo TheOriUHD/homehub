@@ -1,0 +1,18 @@
+[
+  {
+    "id": "28c9c59a-9bdc-468d-b4a8-5ff9029a694c",
+    "info": {
+      "cores": 8,
+      "hostname": "truenas.local",
+      "model": "Mini X+",
+      "physicalMemoryBytes": 68719476736,
+      "uptime": "6 days, 4:12:33",
+      "uptimeSeconds": 534753,
+      "version": "TrueNAS-SCALE-24.10.2"
+    },
+    "name": "TrueNAS",
+    "poolCount": 2,
+    "status": "connected",
+    "statusMessage": ""
+  }
+]

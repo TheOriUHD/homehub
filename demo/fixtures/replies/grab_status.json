@@ -1,0 +1,16 @@
+{
+  "canManage": false,
+  "engines": [
+    {
+      "installed": false,
+      "managed": false,
+      "name": "yt-dlp"
+    },
+    {
+      "installed": false,
+      "managed": false,
+      "name": "gallery-dl"
+    }
+  ],
+  "ffmpeg": true
+}

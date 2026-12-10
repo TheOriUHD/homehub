@@ -1,0 +1,398 @@
+[
+  {
+    "lastSeen": "2026-12-10T15:07:29.874131+01:00",
+    "metric": "cpu",
+    "resource": "amp/79242fa2-a039-4817-bd7b-a14d6fb5973b/instance/5f4c88a1-aaaa-4bbb-8ccc-00000000ad50",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.874131+01:00",
+    "metric": "mem_total",
+    "resource": "amp/79242fa2-a039-4817-bd7b-a14d6fb5973b/instance/5f4c88a1-aaaa-4bbb-8ccc-00000000ad50",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.874131+01:00",
+    "metric": "mem_used",
+    "resource": "amp/79242fa2-a039-4817-bd7b-a14d6fb5973b/instance/5f4c88a1-aaaa-4bbb-8ccc-00000000ad50",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.874131+01:00",
+    "metric": "cpu",
+    "resource": "amp/79242fa2-a039-4817-bd7b-a14d6fb5973b/instance/5f4c88a1-aaaa-4bbb-8ccc-00000010bb70",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.874131+01:00",
+    "metric": "mem_total",
+    "resource": "amp/79242fa2-a039-4817-bd7b-a14d6fb5973b/instance/5f4c88a1-aaaa-4bbb-8ccc-00000010bb70",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.874131+01:00",
+    "metric": "mem_used",
+    "resource": "amp/79242fa2-a039-4817-bd7b-a14d6fb5973b/instance/5f4c88a1-aaaa-4bbb-8ccc-00000010bb70",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.874131+01:00",
+    "metric": "players",
+    "resource": "amp/79242fa2-a039-4817-bd7b-a14d6fb5973b/instance/5f4c88a1-aaaa-4bbb-8ccc-00000010bb70",
+    "unit": "count"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "bitrate_bps",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+    "unit": "bps"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "coverage_pct",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/03274ba04e9b42c6755e4376ddd17caa",
+    "unit": "percent"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "recording",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/03274ba04e9b42c6755e4376ddd17caa",
+    "unit": "bool"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "retention_hours",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/03274ba04e9b42c6755e4376ddd17caa",
+    "unit": "hours"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "storage_bytes",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/03274ba04e9b42c6755e4376ddd17caa",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "coverage_pct",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/4dc6bf3f3699967fcfd2abc16cfee84c",
+    "unit": "percent"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "recording",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/4dc6bf3f3699967fcfd2abc16cfee84c",
+    "unit": "bool"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "retention_hours",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/4dc6bf3f3699967fcfd2abc16cfee84c",
+    "unit": "hours"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "storage_bytes",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/4dc6bf3f3699967fcfd2abc16cfee84c",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "coverage_pct",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/b2a26f0042e85ef0685168eab03f4283",
+    "unit": "percent"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "recording",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/b2a26f0042e85ef0685168eab03f4283",
+    "unit": "bool"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "retention_hours",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/b2a26f0042e85ef0685168eab03f4283",
+    "unit": "hours"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "storage_bytes",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/b2a26f0042e85ef0685168eab03f4283",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "coverage_pct",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/e9f1fc8e89ca92e22a653c3bb540ea67",
+    "unit": "percent"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "recording",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/e9f1fc8e89ca92e22a653c3bb540ea67",
+    "unit": "bool"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "retention_hours",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/e9f1fc8e89ca92e22a653c3bb540ea67",
+    "unit": "hours"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872214+01:00",
+    "metric": "storage_bytes",
+    "resource": "aperture/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/camera/e9f1fc8e89ca92e22a653c3bb540ea67",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/101",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/101",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/101",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/102",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/102",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/102",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/103",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/103",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/103",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/104",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/104",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/104",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/105",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/105",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/105",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/200",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/200",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/200",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/201",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/201",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/201",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/202",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/202",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/guest/202",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/node/pve1",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/node/pve1",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/node/pve1",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "cpu",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/node/pve2",
+    "unit": "fraction"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_total",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/node/pve2",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872522+01:00",
+    "metric": "mem_used",
+    "resource": "proxmox/97d25f86-deba-414d-993d-65ccbd6c41b4/node/pve2",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872779+01:00",
+    "metric": "devices_online",
+    "resource": "tailscale/fa364305-8323-4d61-80dd-ea0876a5fe5b",
+    "unit": "count"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.872779+01:00",
+    "metric": "devices_total",
+    "resource": "tailscale/fa364305-8323-4d61-80dd-ea0876a5fe5b",
+    "unit": "count"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "temperature",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/disk/nvme0n1",
+    "unit": "°C"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "temperature",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/disk/nvme1n1",
+    "unit": "°C"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "temperature",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/disk/sda",
+    "unit": "°C"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "temperature",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/disk/sdb",
+    "unit": "°C"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "temperature",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/disk/sdc",
+    "unit": "°C"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "temperature",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/disk/sdd",
+    "unit": "°C"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "free_bytes",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/pool/flash",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "used_pct",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/pool/flash",
+    "unit": "%"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "free_bytes",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/pool/tank",
+    "unit": "bytes"
+  },
+  {
+    "lastSeen": "2026-12-10T15:07:29.87275+01:00",
+    "metric": "used_pct",
+    "resource": "truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c/pool/tank",
+    "unit": "%"
+  }
+]

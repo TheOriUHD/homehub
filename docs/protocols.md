@@ -417,8 +417,9 @@ A running server announces itself on its LAN over multicast DNS:
 
 ## Demo server
 
-`homehub demo` runs a read-only demo for trying the apps and for App Store review. It is a separate process with a
-database of its own, never a switch on a real instance.
+`homehub demo` runs a read-only demo. It is a separate process with a database of its own, never a switch on a real
+instance. The apps ship the demo built in instead of calling a hosted demo: `homehub demo-snapshot <dir>` runs the demo
+once and saves every read it answers as JSON (`demo/fixtures`, see `demo/README.md`). Hosting the demo is optional.
 
 - **Database:** wiped and seeded on every start. It must be empty or already the demo's (marked by the table
   `homehub_demo_instance`); any other database is refused, never wiped.

@@ -1,0 +1,33 @@
+[
+  {
+    "availableBytes": 1649267441664,
+    "compression": "LZ4",
+    "name": "flash/vms",
+    "type": "VOLUME",
+    "usedBytes": 549755813888
+  },
+  {
+    "availableBytes": 7696581394432,
+    "compression": "LZ4",
+    "mountpoint": "/mnt/tank",
+    "name": "tank",
+    "type": "FILESYSTEM",
+    "usedBytes": 9895604649984
+  },
+  {
+    "availableBytes": 7696581394432,
+    "compression": "ZSTD",
+    "mountpoint": "/mnt/tank/backups",
+    "name": "tank/backups",
+    "type": "FILESYSTEM",
+    "usedBytes": 3298534883328
+  },
+  {
+    "availableBytes": 7696581394432,
+    "compression": "LZ4",
+    "mountpoint": "/mnt/tank/media",
+    "name": "tank/media",
+    "type": "FILESYSTEM",
+    "usedBytes": 6597069766656
+  }
+]

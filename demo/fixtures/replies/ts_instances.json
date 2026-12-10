@@ -1,0 +1,10 @@
+[
+  {
+    "deviceCount": 5,
+    "id": "fa364305-8323-4d61-80dd-ea0876a5fe5b",
+    "name": "Tailscale",
+    "onlineCount": 3,
+    "status": "connected",
+    "statusMessage": ""
+  }
+]

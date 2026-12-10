@@ -1,0 +1,71 @@
+[
+  {
+    "config": {
+      "baseUrl": "http://127.0.0.1:38105"
+    },
+    "createdAt": "2026-12-10T15:07:29.868953+01:00",
+    "enabled": true,
+    "id": "cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+    "name": "Cameras",
+    "status": "degraded",
+    "statusChangedAt": "2026-12-10T15:07:29.872061+01:00",
+    "statusMessage": "1 camera is not recording",
+    "type": "aperture"
+  },
+  {
+    "config": {
+      "host": "http://127.0.0.1:39341",
+      "username": "admin"
+    },
+    "createdAt": "2026-12-10T15:07:29.869537+01:00",
+    "enabled": true,
+    "id": "79242fa2-a039-4817-bd7b-a14d6fb5973b",
+    "name": "Game servers",
+    "status": "connected",
+    "statusChangedAt": "2026-12-10T15:07:29.873553+01:00",
+    "statusMessage": "",
+    "type": "amp"
+  },
+  {
+    "config": {
+      "host": "http://127.0.0.1:43221",
+      "tokenId": "root@pam!homehub"
+    },
+    "createdAt": "2026-12-10T15:07:29.86844+01:00",
+    "enabled": true,
+    "id": "97d25f86-deba-414d-993d-65ccbd6c41b4",
+    "name": "Proxmox",
+    "status": "connected",
+    "statusChangedAt": "2026-12-10T15:07:29.872099+01:00",
+    "statusMessage": "",
+    "type": "proxmox"
+  },
+  {
+    "config": {
+      "baseUrl": "http://127.0.0.1:36863",
+      "tailnet": "example.com"
+    },
+    "createdAt": "2026-12-10T15:07:29.86981+01:00",
+    "enabled": true,
+    "id": "fa364305-8323-4d61-80dd-ea0876a5fe5b",
+    "name": "Tailscale",
+    "status": "connected",
+    "statusChangedAt": "2026-12-10T15:07:29.872164+01:00",
+    "statusMessage": "",
+    "type": "tailscale"
+  },
+  {
+    "config": {
+      "host": "http://127.0.0.1:33823",
+      "username": "simuser"
+    },
+    "createdAt": "2026-12-10T15:07:29.869244+01:00",
+    "enabled": true,
+    "id": "28c9c59a-9bdc-468d-b4a8-5ff9029a694c",
+    "name": "TrueNAS",
+    "status": "connected",
+    "statusChangedAt": "2026-12-10T15:07:29.872609+01:00",
+    "statusMessage": "",
+    "type": "truenas"
+  }
+]

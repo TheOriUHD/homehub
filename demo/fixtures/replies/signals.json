@@ -1,0 +1,9 @@
+{
+  "counts": {
+    "critical": 0,
+    "info": 0,
+    "recovered": 0,
+    "warning": 0
+  },
+  "items": []
+}

@@ -1,0 +1,42 @@
+{
+  "canConfigure": false,
+  "nextDigestAt": "2026-12-10T18:30:00+01:00",
+  "policy": {
+    "digest": {
+      "days": {
+        "fri": [],
+        "mon": [],
+        "sat": [],
+        "sun": [],
+        "thu": [],
+        "tue": [],
+        "wed": []
+      },
+      "mode": "weekdays-weekends",
+      "weekdays": [
+        "08:00",
+        "18:30"
+      ],
+      "weekends": [
+        "10:00",
+        "19:00"
+      ]
+    },
+    "immediate": {
+      "critical": true,
+      "info": false,
+      "recovered": true,
+      "warning": false
+    },
+    "quietHours": {
+      "criticalDuring": true,
+      "enabled": true,
+      "from": "22:30",
+      "to": "07:00"
+    },
+    "timezone": "Europe/Berlin"
+  },
+  "queued": 0,
+  "quietNow": false,
+  "timezoneDefault": "Europe/Berlin"
+}

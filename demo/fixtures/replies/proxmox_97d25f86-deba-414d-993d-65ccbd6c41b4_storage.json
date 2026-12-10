@@ -1,0 +1,38 @@
+[
+  {
+    "active": true,
+    "content": "iso,vztmpl,backup",
+    "node": "pve1",
+    "storage": "local",
+    "totalBytes": 105226698752,
+    "type": "dir",
+    "usedBytes": 33285996544
+  },
+  {
+    "active": true,
+    "content": "iso,vztmpl,backup",
+    "node": "pve2",
+    "storage": "local",
+    "totalBytes": 105226698752,
+    "type": "dir",
+    "usedBytes": 23622320128
+  },
+  {
+    "active": true,
+    "content": "images,rootdir",
+    "node": "pve1",
+    "storage": "tank",
+    "totalBytes": 2000381018112,
+    "type": "zfspool",
+    "usedBytes": 871878361088
+  },
+  {
+    "active": true,
+    "content": "images,rootdir",
+    "node": "pve2",
+    "storage": "tank",
+    "totalBytes": 4000762036224,
+    "type": "zfspool",
+    "usedBytes": 1292785156096
+  }
+]

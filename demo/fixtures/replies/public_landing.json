@@ -1,0 +1,116 @@
+{
+  "appName": "HomeHub",
+  "generatedAt": "2026-12-10T15:07:38.227400685+01:00",
+  "items": [
+    {
+      "tile": {
+        "detail": "online",
+        "icon": "server",
+        "key": "integration:97d25f86-deba-414d-993d-65ccbd6c41b4",
+        "kind": "Proxmox VE",
+        "modulePath": "/pve/97d25f86-deba-414d-993d-65ccbd6c41b4",
+        "stats": [
+          {
+            "key": "cpu",
+            "unit": "percent",
+            "value": 5.8131976
+          },
+          {
+            "key": "memory",
+            "total": 103079215000,
+            "unit": "bytes",
+            "value": 39082127000
+          },
+          {
+            "key": "nodes",
+            "unit": "count",
+            "value": 2
+          },
+          {
+            "key": "guests",
+            "total": 8,
+            "unit": "count",
+            "value": 6
+          }
+        ],
+        "status": "up",
+        "title": "Proxmox"
+      },
+      "type": "tile"
+    },
+    {
+      "tile": {
+        "detail": "degraded",
+        "icon": "cctv",
+        "key": "integration:cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+        "kind": "Aperture",
+        "modulePath": "/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab",
+        "stats": [
+          {
+            "key": "recording",
+            "total": 4,
+            "unit": "count",
+            "value": 3
+          },
+          {
+            "key": "bitrate",
+            "unit": "bps",
+            "value": 5728480
+          },
+          {
+            "key": "storage",
+            "unit": "bytes",
+            "value": 45000000000
+          }
+        ],
+        "status": "up",
+        "title": "Cameras"
+      },
+      "type": "tile"
+    },
+    {
+      "tile": {
+        "detail": "online",
+        "icon": "hard-drive",
+        "key": "integration:28c9c59a-9bdc-468d-b4a8-5ff9029a694c",
+        "kind": "TrueNAS",
+        "modulePath": "/truenas/28c9c59a-9bdc-468d-b4a8-5ff9029a694c",
+        "status": "up",
+        "title": "TrueNAS"
+      },
+      "type": "tile"
+    },
+    {
+      "tile": {
+        "detail": "online",
+        "icon": "gamepad-2",
+        "key": "integration:79242fa2-a039-4817-bd7b-a14d6fb5973b",
+        "kind": "AMP",
+        "modulePath": "/amp/79242fa2-a039-4817-bd7b-a14d6fb5973b",
+        "status": "up",
+        "title": "Game servers"
+      },
+      "type": "tile"
+    },
+    {
+      "tile": {
+        "detail": "online",
+        "icon": "network",
+        "key": "integration:fa364305-8323-4d61-80dd-ea0876a5fe5b",
+        "kind": "Tailscale",
+        "modulePath": "/ts/fa364305-8323-4d61-80dd-ea0876a5fe5b",
+        "stats": [
+          {
+            "key": "devices",
+            "total": 5,
+            "unit": "count",
+            "value": 3
+          }
+        ],
+        "status": "up",
+        "title": "Tailscale"
+      },
+      "type": "tile"
+    }
+  ]
+}

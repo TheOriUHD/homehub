@@ -1,0 +1,24 @@
+[
+  {
+    "created": "2026-10-11T14:07:29Z",
+    "description": "NAS bootstrap",
+    "ephemeral": false,
+    "expires": "2027-01-09T14:07:29Z",
+    "id": "k1234567CNTRL",
+    "invalid": false,
+    "preauthorized": false,
+    "reusable": true,
+    "tags": []
+  },
+  {
+    "created": "2026-09-21T14:07:29Z",
+    "description": "homehub",
+    "ephemeral": false,
+    "expires": "2026-12-20T14:07:29Z",
+    "id": "kHOMEHUBSIM1",
+    "invalid": false,
+    "preauthorized": false,
+    "reusable": false,
+    "tags": []
+  }
+]

@@ -1,0 +1,4090 @@
+{
+  "categories": [
+    {
+      "formats": [
+        "jpg",
+        "png",
+        "webp",
+        "heic",
+        "avif",
+        "tiff",
+        "bmp",
+        "psd",
+        "svg",
+        "pdf"
+      ],
+      "id": "image"
+    },
+    {
+      "formats": [
+        "cr2",
+        "cr3",
+        "nef",
+        "arw",
+        "dng",
+        "orf",
+        "rw2",
+        "raf",
+        "pef",
+        "srw"
+      ],
+      "id": "raw"
+    },
+    {
+      "formats": [
+        "mp4",
+        "mkv",
+        "mov",
+        "avi",
+        "webm",
+        "m4v",
+        "mpeg",
+        "ts",
+        "wmv",
+        "flv",
+        "3gp"
+      ],
+      "id": "video"
+    },
+    {
+      "formats": [
+        "mp3",
+        "wav",
+        "flac",
+        "ogg",
+        "opus",
+        "m4a",
+        "wma",
+        "aiff"
+      ],
+      "id": "audio"
+    },
+    {
+      "formats": [
+        "gif",
+        "apng"
+      ],
+      "id": "animation"
+    },
+    {
+      "formats": [
+        "csv",
+        "tsv",
+        "xlsx",
+        "json"
+      ],
+      "id": "table"
+    },
+    {
+      "formats": [
+        "md",
+        "html",
+        "txt",
+        "docx",
+        "odt",
+        "rtf",
+        "epub"
+      ],
+      "id": "document"
+    }
+  ],
+  "formats": [
+    {
+      "category": "image",
+      "extensions": [
+        "jpg",
+        "jpeg"
+      ],
+      "id": "jpg",
+      "label": "JPEG",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "avif",
+          "label": "AVIF",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "bmp",
+          "label": "BMP"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "png"
+      ],
+      "id": "png",
+      "label": "PNG",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "avif",
+          "label": "AVIF",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "bmp",
+          "label": "BMP"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "webp"
+      ],
+      "id": "webp",
+      "label": "WebP",
+      "outputs": [
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "apng",
+          "label": "APNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "avif",
+          "label": "AVIF",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "bmp",
+          "label": "BMP"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "heic",
+        "heif"
+      ],
+      "id": "heic",
+      "label": "HEIC",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "avif",
+          "label": "AVIF",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "bmp",
+          "label": "BMP"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "avif"
+      ],
+      "id": "avif",
+      "label": "AVIF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "bmp",
+          "label": "BMP"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "tiff",
+        "tif"
+      ],
+      "id": "tiff",
+      "label": "TIFF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "avif",
+          "label": "AVIF",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "bmp",
+          "label": "BMP"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "bmp"
+      ],
+      "id": "bmp",
+      "label": "BMP",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "avif",
+          "label": "AVIF",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "psd"
+      ],
+      "id": "psd",
+      "label": "PSD",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "avif",
+          "label": "AVIF",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "bmp",
+          "label": "BMP"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "svg"
+      ],
+      "id": "svg",
+      "label": "SVG",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "avif",
+          "label": "AVIF",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "bmp",
+          "label": "BMP"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF",
+          "note": "as gif"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "pdf",
+          "label": "PDF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": false,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "image",
+      "extensions": [
+        "pdf"
+      ],
+      "id": "pdf",
+      "label": "PDF",
+      "outputs": []
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "cr2"
+      ],
+      "id": "cr2",
+      "label": "Canon CR2",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "cr3"
+      ],
+      "id": "cr3",
+      "label": "Canon CR3",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "nef"
+      ],
+      "id": "nef",
+      "label": "Nikon NEF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "arw"
+      ],
+      "id": "arw",
+      "label": "Sony ARW",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "dng"
+      ],
+      "id": "dng",
+      "label": "Adobe DNG",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "orf"
+      ],
+      "id": "orf",
+      "label": "Olympus ORF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "rw2"
+      ],
+      "id": "rw2",
+      "label": "Panasonic RW2",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "raf"
+      ],
+      "id": "raf",
+      "label": "Fuji RAF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "pef"
+      ],
+      "id": "pef",
+      "label": "Pentax PEF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "raw",
+      "extensions": [
+        "srw"
+      ],
+      "id": "srw",
+      "label": "Samsung SRW",
+      "outputs": [
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "tiff",
+          "label": "TIFF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "webp",
+          "label": "WebP",
+          "options": [
+            {
+              "default": 85,
+              "label": "Quality",
+              "max": 100,
+              "min": 1,
+              "name": "quality"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "mp4"
+      ],
+      "id": "mp4",
+      "label": "MP4",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "mkv"
+      ],
+      "id": "mkv",
+      "label": "MKV",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "mov"
+      ],
+      "id": "mov",
+      "label": "MOV",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "avi"
+      ],
+      "id": "avi",
+      "label": "AVI",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "webm"
+      ],
+      "id": "webm",
+      "label": "WebM",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "m4v"
+      ],
+      "id": "m4v",
+      "label": "M4V",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "mpeg",
+        "mpg"
+      ],
+      "id": "mpeg",
+      "label": "MPEG",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "ts"
+      ],
+      "id": "ts",
+      "label": "MPEG-TS",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "wmv"
+      ],
+      "id": "wmv",
+      "label": "WMV",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "flv"
+      ],
+      "id": "flv",
+      "label": "FLV",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "video",
+      "extensions": [
+        "3gp"
+      ],
+      "id": "3gp",
+      "label": "3GP",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "flac",
+          "label": "FLAC",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": true,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "jpg",
+          "label": "JPEG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "m4a",
+          "label": "M4A",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mkv",
+          "label": "MKV"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mov",
+          "label": "MOV",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "mp3",
+          "label": "MP3",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "mp4",
+          "label": "MP4",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "ogg",
+          "label": "OGG",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "opus",
+          "label": "Opus",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "poster frame"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": true,
+          "format": "wav",
+          "label": "WAV",
+          "note": "extract audio"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": false,
+          "format": "webm",
+          "label": "WebM",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "audio",
+      "extensions": [
+        "mp3"
+      ],
+      "id": "mp3",
+      "label": "MP3",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "aiff",
+          "label": "AIFF"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "flac",
+          "label": "FLAC"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "m4a",
+          "label": "M4A"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "black video"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "ogg",
+          "label": "OGG"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "opus",
+          "label": "Opus"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "wav",
+          "label": "WAV"
+        }
+      ]
+    },
+    {
+      "category": "audio",
+      "extensions": [
+        "wav"
+      ],
+      "id": "wav",
+      "label": "WAV",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "aiff",
+          "label": "AIFF"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "flac",
+          "label": "FLAC"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "m4a",
+          "label": "M4A"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "mp3",
+          "label": "MP3"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "black video"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "ogg",
+          "label": "OGG"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "opus",
+          "label": "Opus"
+        }
+      ]
+    },
+    {
+      "category": "audio",
+      "extensions": [
+        "flac"
+      ],
+      "id": "flac",
+      "label": "FLAC",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "aiff",
+          "label": "AIFF"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "m4a",
+          "label": "M4A"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "mp3",
+          "label": "MP3"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "black video"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "ogg",
+          "label": "OGG"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "opus",
+          "label": "Opus"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "wav",
+          "label": "WAV"
+        }
+      ]
+    },
+    {
+      "category": "audio",
+      "extensions": [
+        "ogg",
+        "oga"
+      ],
+      "id": "ogg",
+      "label": "OGG",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "aiff",
+          "label": "AIFF"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "flac",
+          "label": "FLAC"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "m4a",
+          "label": "M4A"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "mp3",
+          "label": "MP3"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "black video"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "opus",
+          "label": "Opus"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "wav",
+          "label": "WAV"
+        }
+      ]
+    },
+    {
+      "category": "audio",
+      "extensions": [
+        "opus"
+      ],
+      "id": "opus",
+      "label": "Opus",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "aiff",
+          "label": "AIFF"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "flac",
+          "label": "FLAC"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "m4a",
+          "label": "M4A"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "mp3",
+          "label": "MP3"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "black video"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "ogg",
+          "label": "OGG"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "wav",
+          "label": "WAV"
+        }
+      ]
+    },
+    {
+      "category": "audio",
+      "extensions": [
+        "m4a"
+      ],
+      "id": "m4a",
+      "label": "M4A",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "aiff",
+          "label": "AIFF"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "flac",
+          "label": "FLAC"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "mp3",
+          "label": "MP3"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "black video"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "ogg",
+          "label": "OGG"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "opus",
+          "label": "Opus"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "wav",
+          "label": "WAV"
+        }
+      ]
+    },
+    {
+      "category": "audio",
+      "extensions": [
+        "wma"
+      ],
+      "id": "wma",
+      "label": "WMA",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "aiff",
+          "label": "AIFF"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "flac",
+          "label": "FLAC"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "m4a",
+          "label": "M4A"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "mp3",
+          "label": "MP3"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "black video"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "ogg",
+          "label": "OGG"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "opus",
+          "label": "Opus"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "wav",
+          "label": "WAV"
+        }
+      ]
+    },
+    {
+      "category": "audio",
+      "extensions": [
+        "aiff",
+        "aif"
+      ],
+      "id": "aiff",
+      "label": "AIFF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "flac",
+          "label": "FLAC"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "m4a",
+          "label": "M4A"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "mp3",
+          "label": "MP3"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "black video"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "ogg",
+          "label": "OGG"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "opus",
+          "label": "Opus"
+        },
+        {
+          "available": true,
+          "category": "audio",
+          "crossCategory": false,
+          "format": "wav",
+          "label": "WAV"
+        }
+      ]
+    },
+    {
+      "category": "animation",
+      "extensions": [
+        "gif"
+      ],
+      "id": "gif",
+      "label": "GIF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": false,
+          "format": "apng",
+          "label": "APNG"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "to video",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "first frame"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "webm",
+          "label": "WebM",
+          "note": "to video",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "animation",
+      "extensions": [
+        "apng"
+      ],
+      "id": "apng",
+      "label": "APNG",
+      "outputs": [
+        {
+          "available": true,
+          "category": "animation",
+          "crossCategory": false,
+          "format": "gif",
+          "label": "GIF"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "mp4",
+          "label": "MP4",
+          "note": "to video",
+          "options": [
+            {
+              "default": 23,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "category": "image",
+          "crossCategory": true,
+          "format": "png",
+          "label": "PNG",
+          "note": "first frame"
+        },
+        {
+          "available": true,
+          "category": "video",
+          "crossCategory": true,
+          "format": "webm",
+          "label": "WebM",
+          "note": "to video",
+          "options": [
+            {
+              "default": 32,
+              "label": "Quality (CRF, lower is better)",
+              "max": 51,
+              "min": 0,
+              "name": "crf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "category": "table",
+      "extensions": [
+        "csv"
+      ],
+      "id": "csv",
+      "label": "CSV",
+      "outputs": [
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": true,
+          "format": "html",
+          "label": "HTML",
+          "note": "as table"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "json",
+          "label": "JSON"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": true,
+          "format": "md",
+          "label": "Markdown",
+          "note": "as table"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "tsv",
+          "label": "TSV"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "xlsx",
+          "label": "Excel"
+        }
+      ]
+    },
+    {
+      "category": "table",
+      "extensions": [
+        "tsv"
+      ],
+      "id": "tsv",
+      "label": "TSV",
+      "outputs": [
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "csv",
+          "label": "CSV"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": true,
+          "format": "html",
+          "label": "HTML",
+          "note": "as table"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "json",
+          "label": "JSON"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": true,
+          "format": "md",
+          "label": "Markdown",
+          "note": "as table"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "xlsx",
+          "label": "Excel"
+        }
+      ]
+    },
+    {
+      "category": "table",
+      "extensions": [
+        "xlsx"
+      ],
+      "id": "xlsx",
+      "label": "Excel",
+      "outputs": [
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "csv",
+          "label": "CSV"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": true,
+          "format": "html",
+          "label": "HTML",
+          "note": "as table"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "json",
+          "label": "JSON"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": true,
+          "format": "md",
+          "label": "Markdown",
+          "note": "as table"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "tsv",
+          "label": "TSV"
+        }
+      ]
+    },
+    {
+      "category": "table",
+      "extensions": [
+        "json"
+      ],
+      "id": "json",
+      "label": "JSON",
+      "outputs": [
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "csv",
+          "label": "CSV"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": true,
+          "format": "html",
+          "label": "HTML",
+          "note": "as table"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": true,
+          "format": "md",
+          "label": "Markdown",
+          "note": "as table"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "tsv",
+          "label": "TSV"
+        },
+        {
+          "available": true,
+          "category": "table",
+          "crossCategory": false,
+          "format": "xlsx",
+          "label": "Excel"
+        }
+      ]
+    },
+    {
+      "category": "document",
+      "extensions": [
+        "md",
+        "markdown"
+      ],
+      "id": "md",
+      "label": "Markdown",
+      "outputs": [
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "docx",
+          "label": "Word"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "epub",
+          "label": "EPUB"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "html",
+          "label": "HTML"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "odt",
+          "label": "OpenDocument"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "rtf",
+          "label": "RTF"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "txt",
+          "label": "Text"
+        }
+      ]
+    },
+    {
+      "category": "document",
+      "extensions": [
+        "html",
+        "htm"
+      ],
+      "id": "html",
+      "label": "HTML",
+      "outputs": [
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "docx",
+          "label": "Word"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "epub",
+          "label": "EPUB"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "md",
+          "label": "Markdown"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "odt",
+          "label": "OpenDocument"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "rtf",
+          "label": "RTF"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "txt",
+          "label": "Text"
+        }
+      ]
+    },
+    {
+      "category": "document",
+      "extensions": [
+        "txt"
+      ],
+      "id": "txt",
+      "label": "Text",
+      "outputs": [
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "docx",
+          "label": "Word"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "epub",
+          "label": "EPUB"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "html",
+          "label": "HTML"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "md",
+          "label": "Markdown"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "odt",
+          "label": "OpenDocument"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "rtf",
+          "label": "RTF"
+        }
+      ]
+    },
+    {
+      "category": "document",
+      "extensions": [
+        "docx"
+      ],
+      "id": "docx",
+      "label": "Word",
+      "outputs": [
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "epub",
+          "label": "EPUB"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "html",
+          "label": "HTML"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "md",
+          "label": "Markdown"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "odt",
+          "label": "OpenDocument"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "rtf",
+          "label": "RTF"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "txt",
+          "label": "Text"
+        }
+      ]
+    },
+    {
+      "category": "document",
+      "extensions": [
+        "odt"
+      ],
+      "id": "odt",
+      "label": "OpenDocument",
+      "outputs": [
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "docx",
+          "label": "Word"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "epub",
+          "label": "EPUB"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "html",
+          "label": "HTML"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "md",
+          "label": "Markdown"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "rtf",
+          "label": "RTF"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "txt",
+          "label": "Text"
+        }
+      ]
+    },
+    {
+      "category": "document",
+      "extensions": [
+        "rtf"
+      ],
+      "id": "rtf",
+      "label": "RTF",
+      "outputs": [
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "docx",
+          "label": "Word"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "epub",
+          "label": "EPUB"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "html",
+          "label": "HTML"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "md",
+          "label": "Markdown"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "odt",
+          "label": "OpenDocument"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "txt",
+          "label": "Text"
+        }
+      ]
+    },
+    {
+      "category": "document",
+      "extensions": [
+        "epub"
+      ],
+      "id": "epub",
+      "label": "EPUB",
+      "outputs": [
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "docx",
+          "label": "Word"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "html",
+          "label": "HTML"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "md",
+          "label": "Markdown"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "odt",
+          "label": "OpenDocument"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "rtf",
+          "label": "RTF"
+        },
+        {
+          "available": true,
+          "category": "document",
+          "crossCategory": false,
+          "format": "txt",
+          "label": "Text"
+        }
+      ]
+    }
+  ],
+  "tools": {
+    "ffmpeg": true,
+    "imagemagick": true,
+    "libraw": true,
+    "pandoc": true
+  }
+}

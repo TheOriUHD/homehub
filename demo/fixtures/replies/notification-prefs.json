@@ -1,0 +1,22 @@
+{
+  "channels": [],
+  "eventTypes": [
+    "integration.unreachable",
+    "integration.recovered",
+    "alert.firing",
+    "alert.resolved",
+    "docker.job",
+    "security"
+  ],
+  "hasPushDevices": false,
+  "prefs": [],
+  "pushEventTypes": [
+    "signals",
+    "integration.unreachable",
+    "integration.recovered",
+    "alert.firing",
+    "alert.resolved",
+    "docker.job",
+    "security"
+  ]
+}

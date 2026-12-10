@@ -1,0 +1,16 @@
+[
+  {
+    "createdAt": "2026-12-10T15:07:38.005199+01:00",
+    "current": true,
+    "device": {
+      "model": "",
+      "name": "Snapshot",
+      "platform": ""
+    },
+    "expiresAt": "2027-06-08T16:07:38.004866+02:00",
+    "id": "37953b0e-d50f-471e-9e09-653eb12d56e3",
+    "ip": "127.0.0.1",
+    "lastSeenAt": "2026-12-10T15:07:38.005199+01:00",
+    "userAgent": "Go-http-client/1.1"
+  }
+]

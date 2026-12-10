@@ -1,0 +1,10 @@
+[
+  {
+    "enabled": true,
+    "id": "backup-7f3a2b10-1cd4",
+    "mode": "snapshot",
+    "schedule": "02:30",
+    "storage": "tank",
+    "vmids": "101,102"
+  }
+]

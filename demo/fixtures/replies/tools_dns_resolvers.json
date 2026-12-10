@@ -1,0 +1,25 @@
+[
+  {
+    "id": "system",
+    "label": "System default"
+  },
+  {
+    "id": "cloudflare",
+    "label": "Cloudflare (1.1.1.1)",
+    "server": "1.1.1.1:53"
+  },
+  {
+    "id": "google",
+    "label": "Google (8.8.8.8)",
+    "server": "8.8.8.8:53"
+  },
+  {
+    "id": "quad9",
+    "label": "Quad9 (9.9.9.9)",
+    "server": "9.9.9.9:53"
+  },
+  {
+    "id": "custom",
+    "label": "Custom server…"
+  }
+]

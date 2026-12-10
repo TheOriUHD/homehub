@@ -1,0 +1,95 @@
+{
+  "disks": [
+    {
+      "model": "Samsung 980 PRO",
+      "name": "nvme0n1",
+      "pool": "flash",
+      "serial": "S4EVNF0M",
+      "size": 1099511627776,
+      "temperature": 41,
+      "type": "SSD"
+    },
+    {
+      "model": "Samsung 980 PRO",
+      "name": "nvme1n1",
+      "pool": "flash",
+      "serial": "S4EVNF0N",
+      "size": 1099511627776,
+      "temperature": 42,
+      "type": "SSD"
+    },
+    {
+      "model": "WDC WD40EFRX",
+      "name": "sda",
+      "pool": "tank",
+      "serial": "WD-A1B2C3",
+      "size": 4398046511104,
+      "temperature": 34,
+      "type": "HDD"
+    },
+    {
+      "model": "WDC WD40EFRX",
+      "name": "sdb",
+      "pool": "tank",
+      "serial": "WD-D4E5F6",
+      "size": 4398046511104,
+      "temperature": 35,
+      "type": "HDD"
+    },
+    {
+      "model": "WDC WD40EFRX",
+      "name": "sdc",
+      "pool": "tank",
+      "serial": "WD-G7H8I9",
+      "size": 4398046511104,
+      "temperature": 33,
+      "type": "HDD"
+    },
+    {
+      "model": "WDC WD40EFRX",
+      "name": "sdd",
+      "pool": "tank",
+      "serial": "WD-J1K2L3",
+      "size": 4398046511104,
+      "temperature": 36,
+      "type": "HDD"
+    }
+  ],
+  "info": {
+    "cores": 8,
+    "hostname": "truenas.local",
+    "model": "Mini X+",
+    "physicalMemoryBytes": 68719476736,
+    "uptime": "6 days, 4:12:33",
+    "uptimeSeconds": 534753,
+    "version": "TrueNAS-SCALE-24.10.2"
+  },
+  "memory": {
+    "arcBytes": 25769803776,
+    "freeBytes": 22548578304,
+    "servicesBytes": 20401094656,
+    "totalBytes": 68719476736
+  },
+  "pools": [
+    {
+      "allocatedBytes": 549755813888,
+      "fragmentation": "1",
+      "freeBytes": 1649267441664,
+      "healthy": true,
+      "name": "flash",
+      "sizeBytes": 2199023255552,
+      "status": "ONLINE",
+      "usedPct": 25
+    },
+    {
+      "allocatedBytes": 9895604649984,
+      "fragmentation": "4",
+      "freeBytes": 7696581394432,
+      "healthy": true,
+      "name": "tank",
+      "sizeBytes": 17592186044416,
+      "status": "ONLINE",
+      "usedPct": 56.25
+    }
+  ]
+}

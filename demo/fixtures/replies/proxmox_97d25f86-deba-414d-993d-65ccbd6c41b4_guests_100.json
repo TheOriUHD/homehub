@@ -1,0 +1,31 @@
+{
+  "config": {
+    "agent": "1",
+    "boot": "order=scsi0;net0",
+    "cores": 2,
+    "memory": "2048",
+    "name": "debian12-tmpl",
+    "net0": "virtio=BC:24:11:3A:D6:5D,bridge=vmbr0",
+    "onboot": 1,
+    "ostype": "l26",
+    "scsi0": "tank:vm-100-disk-0,size=32G",
+    "scsihw": "virtio-scsi-single",
+    "sockets": 1,
+    "template": 1
+  },
+  "guest": {
+    "cpu": 0,
+    "diskBytes": 0,
+    "kind": "qemu",
+    "maxCpu": 2,
+    "maxDiskBytes": 34359738368,
+    "maxMemBytes": 2147483648,
+    "memBytes": 0,
+    "name": "debian12-tmpl",
+    "node": "pve1",
+    "status": "stopped",
+    "template": false,
+    "uptimeSeconds": 0,
+    "vmid": 100
+  }
+}

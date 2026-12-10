@@ -1,0 +1,405 @@
+{
+  "events": [
+    {
+      "cameraId": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "category": "person",
+      "confidence": 0.8,
+      "end": null,
+      "id": "8cd0e7b8addec2df04875d6969a20ac2",
+      "labels": [
+        "person"
+      ],
+      "score": 0.3,
+      "start": 1796911470000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/8cd0e7b8addec2df04875d6969a20ac2/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "03274ba04e9b42c6755e4376ddd17caa",
+      "category": "vehicle",
+      "confidence": 0.85,
+      "end": 1796911315000,
+      "id": "0a4cc91c78c4361c6225c589bbea4576",
+      "labels": [
+        "car"
+      ],
+      "score": 0.4,
+      "start": 1796911290000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/0a4cc91c78c4361c6225c589bbea4576/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "b2a26f0042e85ef0685168eab03f4283",
+      "category": "animal",
+      "confidence": 0.9,
+      "end": 1796911135000,
+      "id": "8c5245a1530a9e1938cd6cf1ecee795c",
+      "labels": [
+        "dog"
+      ],
+      "score": 0.5,
+      "start": 1796911110000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/8c5245a1530a9e1938cd6cf1ecee795c/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "4dc6bf3f3699967fcfd2abc16cfee84c",
+      "category": "motion",
+      "confidence": null,
+      "end": 1796910955000,
+      "id": "fee95e40be3e6e251ff2a2f05e7f9147",
+      "labels": [],
+      "score": 0.6,
+      "start": 1796910930000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/fee95e40be3e6e251ff2a2f05e7f9147/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "category": "package",
+      "confidence": 0.85,
+      "end": 1796910775000,
+      "id": "bb5e58005ba5b3a11175b3dcdebf3441",
+      "labels": [
+        "package"
+      ],
+      "score": 0.7,
+      "start": 1796910750000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/bb5e58005ba5b3a11175b3dcdebf3441/thumb.jpg",
+      "type": "package"
+    },
+    {
+      "cameraId": "03274ba04e9b42c6755e4376ddd17caa",
+      "category": "audio",
+      "confidence": null,
+      "end": 1796910595000,
+      "id": "aa7edbdb6bf41309fbc97661b16221ec",
+      "labels": [],
+      "score": 0.3,
+      "start": 1796910570000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/aa7edbdb6bf41309fbc97661b16221ec/thumb.jpg",
+      "type": "audio"
+    },
+    {
+      "cameraId": "b2a26f0042e85ef0685168eab03f4283",
+      "category": "person",
+      "confidence": 0.8,
+      "end": 1796910415000,
+      "id": "708d9290a414b3cf94c32b4e38d6a99a",
+      "labels": [
+        "person"
+      ],
+      "score": 0.4,
+      "start": 1796910390000,
+      "thumbUrl": null,
+      "type": "motion"
+    },
+    {
+      "cameraId": "4dc6bf3f3699967fcfd2abc16cfee84c",
+      "category": "vehicle",
+      "confidence": 0.85,
+      "end": 1796910235000,
+      "id": "764502c72bafc9f2a0bc19b070d326a9",
+      "labels": [
+        "car"
+      ],
+      "score": 0.5,
+      "start": 1796910210000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/764502c72bafc9f2a0bc19b070d326a9/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "category": "animal",
+      "confidence": 0.9,
+      "end": 1796910055000,
+      "id": "5bd781ae96ace9fa77706c1d624b2530",
+      "labels": [
+        "dog"
+      ],
+      "score": 0.6,
+      "start": 1796910030000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/5bd781ae96ace9fa77706c1d624b2530/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "03274ba04e9b42c6755e4376ddd17caa",
+      "category": "motion",
+      "confidence": null,
+      "end": 1796909875000,
+      "id": "681119ec662e5343208e223e0bfcbe57",
+      "labels": [],
+      "score": 0.7,
+      "start": 1796909850000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/681119ec662e5343208e223e0bfcbe57/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "b2a26f0042e85ef0685168eab03f4283",
+      "category": "package",
+      "confidence": 0.85,
+      "end": 1796909695000,
+      "id": "7104b8daa74588124148e01c2ff78718",
+      "labels": [
+        "package"
+      ],
+      "score": 0.3,
+      "start": 1796909670000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/7104b8daa74588124148e01c2ff78718/thumb.jpg",
+      "type": "package"
+    },
+    {
+      "cameraId": "4dc6bf3f3699967fcfd2abc16cfee84c",
+      "category": "audio",
+      "confidence": null,
+      "end": 1796909515000,
+      "id": "aa87d686dd940a3d2e3107cbf96545be",
+      "labels": [],
+      "score": 0.4,
+      "start": 1796909490000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/aa87d686dd940a3d2e3107cbf96545be/thumb.jpg",
+      "type": "audio"
+    },
+    {
+      "cameraId": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "category": "person",
+      "confidence": 0.8,
+      "end": 1796909335000,
+      "id": "abe49e6c44c3d741c881e2a230b69fe9",
+      "labels": [
+        "person"
+      ],
+      "score": 0.5,
+      "start": 1796909310000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/abe49e6c44c3d741c881e2a230b69fe9/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "03274ba04e9b42c6755e4376ddd17caa",
+      "category": "vehicle",
+      "confidence": 0.85,
+      "end": 1796909155000,
+      "id": "987aff75ca0866512066620ee03d75a3",
+      "labels": [
+        "car"
+      ],
+      "score": 0.6,
+      "start": 1796909130000,
+      "thumbUrl": null,
+      "type": "motion"
+    },
+    {
+      "cameraId": "b2a26f0042e85ef0685168eab03f4283",
+      "category": "animal",
+      "confidence": 0.9,
+      "end": 1796908975000,
+      "id": "ca7a7899f3f13c4613cc80e68df1165e",
+      "labels": [
+        "dog"
+      ],
+      "score": 0.7,
+      "start": 1796908950000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/ca7a7899f3f13c4613cc80e68df1165e/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "4dc6bf3f3699967fcfd2abc16cfee84c",
+      "category": "motion",
+      "confidence": null,
+      "end": 1796908795000,
+      "id": "344064b4d8b5016e1aa9a4f964ccb511",
+      "labels": [],
+      "score": 0.3,
+      "start": 1796908770000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/344064b4d8b5016e1aa9a4f964ccb511/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "category": "package",
+      "confidence": 0.85,
+      "end": 1796908615000,
+      "id": "7c2aec51a870649b93959dd307b424a4",
+      "labels": [
+        "package"
+      ],
+      "score": 0.4,
+      "start": 1796908590000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/7c2aec51a870649b93959dd307b424a4/thumb.jpg",
+      "type": "package"
+    },
+    {
+      "cameraId": "03274ba04e9b42c6755e4376ddd17caa",
+      "category": "audio",
+      "confidence": null,
+      "end": 1796908435000,
+      "id": "37f7a4db3799a0d72526797314c117a1",
+      "labels": [],
+      "score": 0.5,
+      "start": 1796908410000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/37f7a4db3799a0d72526797314c117a1/thumb.jpg",
+      "type": "audio"
+    },
+    {
+      "cameraId": "b2a26f0042e85ef0685168eab03f4283",
+      "category": "person",
+      "confidence": 0.8,
+      "end": 1796908255000,
+      "id": "a52e9193af93dadc5117952f4b9f662e",
+      "labels": [
+        "person"
+      ],
+      "score": 0.6,
+      "start": 1796908230000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/a52e9193af93dadc5117952f4b9f662e/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "4dc6bf3f3699967fcfd2abc16cfee84c",
+      "category": "vehicle",
+      "confidence": 0.85,
+      "end": 1796908075000,
+      "id": "8a8a7036ec5f09934b0f4ff8d2c9e9a2",
+      "labels": [
+        "car"
+      ],
+      "score": 0.7,
+      "start": 1796908050000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/8a8a7036ec5f09934b0f4ff8d2c9e9a2/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "category": "animal",
+      "confidence": 0.9,
+      "end": 1796907895000,
+      "id": "804e1c1faf7c050c6f1b094c75336b6c",
+      "labels": [
+        "dog"
+      ],
+      "score": 0.3,
+      "start": 1796907870000,
+      "thumbUrl": null,
+      "type": "motion"
+    },
+    {
+      "cameraId": "03274ba04e9b42c6755e4376ddd17caa",
+      "category": "motion",
+      "confidence": null,
+      "end": 1796907715000,
+      "id": "55fc3279366f1dbdd271256f083095ad",
+      "labels": [],
+      "score": 0.4,
+      "start": 1796907690000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/55fc3279366f1dbdd271256f083095ad/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "b2a26f0042e85ef0685168eab03f4283",
+      "category": "package",
+      "confidence": 0.85,
+      "end": 1796907535000,
+      "id": "df274412235e367d1dc471806b96f165",
+      "labels": [
+        "package"
+      ],
+      "score": 0.5,
+      "start": 1796907510000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/df274412235e367d1dc471806b96f165/thumb.jpg",
+      "type": "package"
+    },
+    {
+      "cameraId": "4dc6bf3f3699967fcfd2abc16cfee84c",
+      "category": "audio",
+      "confidence": null,
+      "end": 1796907355000,
+      "id": "40ce6fab456dc43772ff2c02d00010e1",
+      "labels": [],
+      "score": 0.6,
+      "start": 1796907330000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/40ce6fab456dc43772ff2c02d00010e1/thumb.jpg",
+      "type": "audio"
+    },
+    {
+      "cameraId": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "category": "person",
+      "confidence": 0.8,
+      "end": 1796907175000,
+      "id": "fb546d1c00ce7221c1279de22251cfa7",
+      "labels": [
+        "person"
+      ],
+      "score": 0.7,
+      "start": 1796907150000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/fb546d1c00ce7221c1279de22251cfa7/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "03274ba04e9b42c6755e4376ddd17caa",
+      "category": "vehicle",
+      "confidence": 0.85,
+      "end": 1796906995000,
+      "id": "43212241492097cc94629b290a03c604",
+      "labels": [
+        "car"
+      ],
+      "score": 0.3,
+      "start": 1796906970000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/43212241492097cc94629b290a03c604/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "b2a26f0042e85ef0685168eab03f4283",
+      "category": "animal",
+      "confidence": 0.9,
+      "end": 1796906815000,
+      "id": "4278dbe086a07fe55efe494e71a99a99",
+      "labels": [
+        "dog"
+      ],
+      "score": 0.4,
+      "start": 1796906790000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/4278dbe086a07fe55efe494e71a99a99/thumb.jpg",
+      "type": "motion"
+    },
+    {
+      "cameraId": "4dc6bf3f3699967fcfd2abc16cfee84c",
+      "category": "motion",
+      "confidence": null,
+      "end": 1796906635000,
+      "id": "c606851b4839f3b4cb0b591ddc0c03e9",
+      "labels": [],
+      "score": 0.5,
+      "start": 1796906610000,
+      "thumbUrl": null,
+      "type": "motion"
+    },
+    {
+      "cameraId": "e9f1fc8e89ca92e22a653c3bb540ea67",
+      "category": "package",
+      "confidence": 0.85,
+      "end": 1796906455000,
+      "id": "4be7c75150e56cf782579d18a63f612e",
+      "labels": [
+        "package"
+      ],
+      "score": 0.6,
+      "start": 1796906430000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/4be7c75150e56cf782579d18a63f612e/thumb.jpg",
+      "type": "package"
+    },
+    {
+      "cameraId": "03274ba04e9b42c6755e4376ddd17caa",
+      "category": "audio",
+      "confidence": null,
+      "end": 1796906275000,
+      "id": "2e9257bc6585326017520fae1b9f9898",
+      "labels": [],
+      "score": 0.7,
+      "start": 1796906250000,
+      "thumbUrl": "/api/nvr/cb5b4f20-8e8a-4016-922e-8a6532ade0ab/events/2e9257bc6585326017520fae1b9f9898/thumb.jpg",
+      "type": "audio"
+    }
+  ],
+  "nextCursor": null
+}

@@ -1,0 +1,31 @@
+{
+  "config": {
+    "agent": "1",
+    "boot": "order=scsi0;net0",
+    "cores": 2,
+    "memory": "4096",
+    "name": "web-01",
+    "net0": "virtio=BC:24:11:5A:F5:59,bridge=vmbr0",
+    "onboot": 1,
+    "ostype": "l26",
+    "scsi0": "tank:vm-101-disk-0,size=32G",
+    "scsihw": "virtio-scsi-single",
+    "sockets": 1,
+    "tags": "prod;web"
+  },
+  "guest": {
+    "cpu": 0.11539176,
+    "diskBytes": 0,
+    "kind": "qemu",
+    "maxCpu": 2,
+    "maxDiskBytes": 34359738368,
+    "maxMemBytes": 4294967296,
+    "memBytes": 2343867613,
+    "name": "web-01",
+    "node": "pve1",
+    "status": "running",
+    "template": false,
+    "uptimeSeconds": 162009,
+    "vmid": 101
+  }
+}
