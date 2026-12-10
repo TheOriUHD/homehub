@@ -17,6 +17,8 @@ type Grab struct {
 	Status     string     `db:"status"`
 	Stage      string     `db:"stage"`
 	Progress   float32    `db:"progress"`
+	Item       int        `db:"item"`
+	Items      int        `db:"items"`
 	Platform   string     `db:"platform"`
 	Title      string     `db:"title"`
 	Uploader   string     `db:"uploader"`
@@ -45,7 +47,7 @@ type GrabFile struct {
 }
 
 const (
-	grabCols = `id, user_id, url, status, stage, progress, platform, title, uploader, error,
+	grabCols = `id, user_id, url, status, stage, progress, item, items, platform, title, uploader, error,
 		created_at, finished_at, expires_at`
 	grabFileCols = `id, grab_id, position, kind, name, mime, bytes, width, height, duration_ms,
 		has_audio, has_thumb, note`
@@ -171,7 +173,7 @@ func (s *Store) DeleteFinishedGrabs(ctx context.Context, userID uuid.UUID) ([]uu
 // RequeueGrab resets a failed grab for another attempt, scoped to the owner.
 func (s *Store) RequeueGrab(ctx context.Context, userID, id uuid.UUID, expires time.Time) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `
-		update grabs set status = 'queued', stage = '', progress = 0, error = '',
+		update grabs set status = 'queued', stage = '', progress = 0, item = 0, items = 0, error = '',
 			finished_at = null, expires_at = $3
 		where id = $1 and user_id = $2 and status = 'failed'`, id, userID, expires)
 	if err != nil {
@@ -183,14 +185,15 @@ func (s *Store) RequeueGrab(ctx context.Context, userID, id uuid.UUID, expires t
 // SetGrabRunning marks a grab in flight.
 func (s *Store) SetGrabRunning(ctx context.Context, id uuid.UUID) error {
 	_, err := s.pool.Exec(ctx,
-		`update grabs set status = 'running', stage = 'resolving', progress = 0 where id = $1`, id)
+		`update grabs set status = 'running', stage = 'resolving', progress = 0, item = 0, items = 0 where id = $1`, id)
 	return err
 }
 
 // SetGrabProgress records the stage and progress (0..1) of a running grab, and
 // whatever the extractor has learned about the link so far.
-func (s *Store) SetGrabProgress(ctx context.Context, id uuid.UUID, stage string, progress float32) error {
-	_, err := s.pool.Exec(ctx, `update grabs set stage = $2, progress = $3 where id = $1`, id, stage, progress)
+func (s *Store) SetGrabProgress(ctx context.Context, id uuid.UUID, stage string, progress float32, item, items int) error {
+	_, err := s.pool.Exec(ctx, `update grabs set stage = $2, progress = $3, item = $4, items = $5 where id = $1`,
+		id, stage, progress, item, items)
 	return err
 }
 

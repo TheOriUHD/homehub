@@ -19,6 +19,10 @@ func (s *Server) GetSetupStatus(ctx context.Context, _ GetSetupStatusRequestObje
 		return nil, err
 	}
 	resp := GetSetupStatus200JSONResponse{NeedsSetup: count == 0, Version: version.Version}
+	if s.demo {
+		demo := true
+		resp.Demo = &demo
+	}
 	if count == 0 {
 		// Also covers an instance whose last user was deleted after startup:
 		// the wizard is reachable again, so it needs a token again.

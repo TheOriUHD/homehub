@@ -378,6 +378,10 @@ func toAPIGrab(g *store.Grab) Grab {
 		e := g.Error
 		out.Error = &e
 	}
+	if g.Status == "running" && g.Items > 1 && g.Item > 0 {
+		item, items := g.Item, g.Items
+		out.Item, out.Items = &item, &items
+	}
 	if g.FinishedAt != nil {
 		out.FinishedAt = g.FinishedAt
 	}

@@ -38,7 +38,8 @@ import (
 // are exactly the secrets the driver stores (SSH secrets may come from a
 // registry host instead), and a showIf points at a field that exists.
 func TestEveryIntegrationTypeDescribesItsForm(t *testing.T) {
-	drivers := []integration.Driver{
+	drivers := allDriversForTest()
+	_ = []integration.Driver{
 		proxmox.Driver{}, docker.Driver{}, pihole.Driver{}, adguard.Driver{}, homeassistant.Driver{},
 		dbsql.Driver{}, mongodb.Driver{}, truenas.Driver{}, amp.Driver{}, tailscale.Driver{}, caddy.Driver{},
 		aperture.Driver{}, moonraker.Driver{}, pbs.Driver{}, postgresql.Driver{}, unraid.Driver{},
@@ -98,5 +99,15 @@ func TestEveryIntegrationTypeDescribesItsForm(t *testing.T) {
 				t.Errorf("%s.%s: secret field the driver does not store", d.TypeID(), f.Key)
 			}
 		}
+	}
+}
+
+func allDriversForTest() []integration.Driver {
+	return []integration.Driver{
+		proxmox.Driver{}, docker.Driver{}, pihole.Driver{}, adguard.Driver{}, homeassistant.Driver{},
+		dbsql.Driver{}, mongodb.Driver{}, truenas.Driver{}, amp.Driver{}, tailscale.Driver{}, caddy.Driver{},
+		aperture.Driver{}, moonraker.Driver{}, pbs.Driver{}, postgresql.Driver{}, unraid.Driver{},
+		forgejo.Driver{}, prometheus.Driver{}, grafana.Driver{}, uptimekuma.Driver{}, ntfy.Driver{},
+		pocketid.Driver{}, cloudflared.Driver{}, switchui.Driver{}, minecraft.Driver{}, patchpilot.Driver{},
 	}
 }

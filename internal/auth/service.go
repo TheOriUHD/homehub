@@ -359,6 +359,20 @@ func (s *Service) IssueDeviceSession(ctx context.Context, userID uuid.UUID, ip, 
 	return token, sess, nil
 }
 
+// IssueCompanionSession issues a device token for a companion device (a
+// watch) on behalf of the device session it is paired with.
+func (s *Service) IssueCompanionSession(ctx context.Context, parent *store.Session, ip, userAgent, name, platform, model string) (string, *store.Session, error) {
+	token, hash, err := NewToken()
+	if err != nil {
+		return "", nil, err
+	}
+	sess, err := s.store.CreateCompanionSession(ctx, parent.ID, parent.UserID, hash, time.Now().Add(deviceIdleLimit), ip, userAgent, name, platform, model)
+	if err != nil {
+		return "", nil, err
+	}
+	return token, sess, nil
+}
+
 // ValidateSession resolves a presented token to a live session and user,
 // refreshing the rolling expiry at most once a minute but never past the
 // absolute lifetime cap.

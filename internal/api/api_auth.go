@@ -292,7 +292,7 @@ func toAPISessions(sessions []store.Session, current uuid.UUID) []SessionInfo {
 			Current:    sess.ID == current,
 		}
 		if sess.IsDevice() {
-			info.Device = &SessionDevice{Name: sess.DeviceName, Platform: sess.DevicePlatform, Model: sess.DeviceModel}
+			info.Device = &SessionDevice{Name: sess.DeviceName, Platform: sess.DevicePlatform, Model: sess.DeviceModel, CompanionOf: sess.CompanionOf}
 		}
 		out = append(out, info)
 	}
@@ -327,6 +327,40 @@ func (s *Server) CreateDeviceToken(ctx context.Context, req CreateDeviceTokenReq
 	s.audit.Log(ctx, actorFor(id), "auth.device_token_issued", "", "success",
 		map[string]any{"sessionId": sess.ID, "device": name, "platform": string(b.Platform), "model": model})
 	return CreateDeviceToken201JSONResponse{Id: sess.ID, Token: token, Name: name}, nil
+}
+
+// CreateCompanionToken lets an app's device session issue a token for its
+// paired companion device (a watch), so the two never share one token.
+func (s *Server) CreateCompanionToken(ctx context.Context, req CreateCompanionTokenRequestObject) (CreateCompanionTokenResponseObject, error) {
+	id := httpctx.IdentityFrom(ctx)
+	if id == nil {
+		return nil, ErrUnauthenticated
+	}
+	cur, err := s.store.GetSession(ctx, id.SessionID)
+	if err != nil || !cur.IsDevice() {
+		return CreateCompanionToken403JSONResponse{ForbiddenJSONResponse(errBody("not_device_session",
+			"only an app's device token can pair a companion device"))}, nil
+	}
+	if cur.CompanionOf != nil {
+		return CreateCompanionToken403JSONResponse{ForbiddenJSONResponse(errBody("companion_session",
+			"a companion device cannot pair another"))}, nil
+	}
+	b := req.Body
+	name := strings.TrimSpace(b.Name)
+	model := ""
+	if b.Model != nil {
+		model = strings.TrimSpace(*b.Model)
+	}
+	if name == "" || len(name) > 100 || len(model) > 100 {
+		return CreateCompanionToken400JSONResponse{BadRequestJSONResponse(errBody("bad_device", "name is required (at most 100 characters), model at most 100"))}, nil
+	}
+	token, sess, err := s.auth.IssueCompanionSession(ctx, cur, id.IP, id.UserAgent, name, string(b.Platform), model)
+	if err != nil {
+		return nil, err
+	}
+	s.audit.Log(ctx, actorFor(id), "auth.companion_token_issued", "", "success",
+		map[string]any{"sessionId": sess.ID, "pairedWith": cur.ID, "device": name, "platform": string(b.Platform), "model": model})
+	return CreateCompanionToken201JSONResponse{Id: sess.ID, Token: token, Name: name}, nil
 }
 
 // ---- TOTP + recovery management -------------------------------------------

@@ -348,17 +348,53 @@ type progressSink struct {
 	mu    sync.Mutex
 	last  time.Time
 	stage string
+	item  int
+	items int
+	frac  float32
+}
+
+// setItem records which of several items is downloading (1-based); the next
+// set carries it. A new item is always written at once.
+func (p *progressSink) setItem(item, items int) {
+	p.mu.Lock()
+	changed := item != p.item || items != p.items
+	p.item, p.items = item, items
+	p.mu.Unlock()
+	if changed {
+		p.set("downloading", p.lastFrac(), true)
+	}
+}
+
+// ytdlp adapts the sink to yt-dlp's progress.
+func (p *progressSink) ytdlp() progressFunc {
+	return func(f float32, item, items int) {
+		if items > 1 {
+			p.setItem(item, items)
+		}
+		p.set("downloading", f, false)
+	}
+}
+
+func (p *progressSink) lastFrac() float32 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.frac
 }
 
 func (p *progressSink) set(stage string, frac float32, force bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if !force && stage == p.stage && time.Since(p.last) < time.Second {
+		p.frac = frac
 		return
 	}
-	p.stage, p.last = stage, time.Now()
+	p.stage, p.last, p.frac = stage, time.Now(), frac
+	item, items := p.item, p.items
+	if items < 2 {
+		item, items = 0, 0
+	}
 	if p.s.store != nil {
-		_ = p.s.store.SetGrabProgress(context.Background(), p.g.ID, stage, frac)
+		_ = p.s.store.SetGrabProgress(context.Background(), p.g.ID, stage, frac, item, items)
 	}
 	p.s.emit(p.g.UserID, p.g.ID, "running")
 }
@@ -483,7 +519,7 @@ func (s *Service) fetch(ctx context.Context, link, work string, sink *progressSi
 	var lastErr error = errUnsupported
 	if bin, err := s.engines.Exec(ctx, EngineYtDlp); err == nil {
 		sink.set("resolving", 0, true)
-		files, err := s.runYtDlp(ctx, bin, work, link, func(f float32) { sink.set("downloading", f, false) })
+		files, err := s.runYtDlp(ctx, bin, work, link, sink.ytdlp())
 		if err == nil {
 			return files, nil
 		}
@@ -542,7 +578,7 @@ func (s *Service) fetchReddit(ctx context.Context, client *http.Client, link, wo
 	}
 	header := cookieHeader(lines)
 	sink.set("resolving", 0, true)
-	progress := func(f float32) { sink.set("downloading", f, false) }
+	progress := sink.ytdlp()
 	post, perr := resolveReddit(ctx, client, link, header)
 	var firstErr error
 	if perr == nil && post.media != "" {
@@ -645,11 +681,12 @@ func (s *Service) downloadRedditItems(ctx context.Context, bin string, client *h
 			}
 		}
 		base := float32(i)
+		sink.setItem(i+1, len(items))
 		sink.set("downloading", base/n, false)
 		var files []raw
 		var err error
 		if it.stream {
-			files, err = s.runYtDlp(ctx, bin, dir, it.url, func(f float32) { sink.set("downloading", (base+f)/n, false) })
+			files, err = s.runYtDlp(ctx, bin, dir, it.url, func(f float32, _, _ int) { sink.set("downloading", (base+f)/n, false) })
 		} else {
 			var p string
 			p, err = fetchDirect(ctx, client, it.url, filepath.Join(dir, "dl"), func(done, total int64) {

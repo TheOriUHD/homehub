@@ -585,6 +585,10 @@ function GrabRow({
                 grab.stage === "downloading" &&
                 grab.progress > 0 &&
                 ` ${Math.round(grab.progress * 100)}%`}
+              {grab.status === "running" &&
+                grab.item != null &&
+                grab.items != null &&
+                ` · ${t("tools.downloader.itemOf", { item: grab.item, items: grab.items })}`}
             </p>
             {grab.status === "running" && (
               <div className="bg-bg-subtle mt-1.5 h-1 overflow-hidden">

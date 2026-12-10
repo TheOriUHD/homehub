@@ -3766,7 +3766,8 @@
         "forgetTitle": "Forget the Reddit login?",
         "forgetBody": "Downloads go back to reading Reddit without an account.",
         "forgotten": "Reddit login forgotten"
-      }
+      },
+      "itemOf": "item {{item}} of {{items}}"
     },
     "workbench": {
       "allUtilities": "All utilities"

@@ -1,0 +1,47 @@
+# HomeHub read-only demo: simulated systems, one demo account, wiped on every
+# start. For trying the apps and for App Store review. Not installed by
+# default; it needs a host and a database of its own:
+#
+#   createdb homehub_demo                     (an EMPTY database, only for this)
+#   sudo cp deploy/homehub-demo.service /etc/systemd/system/
+#   sudo systemctl enable --now homehub-demo
+#
+# The demo refuses to start on a database that holds anything but a demo.
+# It listens on loopback only; put a TLS reverse proxy (Caddy) in front for
+# the public URL the apps are built with (HOMEHUB_DEMO_URL).
+[Unit]
+Description=HomeHub read-only demo
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+ExecStart=/opt/homehub/bin/homehub demo
+Environment=HOMEHUB_DATABASE_URL=postgres://homehub:homehub@127.0.0.1:5432/homehub_demo?sslmode=disable
+Environment=HOMEHUB_DATA_DIR=/var/lib/homehub-demo
+Environment=HOMEHUB_ADDR=127.0.0.1:8099
+Environment=HOMEHUB_MDNS=off
+StateDirectory=homehub-demo
+Restart=always
+RestartSec=3
+# A fresh demo every day: the restart wipes the database and every token.
+RuntimeMaxSec=1d
+
+# No network beyond this machine: the simulators, the database and the
+# reverse proxy are all on loopback, so the demo cannot reach anything real.
+IPAddressDeny=any
+IPAddressAllow=localhost
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

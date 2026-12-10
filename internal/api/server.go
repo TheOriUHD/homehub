@@ -106,6 +106,9 @@ type Server struct {
 	// self is the lazily built in-process API handler for SelfCall.
 	selfOnce sync.Once
 	self     http.Handler
+	// demo: a read-only demo server (see SetDemo).
+	demo       bool
+	demoLimits *demoLimits
 }
 
 var _ StrictServerInterface = (*Server)(nil)

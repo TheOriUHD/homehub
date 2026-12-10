@@ -50,6 +50,8 @@ type Deps struct {
 	// the helper build tag). Deliberately unauthenticated: the binary is
 	// not a secret, and curl cannot log in.
 	Helper fs.FS
+	// Demo makes every change answer 403 demo_read_only (see `homehub demo`).
+	Demo bool
 }
 
 func Handler(deps Deps) http.Handler {
@@ -72,6 +74,7 @@ func Handler(deps Deps) http.Handler {
 
 	r.Route("/api", func(apiRouter chi.Router) {
 		apiRouter.Use(withHTTPContext)
+		apiRouter.Use(demoReadOnly(deps.Demo))
 		apiRouter.Use(jsonBodyLimit)
 		apiRouter.Use(sessionMiddleware(deps))
 		apiRouter.Use(originGuard(deps))

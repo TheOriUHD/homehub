@@ -73,7 +73,11 @@ func galleryArgs(proxyURL, rawURL string) []string {
 }
 
 // runYtDlp downloads a link with yt-dlp into dir/dl and returns its files.
-func (s *Service) runYtDlp(ctx context.Context, bin, dir, rawURL string, progress func(float32), extra ...string) ([]raw, error) {
+// progressFunc gets the fraction of the whole link, and item of items when
+// the link holds several (0 of 0 otherwise).
+type progressFunc func(frac float32, item, items int)
+
+func (s *Service) runYtDlp(ctx context.Context, bin, dir, rawURL string, progress progressFunc, extra ...string) ([]raw, error) {
 	cmd := s.runner.Command(ctx, dir, Env(dir), bin, ytdlpArgs(s.proxy.URL(), rawURL, extra...)...)
 	// A post with several items reports "item N of M"; each item's own
 	// progress is bytes, or fragments when a stream's size is unknown.
@@ -84,13 +88,13 @@ func (s *Service) runYtDlp(ctx context.Context, bin, dir, rawURL string, progres
 			items, _ = strconv.ParseFloat(m[2], 64)
 			items = max(items, 1)
 			if progress != nil {
-				progress(float32((item - 1) / items))
+				progress(float32((item-1)/items), int(item), int(items))
 			}
 			return
 		}
 		if m := reProgress.FindStringSubmatch(line); m != nil && progress != nil {
 			if f, ok := itemFraction(m); ok {
-				progress(float32((item - 1 + f) / items))
+				progress(float32((item-1+f)/items), int(item), int(items))
 			}
 		}
 	})

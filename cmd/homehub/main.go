@@ -25,6 +25,12 @@ func main() {
 		return
 	}
 
+	// `homehub demo` runs the read-only public demo against its own database
+	// (see internal/demo); it wipes that database on every start.
+	if len(os.Args) > 1 && os.Args[1] == "demo" {
+		_ = os.Setenv("HOMEHUB_DEMO", "1")
+	}
+
 	if err := app.Run(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "homehub:", err)
 		os.Exit(1)

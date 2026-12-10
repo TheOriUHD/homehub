@@ -451,6 +451,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in to a demo server's demo account
+         * @description Exists only on a demo server (GET /setup/status says demo: true); a real instance answers 404 not_found. Issues a device token for the read-only demo account without a password, shaped like POST /auth/devices, so an app stores it the same way. The demo's data is simulated and wiped when the demo restarts, which ends its tokens.
+         */
+        post: operations["createDemoToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/devices/companion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a device token to a companion device (Apple Watch)
+         * @description Called with the phone app's device token (Authorization: Bearer) to give its paired watch a token of its own, so the two never share one. The companion token is a device session of the same user, listed in /auth/sessions with device.companionOf set to the phone's session. It works only while the phone's session is live: revoking or signing out the phone ends the watch's token too. Answers 403 not_device_session from a browser session and 403 companion_session from a companion.
+         */
+        post: operations["createCompanionToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/devices/push": {
         parameters: {
             query?: never;
@@ -6771,6 +6811,26 @@ export interface components {
             name: string;
             platform: string;
             model: string;
+            /**
+             * Format: uuid
+             * @description Set on a companion device (a watch) to the session of the phone it is paired with.
+             */
+            companionOf?: string;
+        };
+        DemoTokenRequest: {
+            /** @description The device's name, shown in the demo's session list */
+            name?: string;
+            /** @enum {string} */
+            platform?: "ios" | "ipados" | "macos" | "watchos" | "android";
+            model?: string;
+        };
+        CompanionTokenRequest: {
+            /** @description The watch's name, e.g. Alexs Apple Watch */
+            name: string;
+            /** @enum {string} */
+            platform: "watchos";
+            /** @description Hardware model, e.g. Watch7,1 */
+            model?: string;
         };
         DeviceTokenRequest: {
             /** @description The device's name, e.g. Alexs iPhone */
@@ -8002,6 +8062,7 @@ export interface components {
             /** @description Shown and sent only while every condition holds; a condition holds when the other field's value is one of equals (null matches a field left unset). Two fields share a key only as alternatives whose conditions never hold together, e.g. a password input and a key textarea both stored as the same secret. */
             showIf?: {
                 key: string;
+                /** @description Strings, booleans or numbers; null stands for "left unset". */
                 equals: unknown[];
             }[];
         };
@@ -8747,6 +8808,10 @@ export interface components {
              * @description 0..1 within the stage
              */
             progress: number;
+            /** @description While a link with several items (a gallery, a playlist) downloads: the item in progress, from 1. Absent for a single item or when unknown. progress then covers the whole link, not this item. */
+            item?: number;
+            /** @description The number of items, present together with item. */
+            items?: number;
             platform: string;
             title: string;
             uploader: string;
@@ -10810,6 +10875,8 @@ export interface operations {
                         version: string;
                         /** @description While setup is pending, the file on the server that holds the one-time setup token (it is also written to the server log). */
                         setupTokenPath?: string;
+                        /** @description true on a read-only demo server (`homehub demo`): sign in with POST /auth/demo, every change answers 403 demo_read_only. Absent on a real instance. */
+                        demo?: boolean;
                     };
                 };
             };
@@ -11421,6 +11488,58 @@ export interface operations {
         };
         responses: {
             /** @description The new device token, shown only this once */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceToken"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createDemoToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DemoTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description A device token for the demo account */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceToken"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createCompanionToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanionTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The companion's token, shown only this once */
             201: {
                 headers: {
                     [name: string]: unknown;

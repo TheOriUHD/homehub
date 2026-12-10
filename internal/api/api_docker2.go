@@ -326,15 +326,33 @@ func (s *Server) DockerListNetworks(ctx context.Context, req DockerListNetworksR
 	if err != nil {
 		return DockerListNetworks502JSONResponse{UpstreamErrorJSONResponse(dockerUpstreamErr(err))}, nil
 	}
+	// The list endpoint leaves each network's containers empty (only an
+	// inspect fills them), so count them from the containers' own settings.
+	members := map[string]int{}
+	if containers, cerr := conn.Client.ContainerList(ctx, containerListAll()); cerr == nil {
+		for _, c := range containers {
+			if c.NetworkSettings == nil {
+				continue
+			}
+			for name, ep := range c.NetworkSettings.Networks {
+				if ep != nil && ep.NetworkID != "" {
+					members["id:"+ep.NetworkID]++
+				} else {
+					members["name:"+name]++
+				}
+			}
+		}
+	}
 	out := []DockerNetwork{}
 	for _, net := range networks {
 		builtin := net.Name == "bridge" || net.Name == "host" || net.Name == "none"
+		count := max(len(net.Containers), members["id:"+net.ID]+members["name:"+net.Name])
 		out = append(out, DockerNetwork{
 			Id:         net.ID,
 			Name:       net.Name,
 			Driver:     net.Driver,
 			Scope:      net.Scope,
-			Containers: len(net.Containers),
+			Containers: count,
 			Builtin:    builtin,
 		})
 	}

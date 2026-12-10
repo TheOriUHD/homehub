@@ -32,7 +32,7 @@ func (s *Server) ListIntegrationTypes(ctx context.Context, _ ListIntegrationType
 			Id:          d.TypeID(),
 			Name:        d.DisplayName(),
 			Description: d.Description(),
-			SecretNames: d.SecretNames(),
+			SecretNames: append([]string{}, d.SecretNames()...), // [] not null for strict clients
 			Fields:      append([]integration.Field{}, integration.FieldsFor(d.TypeID())...),
 			CreateVia:   integration.CreateVia(d.TypeID()),
 		})

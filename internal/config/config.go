@@ -33,11 +33,15 @@ type Config struct {
 	// session list. Set HOMEHUB_TRUSTED_PROXIES only when running behind a
 	// reverse proxy.
 	TrustedProxies []*net.IPNet
+	// Demo runs the read-only public demo (`homehub demo`, HOMEHUB_DEMO=1):
+	// the database is wiped and seeded with simulated systems on start.
+	Demo bool
 }
 
 func Load() (*Config, error) {
 	cfg := &Config{
 		DataDir:     envOr("HOMEHUB_DATA_DIR", "./data"),
+		Demo:        os.Getenv("HOMEHUB_DEMO") == "1",
 		DatabaseURL: envOr("HOMEHUB_DATABASE_URL", "postgres://homehub:homehub@localhost:5432/homehub?sslmode=disable"),
 		MasterKey:   os.Getenv("HOMEHUB_MASTER_KEY"),
 	}

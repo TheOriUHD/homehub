@@ -99,7 +99,18 @@ func (s *Service) RevokeSession(ctx context.Context, sessionID uuid.UUID) error 
 	err := s.store.RevokeSession(ctx, sessionID)
 	// Close even when the row was already revoked: the sockets are what's
 	// left of it.
-	s.closeConns(func(sid uuid.UUID, _ trackedConn) bool { return sid == sessionID })
+	companions, _ := s.store.CompanionSessionIDs(ctx, sessionID)
+	s.closeConns(func(sid uuid.UUID, _ trackedConn) bool {
+		if sid == sessionID {
+			return true
+		}
+		for _, c := range companions {
+			if sid == c {
+				return true
+			}
+		}
+		return false
+	})
 	return err
 }
 

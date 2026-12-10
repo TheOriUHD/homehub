@@ -7,8 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -28,6 +31,8 @@ import (
 	"github.com/TheOriUHD/homehub/internal/convert"
 	"github.com/TheOriUHD/homehub/internal/db"
 	"github.com/TheOriUHD/homehub/internal/dbdump"
+	"github.com/TheOriUHD/homehub/internal/demo"
+	"github.com/TheOriUHD/homehub/internal/discovery"
 	"github.com/TheOriUHD/homehub/internal/grab"
 	"github.com/TheOriUHD/homehub/internal/httpserver"
 	"github.com/TheOriUHD/homehub/internal/integration"
@@ -101,6 +106,14 @@ func Run(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
+	if cfg.Demo {
+		// The demo's database is its own and starts from nothing every time;
+		// a database that holds anything else is refused, never wiped.
+		logger.Warn("demo mode: read-only, simulated systems, database wiped on start")
+		if err := demo.Reset(ctx, cfg.DatabaseURL, logger); err != nil {
+			return err
+		}
+	}
 	if err := db.Migrate(ctx, cfg.DatabaseURL, logger); err != nil {
 		return err
 	}
@@ -122,7 +135,7 @@ func Run(ctx context.Context) error {
 	engine := rbac.NewEngine(st)
 	authSvc := auth.New(st, v, auditSvc, settingsSvc, logger)
 	authSvc.UseSetupGate(auth.NewSetupGate(cfg.DataDir, logger))
-	if n, err := st.CountUsers(ctx); err == nil && n == 0 {
+	if n, err := st.CountUsers(ctx); err == nil && n == 0 && !cfg.Demo {
 		// Print the token now, so it is in the log the admin is already
 		// watching while the service starts.
 		if err := authSvc.SetupGate().Ensure(); err != nil {
@@ -376,6 +389,7 @@ func Run(ctx context.Context) error {
 	if grabSvc != nil {
 		apiServer.SetGrab(grabSvc)
 	}
+	apiServer.SetDemo(cfg.Demo)
 
 	// Calendar: local + CalDAV + ICS/trash feeds; upstreams re-sync on a
 	// 15-minute cadence.
@@ -426,6 +440,7 @@ func Run(ctx context.Context) error {
 		MC:       mcRegistry,
 		UI:       web.UI(),
 		Helper:   helper.FS(),
+		Demo:     cfg.Demo,
 	})
 	server := httpserver.NewServer(cfg.HTTPAddr, handler)
 
@@ -437,6 +452,11 @@ func Run(ctx context.Context) error {
 	go apiServer.RunSFTP(jobsCtx)
 	if err := ensureMaintenanceSchedule(ctx, st); err != nil {
 		logger.Warn("could not ensure maintenance schedule", "error", err)
+	}
+	if cfg.Demo {
+		if err := demo.Seed(ctx, st, v, noApply{}, logger); err != nil {
+			return err
+		}
 	}
 	if err := manager.Start(ctx); err != nil {
 		return err
@@ -450,6 +470,29 @@ func Run(ctx context.Context) error {
 			errCh <- err
 		}
 	}()
+
+	// Bonjour: the apps find this server on the LAN as _homehub._tcp.
+	// HOMEHUB_MDNS=off turns it off; HOMEHUB_NAME names the instance.
+	if !cfg.Demo && !strings.EqualFold(os.Getenv("HOMEHUB_MDNS"), "off") {
+		if port := listenPort(cfg.HTTPAddr); port > 0 {
+			info := discovery.Info{Port: port, TXT: func() []string {
+				txt := []string{"version=" + version.Version, "scheme=http", "path=/"}
+				if name := strings.TrimSpace(os.Getenv("HOMEHUB_NAME")); name != "" {
+					txt = append(txt, "name="+name)
+				}
+				// A loopback App URL means nothing to a phone; leave it out.
+				if u := settingsSvc.AppURL(context.Background()); u != "" && !loopbackURL(u) {
+					txt = append(txt, "url="+u)
+				}
+				return txt
+			}}
+			if _, err := discovery.Start(ctx, info, logger); err != nil {
+				logger.Warn("local discovery (mDNS) unavailable", "error", err)
+			} else {
+				logger.Info("announcing on the LAN", "service", discovery.Service, "port", port)
+			}
+		}
+	}
 
 	select {
 	case err := <-errCh:
@@ -697,4 +740,33 @@ func ensureMaintenanceSchedule(ctx context.Context, st *store.Store) error {
 		return err
 	}
 	return st.EnsureSchedule(ctx, "Calendar sync", "calendar.sync", map[string]any{}, "*/15 * * * *", next)
+}
+
+// listenPort is the TCP port of a listen address such as ":8080".
+func listenPort(addr string) int {
+	_, p, err := net.SplitHostPort(addr)
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(p)
+	return n
+}
+
+// noApply leaves opening the seeded integrations to the manager's start.
+type noApply struct{}
+
+func (noApply) Apply(context.Context, uuid.UUID) {}
+
+// loopbackURL reports whether a URL points at this machine only.
+func loopbackURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return true
+	}
+	h := strings.ToLower(u.Hostname())
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }

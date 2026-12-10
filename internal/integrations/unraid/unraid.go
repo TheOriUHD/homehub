@@ -250,6 +250,11 @@ func toDisk(d arrayDisk) Disk {
 		Name: text(d.Name), Device: text(d.Device), Role: d.Type, Status: text(d.Status), TemperatureC: d.Temp,
 		UsedBytes: int64(d.FsUsed) * kilobyte, TotalBytes: int64(d.FsSize) * kilobyte, Errors: int64(d.NumErrors), Spinning: d.IsSpinning,
 	}
+	// Unraid lists its USB boot device among the caches, typed CACHE, under
+	// the slot name "flash". It is the boot drive, not a pool member.
+	if strings.EqualFold(out.Name, "flash") && (out.Role == "CACHE" || out.Role == "") {
+		out.Role = "BOOT"
+	}
 	// Parity disks have no filesystem; their size is all there is to show.
 	if out.TotalBytes == 0 {
 		out.TotalBytes = int64(d.Size) * kilobyte

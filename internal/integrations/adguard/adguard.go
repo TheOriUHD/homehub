@@ -207,10 +207,11 @@ func (c *Conn) Collect(ctx context.Context) ([]metrics.Sample, error) {
 
 func (c *Conn) Stats(ctx context.Context) (*dns.Stats, error) {
 	var stats struct {
-		NumQueries         int64 `json:"num_dns_queries"`
-		NumBlocked         int64 `json:"num_blocked_filtering"`
-		NumBlockedSafebro  int64 `json:"num_replaced_safebrowsing"`
-		NumBlockedParental int64 `json:"num_replaced_parental"`
+		NumQueries         int64              `json:"num_dns_queries"`
+		NumBlocked         int64              `json:"num_blocked_filtering"`
+		NumBlockedSafebro  int64              `json:"num_replaced_safebrowsing"`
+		NumBlockedParental int64              `json:"num_replaced_parental"`
+		TopClients         []map[string]int64 `json:"top_clients"`
 	}
 	if err := c.client.call(ctx, "GET", "/control/stats", nil, &stats); err != nil {
 		return nil, err
@@ -241,7 +242,18 @@ func (c *Conn) Stats(ctx context.Context) (*dns.Stats, error) {
 	}
 	rules += int64(len(filtering.UserRules))
 
-	clients, _ := c.Clients(ctx)
+	// Clients seen: the configured clients plus the ones AdGuard discovered
+	// at runtime (queries, ARP, rDNS, DHCP). Configured clients alone are
+	// usually none on a home network.
+	var seen struct {
+		Clients     []json.RawMessage `json:"clients"`
+		AutoClients []json.RawMessage `json:"auto_clients"`
+	}
+	_ = c.client.call(ctx, "GET", "/control/clients", nil, &seen)
+	clientsSeen := int64(len(seen.Clients) + len(seen.AutoClients))
+	if clientsSeen == 0 {
+		clientsSeen = int64(len(stats.TopClients))
+	}
 
 	blocked := stats.NumBlocked + stats.NumBlockedSafebro + stats.NumBlockedParental
 	pct := 0.0
@@ -252,7 +264,7 @@ func (c *Conn) Stats(ctx context.Context) (*dns.Stats, error) {
 		QueriesToday:   stats.NumQueries,
 		BlockedToday:   blocked,
 		BlockedPct:     pct,
-		ClientsSeen:    int64(len(clients)),
+		ClientsSeen:    clientsSeen,
 		DomainsOnLists: rules,
 		Enabled:        status.ProtectionEnabled,
 		Version:        status.Version,

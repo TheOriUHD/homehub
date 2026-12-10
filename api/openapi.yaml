@@ -43,6 +43,12 @@ paths:
                   setupTokenPath:
                     type: string
                     description: While setup is pending, the file on the server that holds the one-time setup token (it is also written to the server log).
+                  demo:
+                    type: boolean
+                    description: >
+                      true on a read-only demo server (`homehub demo`): sign in
+                      with POST /auth/demo, every change answers 403
+                      demo_read_only. Absent on a real instance.
 
   /public/landing:
     get:
@@ -579,6 +585,63 @@ paths:
       responses:
         "201":
           description: The new device token, shown only this once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceToken" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /auth/demo:
+    post:
+      operationId: createDemoToken
+      summary: Sign in to a demo server's demo account
+      description: >
+        Exists only on a demo server (GET /setup/status says demo: true);
+        a real instance answers 404 not_found. Issues a device token for the
+        read-only demo account without a password, shaped like POST
+        /auth/devices, so an app stores it the same way. The demo's data is
+        simulated and wiped when the demo restarts, which ends its tokens.
+      security: []
+      tags: [auth]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DemoTokenRequest" }
+      responses:
+        "201":
+          description: A device token for the demo account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceToken" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /auth/devices/companion:
+    post:
+      operationId: createCompanionToken
+      summary: Issue a device token to a companion device (Apple Watch)
+      description: >
+        Called with the phone app's device token (Authorization: Bearer) to
+        give its paired watch a token of its own, so the two never share one.
+        The companion token is a device session of the same user, listed in
+        /auth/sessions with device.companionOf set to the phone's session. It
+        works only while the phone's session is live: revoking or signing out
+        the phone ends the watch's token too. Answers 403 not_device_session
+        from a browser session and 403 companion_session from a companion.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompanionTokenRequest" }
+      responses:
+        "201":
+          description: The companion's token, shown only this once
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DeviceToken" }
@@ -10733,6 +10796,25 @@ components:
         name: { type: string }
         platform: { type: string }
         model: { type: string }
+        companionOf:
+          type: string
+          format: uuid
+          description: Set on a companion device (a watch) to the session of the phone it is paired with.
+
+    DemoTokenRequest:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100, description: "The device's name, shown in the demo's session list" }
+        platform: { type: string, enum: [ios, ipados, macos, watchos, android] }
+        model: { type: string, maxLength: 100 }
+
+    CompanionTokenRequest:
+      type: object
+      required: [name, platform]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100, description: "The watch's name, e.g. Alexs Apple Watch" }
+        platform: { type: string, enum: [watchos] }
+        model: { type: string, maxLength: 100, description: "Hardware model, e.g. Watch7,1" }
 
     DeviceTokenRequest:
       type: object
@@ -11971,7 +12053,8 @@ components:
               key: { type: string }
               equals:
                 type: array
-                items: {}
+                description: Strings, booleans or numbers; null stands for "left unset".
+                items: { nullable: true }
 
     Integration:
       type: object
@@ -12978,6 +13061,13 @@ components:
         status: { type: string, enum: [queued, running, done, failed] }
         stage: { type: string, description: "resolving, downloading or optimizing while running" }
         progress: { type: number, format: float, description: "0..1 within the stage" }
+        item:
+          type: integer
+          description: >
+            While a link with several items (a gallery, a playlist) downloads:
+            the item in progress, from 1. Absent for a single item or when
+            unknown. progress then covers the whole link, not this item.
+        items: { type: integer, description: "The number of items, present together with item." }
         platform: { type: string }
         title: { type: string }
         uploader: { type: string }

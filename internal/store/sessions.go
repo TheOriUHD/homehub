@@ -21,13 +21,15 @@ type Session struct {
 	DeviceName     string `db:"device_name"`
 	DevicePlatform string `db:"device_platform"`
 	DeviceModel    string `db:"device_model"`
+	// Set on a companion device's session (see 00055): the phone's session.
+	CompanionOf *uuid.UUID `db:"companion_of"`
 }
 
 // IsDevice reports whether the session belongs to an installed app.
 func (s *Session) IsDevice() bool { return s.DeviceName != "" }
 
 const sessionCols = `id, user_id, created_at, last_seen_at, expires_at, ip, user_agent, revoked_at, view_as_role_id,
-	device_name, device_platform, device_model`
+	device_name, device_platform, device_model, companion_of`
 
 func (s *Store) CreateSession(ctx context.Context, userID uuid.UUID, tokenHash []byte, expiresAt time.Time, ip, userAgent string) (*Session, error) {
 	return scanOne[Session](s.pool.Query(ctx, `
@@ -38,6 +40,16 @@ func (s *Store) CreateSession(ctx context.Context, userID uuid.UUID, tokenHash [
 }
 
 // CreateDeviceSession issues a session to an installed app.
+// CreateCompanionSession issues a device session tied to a parent device
+// session; it lives only while the parent does.
+func (s *Store) CreateCompanionSession(ctx context.Context, parent uuid.UUID, userID uuid.UUID, tokenHash []byte, expiresAt time.Time, ip, userAgent, name, platform, model string) (*Session, error) {
+	return scanOne[Session](s.pool.Query(ctx, `
+		insert into sessions (user_id, token_hash, expires_at, ip, user_agent, device_name, device_platform, device_model, companion_of)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		returning `+sessionCols,
+		userID, tokenHash, expiresAt, ip, userAgent, name, platform, model, parent))
+}
+
 func (s *Store) CreateDeviceSession(ctx context.Context, userID uuid.UUID, tokenHash []byte, expiresAt time.Time, ip, userAgent, name, platform, model string) (*Session, error) {
 	return scanOne[Session](s.pool.Query(ctx, `
 		insert into sessions (user_id, token_hash, expires_at, ip, user_agent, device_name, device_platform, device_model)
@@ -60,7 +72,10 @@ func (s *Store) SessionByTokenHash(ctx context.Context, tokenHash []byte) (*Sess
 		where s.token_hash = $1
 		  and s.revoked_at is null
 		  and s.expires_at > now()
-		  and u.status = 'active'`,
+		  and u.status = 'active'
+		  and (s.companion_of is null or exists (
+		        select 1 from sessions p
+		        where p.id = s.companion_of and p.revoked_at is null and p.expires_at > now()))`,
 		tokenHash)
 	var sess Session
 	var u User
@@ -92,6 +107,11 @@ func (s *Store) SetSessionViewAs(ctx context.Context, id uuid.UUID, roleID *uuid
 func (s *Store) RevokeSession(ctx context.Context, id uuid.UUID) error {
 	tag, err := s.pool.Exec(ctx,
 		`update sessions set revoked_at = now(), apns_token = null, apns_env = '' where id = $1 and revoked_at is null`, id)
+	if err == nil {
+		// Its companions (a watch paired with this phone) end with it.
+		_, _ = s.pool.Exec(ctx,
+			`update sessions set revoked_at = now(), apns_token = null, apns_env = '' where companion_of = $1 and revoked_at is null`, id)
+	}
 	if err != nil {
 		return err
 	}
@@ -131,4 +151,22 @@ func (s *Store) CleanupSessions(ctx context.Context) (int64, error) {
 		where expires_at < now() - interval '7 days'
 		   or revoked_at < now() - interval '7 days'`)
 	return tag.RowsAffected(), err
+}
+
+// CompanionSessionIDs lists the companion sessions paired with a session.
+func (s *Store) CompanionSessionIDs(ctx context.Context, parent uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.pool.Query(ctx, `select id from sessions where companion_of = $1`, parent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }

@@ -400,3 +400,32 @@ There is no dedicated route. Logs use the one-time **terminal ticket** socket `/
 - **Logout or revocation:** close **1008 "signed out"** at once, or within 30 s for other session ends (`server.go:403-440`).
 - **Client close:** cancels the Docker stream (`docker.go:108-116`).
 - **No auto-reconnect** in the web client (`terminal.tsx:51-52`). A manual reconnect mints a new ticket and replays `tail` lines, so duplicates appear (`container-detail.tsx:505-509`).
+
+## Local discovery (Bonjour)
+
+A running server announces itself on its LAN over multicast DNS:
+
+- **Service:** `_homehub._tcp.local.`, instance `HomeHub (<hostname>)`, SRV on the HTTP port (8080 by default),
+  A records for the interface the question came in on. Docker bridges, VPN interfaces and loopback are skipped.
+- **TXT:** `version=<server version>`, `scheme=http`, `path=/`, `url=<App URL>` when Settings has one,
+  `name=<HOMEHUB_NAME>` when that variable is set.
+- **Confirm** a found server with the unauthenticated `GET /api/setup/status` (`version`, `needsSetup`).
+- The responder shares UDP 5353 with other responders on the host, answers only for its own names, announces at start
+  and every 5 minutes, and sends a goodbye (TTL 0) on shutdown. `HOMEHUB_MDNS=off` turns it off.
+
+## Demo server
+
+`homehub demo` runs a read-only demo for trying the apps and for App Store review. It is a separate process with a
+database of its own, never a switch on a real instance.
+
+- **Database:** wiped and seeded on every start. It must be empty or already the demo's (marked by the table
+  `homehub_demo_instance`); any other database is refused, never wiped.
+- **Data:** simulated Proxmox, Aperture cameras, TrueNAS, AMP game servers and Tailscale, served on loopback by the
+  built-in simulators. Nothing real is configured or reachable. The shipped unit also denies all non-loopback traffic.
+- **Account:** `demo`, Viewer role, no password. `POST /api/auth/demo` (unauthenticated; a real server answers 404)
+  returns `{id, token, name}` like `POST /api/auth/devices`. At most 5 sign-ins per address in a burst, one per
+  10 seconds after that. `GET /api/setup/status` says `demo: true`.
+- **Read-only:** every request other than GET, HEAD and OPTIONS answers `403 {"code":"demo_read_only"}`, except
+  `POST /api/auth/demo` and `POST /api/auth/logout`.
+- **Running it:** `deploy/homehub-demo.service` (loopback port 8099, restart daily so the demo starts fresh), behind
+  a TLS reverse proxy for the public URL.

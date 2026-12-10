@@ -3766,7 +3766,8 @@
         "forgetTitle": "Reddit-Anmeldung vergessen?",
         "forgetBody": "Downloads lesen Reddit dann wieder ohne Konto.",
         "forgotten": "Reddit-Anmeldung vergessen"
-      }
+      },
+      "itemOf": "Element {{item}} von {{items}}"
     },
     "workbench": {
       "allUtilities": "Alle Werkzeuge"
