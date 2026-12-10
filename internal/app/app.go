@@ -476,15 +476,7 @@ func Run(ctx context.Context) error {
 	if !cfg.Demo && !strings.EqualFold(os.Getenv("HOMEHUB_MDNS"), "off") {
 		if port := listenPort(cfg.HTTPAddr); port > 0 {
 			info := discovery.Info{Port: port, TXT: func() []string {
-				txt := []string{"version=" + version.Version, "scheme=http", "path=/"}
-				if name := strings.TrimSpace(os.Getenv("HOMEHUB_NAME")); name != "" {
-					txt = append(txt, "name="+name)
-				}
-				// A loopback App URL means nothing to a phone; leave it out.
-				if u := settingsSvc.AppURL(context.Background()); u != "" && !loopbackURL(u) {
-					txt = append(txt, "url="+u)
-				}
-				return txt
+				return advertTXT(os.Getenv("HOMEHUB_ADVERTISE_URL"), settingsSvc.AppURL(context.Background()), os.Getenv("HOMEHUB_NAME"))
 			}}
 			if _, err := discovery.Start(ctx, info, logger); err != nil {
 				logger.Warn("local discovery (mDNS) unavailable", "error", err)
@@ -756,6 +748,34 @@ func listenPort(addr string) int {
 type noApply struct{}
 
 func (noApply) Apply(context.Context, uuid.UUID) {}
+
+// advertTXT builds the Bonjour TXT record. The URL clients should use is
+// HOMEHUB_ADVERTISE_URL (the reverse-proxied https address), else the App
+// URL when it is not loopback; scheme follows it. Without either, clients
+// reach this listener directly over http.
+func advertTXT(advertise, appURL, name string) []string {
+	target := ""
+	for _, u := range []string{advertise, appURL} {
+		u = strings.TrimRight(strings.TrimSpace(u), "/")
+		if p, err := url.Parse(u); err == nil && (p.Scheme == "http" || p.Scheme == "https") && p.Host != "" && !loopbackURL(u) {
+			target = u
+			break
+		}
+	}
+	scheme := "http"
+	if target != "" {
+		p, _ := url.Parse(target)
+		scheme = p.Scheme
+	}
+	txt := []string{"version=" + version.Version, "scheme=" + scheme, "path=/"}
+	if name = strings.TrimSpace(name); name != "" {
+		txt = append(txt, "name="+name)
+	}
+	if target != "" {
+		txt = append(txt, "url="+target)
+	}
+	return txt
+}
 
 // loopbackURL reports whether a URL points at this machine only.
 func loopbackURL(raw string) bool {

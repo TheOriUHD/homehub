@@ -407,7 +407,9 @@ A running server announces itself on its LAN over multicast DNS:
 
 - **Service:** `_homehub._tcp.local.`, instance `HomeHub (<hostname>)`, SRV on the HTTP port (8080 by default),
   A records for the interface the question came in on. Docker bridges, VPN interfaces and loopback are skipped.
-- **TXT:** `version=<server version>`, `scheme=http`, `path=/`, `url=<App URL>` when Settings has one,
+- **TXT:** `version=<server version>`, `path=/`, and `url` + `scheme` for the address clients should use:
+  `HOMEHUB_ADVERTISE_URL` (set it to the reverse-proxied https URL), else the App URL setting when it is not a
+  loopback address. Without either, `scheme=http` and no `url`: clients use the SRV host and port directly.
   `name=<HOMEHUB_NAME>` when that variable is set.
 - **Confirm** a found server with the unauthenticated `GET /api/setup/status` (`version`, `needsSetup`).
 - The responder shares UDP 5353 with other responders on the host, answers only for its own names, announces at start
