@@ -18,5 +18,6 @@ func main() {
 
 	fmt.Printf("aperturesim listening on %s\n", *addr)
 	fmt.Printf("api token: %s\n", aperturesim.APIKey)
+	go aperturesim.Prerender()
 	log.Fatal(http.ListenAndServe(*addr, aperturesim.New()))
 }

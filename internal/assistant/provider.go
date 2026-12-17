@@ -37,6 +37,11 @@ type Turn struct {
 	Text    string
 	Calls   []ToolCall
 	Results []ToolResult
+	// Raw is the provider's own encoding of an assistant turn, when the
+	// provider needs to see it again verbatim (Anthropic web search results
+	// that the next round of the tool loop must still be able to cite).
+	// Providers that do not set it ignore it.
+	Raw json.RawMessage
 }
 
 // Reply is the model's next step: tool calls to run, or final text.
@@ -44,6 +49,8 @@ type Reply struct {
 	Text  string
 	Calls []ToolCall
 	Usage Usage
+	// Raw: see Turn.Raw.
+	Raw json.RawMessage
 }
 
 // Usage is what one model call consumed. A turn sums it across every round

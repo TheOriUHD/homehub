@@ -124,7 +124,7 @@ func (s *Sim) ensureEventsLocked() {
 	labels := []struct {
 		typ, label string
 	}{{"motion", "person"}, {"motion", "car"}, {"motion", "dog"}, {"motion", ""}, {"package", "package"}, {"audio", ""}}
-	cams := []string{CamZimmer, CamSchlaf, Cam3DPrinter, CamA1Mini}
+	cams := []string{CamGarden, CamGarage, CamFrontDoor, CamDriveway, CamHallway}
 	for i := 0; i < 30; i++ {
 		start := s.media.origin - int64(i+1)*3*60_000
 		end := start + 25_000
@@ -182,8 +182,6 @@ func parseWindow(r *http.Request, origin int64) (int64, int64, bool) {
 	}
 	return from, to, true
 }
-
-var fakeJPEG = []byte{0xff, 0xd8, 0xff, 0xe0, 'S', 'I', 'M', 0xff, 0xd9}
 
 // serveMedia answers the playback routes; false means "not mine".
 func (s *Sim) serveMedia(w http.ResponseWriter, r *http.Request, path string) bool {
@@ -298,7 +296,7 @@ func (s *Sim) serveMedia(w http.ResponseWriter, r *http.Request, path string) bo
 	case "snapshot":
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "no-store")
-		_, _ = w.Write(fakeJPEG)
+		_, _ = w.Write(stillFor(cam.id))
 
 	case "frame":
 		if !recording {
@@ -322,7 +320,7 @@ func (s *Sim) serveMedia(w http.ResponseWriter, r *http.Request, path string) bo
 		s.media.mu.Unlock()
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "public, max-age=1800")
-		_, _ = w.Write(fakeJPEG)
+		_, _ = w.Write(stillFor(cam.id))
 
 	case "events":
 		s.serveEvents(w, r, events, from, to)
@@ -341,7 +339,7 @@ func (s *Sim) serveMedia(w http.ResponseWriter, r *http.Request, path string) bo
 		if kind == "thumb" {
 			w.Header().Set("Content-Type", "image/jpeg")
 			w.Header().Set("Cache-Control", "public, max-age=86400")
-			_, _ = w.Write(fakeJPEG)
+			_, _ = w.Write(thumbFor(ev.cameraID))
 			return true
 		}
 		s.reply(w, http.StatusOK, eventJSON(*ev))

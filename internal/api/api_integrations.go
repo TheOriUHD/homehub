@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/TheOriUHD/homehub/internal/demo"
 	"regexp"
 	"slices"
 	"strings"
@@ -52,7 +53,7 @@ func (s *Server) ListIntegrations(ctx context.Context, _ ListIntegrationsRequest
 	out := []Integration{}
 	for _, row := range rows {
 		if s.visibleUnder(ctx, id, row.Type+"/"+row.ID.String()) {
-			out = append(out, toAPIIntegration(row))
+			out = append(out, s.shownIntegration(row))
 		}
 	}
 	return ListIntegrations200JSONResponse(out), nil
@@ -166,7 +167,7 @@ func (s *Server) GetIntegration(ctx context.Context, req GetIntegrationRequestOb
 	if !s.visibleUnder(ctx, id, row.Type+"/"+row.ID.String()) {
 		return GetIntegration404JSONResponse{notFoundErr("integration")}, nil
 	}
-	return GetIntegration200JSONResponse(toAPIIntegration(*row)), nil
+	return GetIntegration200JSONResponse(s.shownIntegration(*row)), nil
 }
 
 func (s *Server) UpdateIntegration(ctx context.Context, req UpdateIntegrationRequestObject) (UpdateIntegrationResponseObject, error) {
@@ -355,6 +356,16 @@ func (s *Server) ReloadIntegration(ctx context.Context, req ReloadIntegrationReq
 	s.integrations.Apply(context.WithoutCancel(ctx), row.ID)
 	s.audit.Log(ctx, actorFor(id), "integration.reload", resource, "success", map[string]any{"name": row.Name})
 	return ReloadIntegration204Response{}, nil
+}
+
+// shownIntegration is a system as the list and detail views show it. On the
+// demo server the simulators' loopback addresses read as home addresses.
+func (s *Server) shownIntegration(row store.Integration) Integration {
+	out := toAPIIntegration(row)
+	if s.demo {
+		out.Config = demo.DisplayConfig(row.Name, out.Config)
+	}
+	return out
 }
 
 func toAPIIntegration(row store.Integration) Integration {

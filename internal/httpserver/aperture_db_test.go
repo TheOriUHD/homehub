@@ -55,7 +55,7 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 	e := &oidcEnv{t: t, pool: pool, st: st, set: set, vlt: vlt, auth: authSvc, srv: srv}
 
 	sim := aperturesim.New()
-	sim.SetRecordMode(aperturesim.CamA1Mini, "never")
+	sim.SetRecordMode(aperturesim.CamDriveway, "never")
 	simSrv := httptest.NewServer(sim)
 	t.Cleanup(simSrv.Close)
 
@@ -80,7 +80,7 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 
 	resource := aperture.TypeID + "/" + row.ID.String()
 	base := srv.URL + "/api/nvr/" + row.ID.String()
-	zimmer := base + "/cameras/" + aperturesim.CamZimmer
+	zimmer := base + "/cameras/" + aperturesim.CamGarden
 	grant := func(selectors ...string) *browser {
 		u := e.user("")
 		specs := []store.GrantSpec{}
@@ -93,7 +93,7 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 		return e.signedIn(u)
 	}
 	all := grant(resource)
-	onlyZimmer := grant(resource + "/camera/" + aperturesim.CamZimmer)
+	onlyZimmer := grant(resource + "/camera/" + aperturesim.CamGarden)
 	origin := sim.Origin()
 	window := "?from=" + itoa(origin-90*60_000) + "&to=" + itoa(origin)
 
@@ -114,14 +114,14 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 	if res.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &segs) != nil || len(segs.Segments) == 0 {
 		t.Fatalf("segments: %d %s", res.StatusCode, body)
 	}
-	res, body = all.send(http.MethodGet, base+"/cameras/"+aperturesim.CamA1Mini+"/coverage", "")
+	res, body = all.send(http.MethodGet, base+"/cameras/"+aperturesim.CamDriveway+"/coverage", "")
 	if res.StatusCode != http.StatusOK || !strings.Contains(body, `"ranges":[]`) {
 		t.Fatalf("live-only coverage: %d %s", res.StatusCode, body)
 	}
 
 	// The playlist points at HomeHub's own segment route.
 	res, body = all.send(http.MethodGet, zimmer+"/hls"+window, "")
-	segPath := "/api/nvr/" + row.ID.String() + "/cameras/" + aperturesim.CamZimmer + "/seg/" + segs.Segments[0].Id + ".ts"
+	segPath := "/api/nvr/" + row.ID.String() + "/cameras/" + aperturesim.CamGarden + "/seg/" + segs.Segments[0].Id + ".ts"
 	if res.StatusCode != http.StatusOK || !strings.Contains(body, segPath) || res.Header.Get("Content-Type") != "application/vnd.apple.mpegurl" {
 		t.Fatalf("hls: %d %s", res.StatusCode, body)
 	}
@@ -134,13 +134,13 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 	}
 
 	// A media token lets a player without headers read one camera.
-	player := grant(resource + "/camera/" + aperturesim.CamZimmer)
+	player := grant(resource + "/camera/" + aperturesim.CamGarden)
 	res, body = player.send(http.MethodPost, zimmer+"/media-token", "")
 	var mt struct{ Token string }
 	if res.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &mt) != nil || mt.Token == "" {
 		t.Fatalf("media token: %d %s", res.StatusCode, body)
 	}
-	if res, _ := player.send(http.MethodPost, base+"/cameras/"+aperturesim.CamA1Mini+"/media-token", ""); res.StatusCode != http.StatusNotFound {
+	if res, _ := player.send(http.MethodPost, base+"/cameras/"+aperturesim.CamDriveway+"/media-token", ""); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("media token for a camera not granted: %d", res.StatusCode)
 	}
 	res, body = anon.send(http.MethodGet, zimmer+"/hls"+window+"&mt="+mt.Token, "")
@@ -150,7 +150,7 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 	if res, _ := anon.send(http.MethodGet, srv.URL+segPath+"?mt="+mt.Token, "", "Range", "bytes=0-9"); res.StatusCode != http.StatusPartialContent {
 		t.Fatalf("segment with media token: %d", res.StatusCode)
 	}
-	if res, _ := anon.send(http.MethodGet, base+"/cameras/"+aperturesim.CamA1Mini+"/snapshot.jpg?mt="+mt.Token, ""); res.StatusCode != http.StatusUnauthorized {
+	if res, _ := anon.send(http.MethodGet, base+"/cameras/"+aperturesim.CamDriveway+"/snapshot.jpg?mt="+mt.Token, ""); res.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("media token on another camera: %d", res.StatusCode)
 	}
 	if res, _ := anon.send(http.MethodGet, srv.URL+"/api/auth/me?mt="+mt.Token, ""); res.StatusCode != http.StatusUnauthorized {
@@ -186,7 +186,7 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 		if ev.Category != "person" && ev.Category != "vehicle" {
 			t.Fatalf("filter leaked %+v", ev)
 		}
-		if ev.ThumbUrl != nil && ev.CameraId != aperturesim.CamZimmer {
+		if ev.ThumbUrl != nil && ev.CameraId != aperturesim.CamGarden {
 			foreignThumb = *ev.ThumbUrl
 		}
 	}
@@ -195,7 +195,7 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 		t.Fatalf("scoped events: %d %s", res.StatusCode, body)
 	}
 	for _, ev := range evs.Events {
-		if ev.CameraId != aperturesim.CamZimmer {
+		if ev.CameraId != aperturesim.CamGarden {
 			t.Fatalf("a hidden camera's event leaked: %+v", ev)
 		}
 		if ev.ThumbUrl != nil {
@@ -211,7 +211,7 @@ func TestApertureMediaThroughTheRealRouter(t *testing.T) {
 	if res, _ = onlyZimmer.send(http.MethodGet, srv.URL+foreignThumb, ""); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("hidden camera's thumb: %d", res.StatusCode)
 	}
-	if res, _ = onlyZimmer.send(http.MethodGet, base+"/cameras/"+aperturesim.CamSchlaf+"/snapshot.jpg", ""); res.StatusCode != http.StatusNotFound {
+	if res, _ = onlyZimmer.send(http.MethodGet, base+"/cameras/"+aperturesim.CamGarage+"/snapshot.jpg", ""); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("hidden camera's snapshot: %d", res.StatusCode)
 	}
 	if res, _ = all.send(http.MethodGet, base+"/cameras/..%2Fsystem/snapshot.jpg", ""); res.StatusCode != http.StatusNotFound {

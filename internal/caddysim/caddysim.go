@@ -86,6 +86,14 @@ func (s *Sim) OpenPairing() string {
 	return code
 }
 
+// SetToken pairs the helper with a known token, skipping the code exchange
+// (the demo seeds an already-paired instance).
+func (s *Sim) SetToken(token string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.token = token
+}
+
 // ExpirePairing force-expires the current window (for tests).
 func (s *Sim) ExpirePairing() {
 	s.mu.Lock()

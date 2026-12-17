@@ -1,12 +1,16 @@
 import { CONSOLE } from "@/lib/look";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Expand, Sparkles, X } from "lucide-react";
+import { Brain, Expand, Sparkles, X } from "lucide-react";
 import { api, unwrap } from "@/lib/api";
+import { useProactiveLive, useProactiveUnread, type ProactiveEntry } from "@/lib/assistant-inbox";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/ui/toast";
+import { Tooltip } from "@/ui/tooltip";
 import { AssistantChatPane } from "./assistant-chat";
+import { AssistantInboxButton, UnreadCount, plain } from "./assistant-inbox";
 
 
 // The console look has a bottom bar below the desktop break; float above it.
@@ -41,6 +45,21 @@ export function AssistantWidget() {
     queryKey: ["assistant"],
     queryFn: async () => unwrap(await api.GET("/assistant")),
   });
+  const enabled = Boolean(state.data?.enabled);
+  const unread = useProactiveUnread(enabled);
+  const toast = useToast();
+
+  // A message the assistant started arrives live on every page: a toast,
+  // and the inbox count on this launcher and the nav entry. The widget is
+  // mounted by both shells, so this is the one place that listens.
+  const onNew = useCallback(
+    (entry: ProactiveEntry) => {
+      const line = plain(entry.text);
+      toast("info", entry.title || t(`assistantHub.inbox.kinds.${entry.kind}`), line.length > 140 ? line.slice(0, 139) + "…" : line);
+    },
+    [toast, t],
+  );
+  useProactiveLive(onNew);
 
   // Escape closes the panel from anywhere — unless a menu or dialog inside
   // it already took the key. Radix dismisses its layer in a capture-phase
@@ -73,6 +92,17 @@ export function AssistantWidget() {
         >
           <div className="border-edge flex h-11 items-center gap-1 border-b pr-2 pl-3">
             <p className="text-fg min-w-0 flex-1 truncate text-base font-semibold">{t("assistant.title")}</p>
+            <AssistantInboxButton compact />
+            <Tooltip label={t("assistantHub.link")}>
+              <Link
+                to="/assistant/memory"
+                onClick={() => setOpen(false)}
+                aria-label={t("assistantHub.link")}
+                className="interactive-muted flex size-7 items-center justify-center"
+              >
+                <Brain className="size-4" />
+              </Link>
+            </Tooltip>
             <Link
               to="/assistant"
               onClick={() => setOpen(false)}
@@ -109,6 +139,7 @@ export function AssistantWidget() {
           )}
         >
           <Sparkles className="size-4" />
+          <UnreadCount count={unread} className="absolute -top-1.5 -right-1.5" />
         </button>
       )}
     </>

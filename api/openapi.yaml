@@ -9392,6 +9392,340 @@ paths:
         "204":
           description: Cleared
 
+  /assistant/memories:
+    get:
+      operationId: listAssistantMemories
+      summary: What the assistant remembers about the caller
+      description: Only the caller's own memories, pinned first.
+      tags: [assistant]
+      responses:
+        "200":
+          description: Memories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssistantMemory" }
+    post:
+      operationId: createAssistantMemory
+      summary: Tell the assistant something to remember
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantMemoryInput" }
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantMemory" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /assistant/memories/{id}:
+    parameters:
+      - $ref: "#/components/parameters/idParam"
+    put:
+      operationId: updateAssistantMemory
+      summary: Edit one memory
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantMemoryInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantMemory" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteAssistantMemory
+      summary: Make the assistant forget one memory
+      tags: [assistant]
+      responses:
+        "204":
+          description: Forgotten
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /assistant/patterns:
+    get:
+      operationId: listAssistantPatterns
+      summary: The caller's event patterns
+      description: >-
+        How recurring appointments usually look (length, place, calendar, reminders,
+        follow-up interval). Learned ones the caller has not confirmed come with
+        confirmed false.
+      tags: [assistant]
+      responses:
+        "200":
+          description: Patterns
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssistantEventPattern" }
+    post:
+      operationId: createAssistantPattern
+      summary: Add an event pattern
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantEventPatternInput" }
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantEventPattern" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /assistant/patterns/{id}:
+    parameters:
+      - $ref: "#/components/parameters/idParam"
+    put:
+      operationId: updateAssistantPattern
+      summary: Edit an event pattern
+      description: Saving a learned pattern confirms it.
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantEventPatternInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantEventPattern" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: deleteAssistantPattern
+      summary: Delete an event pattern
+      tags: [assistant]
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /assistant/reminders:
+    get:
+      operationId: listAssistantReminders
+      summary: The caller's reminders
+      description: Pending ones first (soonest first), then recent sent or cancelled ones.
+      tags: [assistant]
+      responses:
+        "200":
+          description: Reminders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssistantReminder" }
+    post:
+      operationId: createAssistantReminder
+      summary: Add a reminder the assistant will send
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dueAt, text]
+              properties:
+                dueAt: { type: string, format: date-time }
+                text: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantReminder" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /assistant/reminders/{id}:
+    parameters:
+      - $ref: "#/components/parameters/idParam"
+    delete:
+      operationId: cancelAssistantReminder
+      summary: Cancel a pending reminder
+      tags: [assistant]
+      responses:
+        "204":
+          description: Cancelled
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /assistant/routines:
+    get:
+      operationId: listAssistantRoutines
+      summary: The caller's routines
+      tags: [assistant]
+      responses:
+        "200":
+          description: Routines
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssistantRoutine" }
+    post:
+      operationId: createAssistantRoutine
+      summary: Add a routine
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantRoutineInput" }
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantRoutine" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /assistant/routines/{id}:
+    parameters:
+      - $ref: "#/components/parameters/idParam"
+    put:
+      operationId: updateAssistantRoutine
+      summary: Edit a routine
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantRoutineInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantRoutine" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteAssistantRoutine
+      summary: Delete a routine
+      tags: [assistant]
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /assistant/routines/{id}/run:
+    parameters:
+      - $ref: "#/components/parameters/idParam"
+    post:
+      operationId: runAssistantRoutine
+      summary: Run a routine now
+      description: >-
+        Runs it as the caller and delivers the result like a scheduled run. Answers once
+        the run has finished.
+      tags: [assistant]
+      responses:
+        "200":
+          description: The run's outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantProactiveEntry" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /assistant/proactive:
+    get:
+      operationId: getAssistantProactivePrefs
+      summary: What the assistant may start on its own for the caller
+      tags: [assistant]
+      responses:
+        "200":
+          description: Preferences (defaults when never saved)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantProactivePrefs" }
+    put:
+      operationId: putAssistantProactivePrefs
+      summary: Save what the assistant may start on its own
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantProactivePrefs" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantProactivePrefs" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /assistant/proactive/feed:
+    get:
+      operationId: listAssistantProactiveFeed
+      summary: Messages the assistant sent the caller on its own
+      description: >-
+        Newest first. Each names the conversation it opened (open it with
+        GET /assistant/history?conversation=...; a reply posted to that conversation
+        continues from the message).
+      tags: [assistant]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        "200":
+          description: Entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssistantProactiveEntry" }
+
+  /assistant/proactive/feed/{id}/read:
+    parameters:
+      - $ref: "#/components/parameters/idParam"
+    post:
+      operationId: markAssistantProactiveRead
+      summary: Mark a proactive message as read
+      tags: [assistant]
+      responses:
+        "204":
+          description: Marked
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /prefs/{key}:
     get:
       operationId: getUserPref
@@ -10680,6 +11014,129 @@ components:
               jobId: { type: integer, format: int64 }
 
   schemas:
+    AssistantMemoryInput:
+      type: object
+      required: [kind, content]
+      properties:
+        kind: { type: string, enum: [fact, preference, person, place] }
+        subject: { type: string, maxLength: 120 }
+        content: { type: string, minLength: 1, maxLength: 2000 }
+        pinned: { type: boolean, description: Always in the assistant's view, not only when relevant. }
+    AssistantMemory:
+      type: object
+      required: [id, kind, subject, content, source, pinned, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [fact, preference, person, place] }
+        subject: { type: string }
+        content: { type: string }
+        source: { type: string, enum: [assistant, user], description: Who saved it. }
+        pinned: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time }
+    AssistantEventPatternInput:
+      type: object
+      required: [name, title]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80, description: "What the person calls it: \"driving lesson\"." }
+        matchTerms:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 60 }
+          description: Words that mean this pattern when the person mentions an appointment.
+        title: { type: string, minLength: 1, maxLength: 200, description: The calendar event title. }
+        durationMin: { type: integer, minimum: 0, maximum: 10080 }
+        allDay: { type: boolean }
+        location: { type: string, maxLength: 300 }
+        notes: { type: string, maxLength: 2000 }
+        calendarId: { type: string, format: uuid }
+        reminderMin:
+          type: array
+          maxItems: 5
+          items: { type: integer, minimum: 0, maximum: 40320 }
+          description: Minutes before the start.
+        followUpMinDays: { type: integer, minimum: 1, maximum: 730 }
+        followUpMaxDays: { type: integer, minimum: 1, maximum: 730 }
+        followUpMode:
+          type: string
+          enum: ["off", suggest, book]
+          description: After one took place, whether the assistant suggests the next one, books it, or does nothing.
+    AssistantEventPattern:
+      allOf:
+        - $ref: "#/components/schemas/AssistantEventPatternInput"
+        - type: object
+          required: [id, matchTerms, durationMin, allDay, location, notes, reminderMin, followUpMode, source, confirmed, occurrences, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            source: { type: string, enum: [user, assistant, learned] }
+            confirmed: { type: boolean, description: False for one learned from the calendar that the person has not kept yet. }
+            occurrences: { type: integer }
+            lastOccurrence: { type: string, format: date-time }
+            nextDueFrom: { type: string, format: date-time, description: Start of the follow-up window after the last occurrence. }
+            nextDueUntil: { type: string, format: date-time, description: End of the follow-up window. }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    AssistantReminder:
+      type: object
+      required: [id, dueAt, text, status, source, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        dueAt: { type: string, format: date-time }
+        text: { type: string }
+        status: { type: string, enum: [pending, sent, cancelled] }
+        source: { type: string, enum: [user, follow_up] }
+        patternId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        sentAt: { type: string, format: date-time }
+    AssistantRoutineInput:
+      type: object
+      required: [name, prompt, schedule]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        prompt: { type: string, minLength: 1, maxLength: 2000, description: What the assistant does on each run, written as the person would ask it. }
+        schedule: { type: string, minLength: 9, maxLength: 100, description: "Five-field cron, e.g. \"0 18 * * 0\" for Sundays at 18:00." }
+        timezone: { type: string, maxLength: 64, description: IANA zone; empty means the server's. }
+        enabled: { type: boolean }
+    AssistantRoutine:
+      allOf:
+        - $ref: "#/components/schemas/AssistantRoutineInput"
+        - type: object
+          required: [id, timezone, enabled, lastStatus, lastOutput, createdAt, updatedAt, scheduleText]
+          properties:
+            id: { type: string, format: uuid }
+            scheduleText: { type: string, description: "The schedule in words, e.g. \"Sundays at 18:00\"." }
+            nextRunAt: { type: string, format: date-time }
+            lastRunAt: { type: string, format: date-time }
+            lastStatus: { type: string, enum: ["", ok, failed, skipped] }
+            lastOutput: { type: string }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    AssistantProactivePrefs:
+      type: object
+      required: [enabled, followUps, eventHeadsUp, headsUpMinutes, morningBrief, morningBriefTime, quietStart, quietEnd, maxPerDay]
+      properties:
+        enabled: { type: boolean, description: Master switch; reminders the person set still go out. }
+        followUps: { type: boolean }
+        eventHeadsUp: { type: boolean }
+        headsUpMinutes: { type: integer, minimum: 5, maximum: 1440 }
+        morningBrief: { type: boolean }
+        morningBriefTime: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        quietStart: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        quietEnd: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        maxPerDay: { type: integer, minimum: 1, maximum: 50, description: Cap on messages started by the assistant per day, reminders excluded. }
+        initiatives: { type: boolean, description: "The assistant may write on its own, at most twice a day, when it finds something worth saying: news on an interest, a correction to an earlier message. Always present in responses; when left out of a PUT the stored value is kept." }
+    AssistantProactiveEntry:
+      type: object
+      required: [id, kind, title, text, conversation, sentAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [reminder, follow_up, heads_up, brief, routine, initiative] }
+        title: { type: string }
+        text: { type: string }
+        conversation: { type: string, description: The app conversation this message opened. }
+        sentAt: { type: string, format: date-time }
+        readAt: { type: string, format: date-time }
     Error:
       type: object
       required: [code, message]

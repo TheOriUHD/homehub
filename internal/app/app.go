@@ -453,6 +453,7 @@ func Run(ctx context.Context) error {
 	jobEngine.Start(jobsCtx)
 	go apiServer.RunLandingProbes(jobsCtx)
 	go apiServer.RunLandingUptime(jobsCtx)
+	go apiServer.RunProactive(jobsCtx)
 	go apiServer.RunSFTP(jobsCtx)
 	if err := ensureMaintenanceSchedule(ctx, st); err != nil {
 		logger.Warn("could not ensure maintenance schedule", "error", err)
@@ -513,6 +514,10 @@ func authorizeTopic(ctx context.Context, engine *rbac.Engine, st *store.Store, u
 	case topic == "notifications":
 		// Personal inbox — delivered per-user, identity is the authorization.
 		return true
+	case topic == "assistant.proactive":
+		// Messages the assistant started for this user, delivered per-user via
+		// PublishUser; identity is the authorization.
+		return true
 	case topic == "agent":
 		// What the assistant just changed, delivered per-user via PublishUser
 		// — it only ever describes that user's own actions.
@@ -522,8 +527,9 @@ func authorizeTopic(ctx context.Context, engine *rbac.Engine, st *store.Store, u
 		// identity alone), so the live stream matches: anyone signed in who
 		// can read a calendar hears when one changes.
 		return true
-	case topic == "convert", topic == api.GrabTopic:
-		// Personal converter and downloader progress — delivered per-user via PublishUser.
+	case topic == "convert", topic == api.GrabTopic, topic == api.ProactiveTopic:
+		// Personal converter and downloader progress, and messages the
+		// assistant started on its own — delivered per-user via PublishUser.
 		return true
 	case topic == "signals":
 		// The global signal stream — one homelab, one truth; identity is the

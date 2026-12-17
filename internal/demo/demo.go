@@ -95,6 +95,9 @@ func startSims(ctx context.Context) ([]system, error) {
 	tokenID, secret := splitPVEToken(pve.Token())
 	out = append(out, system{"proxmox", "Proxmox", map[string]any{"host": u, "tokenId": tokenID}, map[string]string{"tokenSecret": secret}})
 
+	// Render the camera stills now, off the startup path; a request that
+	// arrives first simply waits for them.
+	go aperturesim.Prerender()
 	if u, err = serve(aperturesim.New()); err != nil {
 		return nil, err
 	}
@@ -116,8 +119,27 @@ func startSims(ctx context.Context) ([]system, error) {
 		return nil, err
 	}
 	out = append(out, system{"tailscale", "Tailscale", map[string]any{"tailnet": tailscalesim.Tailnet, "baseUrl": u}, map[string]string{"apiKey": tailscalesim.APIKey}})
+	for _, start := range extraSims {
+		more, err := start(ctx, serve)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
 	return out, nil
 }
+
+// serveFunc serves a simulator's handler on its own loopback port and returns
+// its base URL ("http://127.0.0.1:<port>").
+type serveFunc func(h http.Handler) (string, error)
+
+// extraSims are further simulators, each registered by its own sim_*.go file
+// in an init function, so adding one never touches this file.
+var extraSims []func(ctx context.Context, serve serveFunc) ([]system, error)
+
+// afterSeed runs once every simulated system is stored, for sims that also
+// need rows of their own (backfilled history and the like).
+var afterSeed []func(ctx context.Context, st *store.Store, logger *slog.Logger) error
 
 func splitPVEToken(full string) (string, string) {
 	for i := len(full) - 1; i >= 0; i-- {
@@ -167,6 +189,11 @@ func Seed(ctx context.Context, st *store.Store, v Sealer, m Applier, logger *slo
 			}
 		}
 		m.Apply(ctx, row.ID)
+	}
+	for _, after := range afterSeed {
+		if err := after(ctx, st, logger); err != nil {
+			return err
+		}
 	}
 	logger.Info("demo: seeded", "account", Username, "systems", len(systems))
 	return nil

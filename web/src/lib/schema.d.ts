@@ -5952,6 +5952,248 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the assistant remembers about the caller
+         * @description Only the caller's own memories, pinned first.
+         */
+        get: operations["listAssistantMemories"];
+        put?: never;
+        /** Tell the assistant something to remember */
+        post: operations["createAssistantMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/memories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit one memory */
+        put: operations["updateAssistantMemory"];
+        post?: never;
+        /** Make the assistant forget one memory */
+        delete: operations["deleteAssistantMemory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's event patterns
+         * @description How recurring appointments usually look (length, place, calendar, reminders, follow-up interval). Learned ones the caller has not confirmed come with confirmed false.
+         */
+        get: operations["listAssistantPatterns"];
+        put?: never;
+        /** Add an event pattern */
+        post: operations["createAssistantPattern"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/patterns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit an event pattern
+         * @description Saving a learned pattern confirms it.
+         */
+        put: operations["updateAssistantPattern"];
+        post?: never;
+        /** Delete an event pattern */
+        delete: operations["deleteAssistantPattern"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's reminders
+         * @description Pending ones first (soonest first), then recent sent or cancelled ones.
+         */
+        get: operations["listAssistantReminders"];
+        put?: never;
+        /** Add a reminder the assistant will send */
+        post: operations["createAssistantReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/reminders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel a pending reminder */
+        delete: operations["cancelAssistantReminder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's routines */
+        get: operations["listAssistantRoutines"];
+        put?: never;
+        /** Add a routine */
+        post: operations["createAssistantRoutine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/routines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit a routine */
+        put: operations["updateAssistantRoutine"];
+        post?: never;
+        /** Delete a routine */
+        delete: operations["deleteAssistantRoutine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/routines/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a routine now
+         * @description Runs it as the caller and delivers the result like a scheduled run. Answers once the run has finished.
+         */
+        post: operations["runAssistantRoutine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/proactive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the assistant may start on its own for the caller */
+        get: operations["getAssistantProactivePrefs"];
+        /** Save what the assistant may start on its own */
+        put: operations["putAssistantProactivePrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/proactive/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Messages the assistant sent the caller on its own
+         * @description Newest first. Each names the conversation it opened (open it with GET /assistant/history?conversation=...; a reply posted to that conversation continues from the message).
+         */
+        get: operations["listAssistantProactiveFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/proactive/feed/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a proactive message as read */
+        post: operations["markAssistantProactiveRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/prefs/{key}": {
         parameters: {
             query?: never;
@@ -6727,6 +6969,155 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AssistantMemoryInput: {
+            /** @enum {string} */
+            kind: "fact" | "preference" | "person" | "place";
+            subject?: string;
+            content: string;
+            /** @description Always in the assistant's view */
+            pinned?: boolean;
+        };
+        AssistantMemory: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "fact" | "preference" | "person" | "place";
+            subject: string;
+            content: string;
+            /**
+             * @description Who saved it.
+             * @enum {string}
+             */
+            source: "assistant" | "user";
+            pinned: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+        };
+        AssistantEventPatternInput: {
+            /** @description What the person calls it: "driving lesson". */
+            name: string;
+            /** @description Words that mean this pattern when the person mentions an appointment. */
+            matchTerms?: string[];
+            /** @description The calendar event title. */
+            title: string;
+            durationMin?: number;
+            allDay?: boolean;
+            location?: string;
+            notes?: string;
+            /** Format: uuid */
+            calendarId?: string;
+            /** @description Minutes before the start. */
+            reminderMin?: number[];
+            followUpMinDays?: number;
+            followUpMaxDays?: number;
+            /**
+             * @description After one took place, whether the assistant suggests the next one, books it, or does nothing.
+             * @enum {string}
+             */
+            followUpMode?: "off" | "suggest" | "book";
+        };
+        AssistantEventPattern: components["schemas"]["AssistantEventPatternInput"] & {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "user" | "assistant" | "learned";
+            /** @description False for one learned from the calendar that the person has not kept yet. */
+            confirmed: boolean;
+            occurrences: number;
+            /** Format: date-time */
+            lastOccurrence?: string;
+            /**
+             * Format: date-time
+             * @description Start of the follow-up window after the last occurrence.
+             */
+            nextDueFrom?: string;
+            /**
+             * Format: date-time
+             * @description End of the follow-up window.
+             */
+            nextDueUntil?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AssistantReminder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            dueAt: string;
+            text: string;
+            /** @enum {string} */
+            status: "pending" | "sent" | "cancelled";
+            /** @enum {string} */
+            source: "user" | "follow_up";
+            /** Format: uuid */
+            patternId?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt?: string;
+        };
+        AssistantRoutineInput: {
+            name: string;
+            /** @description What the assistant does on each run */
+            prompt: string;
+            /** @description Five-field cron, e.g. "0 18 * * 0" for Sundays at 18:00. */
+            schedule: string;
+            /** @description IANA zone; empty means the server's. */
+            timezone?: string;
+            enabled?: boolean;
+        };
+        AssistantRoutine: components["schemas"]["AssistantRoutineInput"] & {
+            /** Format: uuid */
+            id: string;
+            /** @description The schedule in words, e.g. "Sundays at 18:00". */
+            scheduleText: string;
+            /** Format: date-time */
+            nextRunAt?: string;
+            /** Format: date-time */
+            lastRunAt?: string;
+            /** @enum {string} */
+            lastStatus: "" | "ok" | "failed" | "skipped";
+            lastOutput: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AssistantProactivePrefs: {
+            /** @description Master switch; reminders the person set still go out. */
+            enabled: boolean;
+            followUps: boolean;
+            eventHeadsUp: boolean;
+            headsUpMinutes: number;
+            morningBrief: boolean;
+            morningBriefTime: string;
+            quietStart: string;
+            quietEnd: string;
+            /** @description Cap on messages started by the assistant per day */
+            maxPerDay: number;
+            /** @description The assistant may write on its own, at most twice a day, when it finds something worth saying: news on an interest, a correction to an earlier message. Always present in responses; when left out of a PUT the stored value is kept. */
+            initiatives?: boolean;
+        };
+        AssistantProactiveEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "reminder" | "follow_up" | "heads_up" | "brief" | "routine" | "initiative";
+            title: string;
+            text: string;
+            /** @description The app conversation this message opened. */
+            conversation: string;
+            /** Format: date-time */
+            sentAt: string;
+            /** Format: date-time */
+            readAt?: string;
+        };
         Error: {
             /** @description Stable machine-readable error code */
             code: string;
@@ -21886,6 +22277,472 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    listAssistantMemories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Memories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMemory"][];
+                };
+            };
+        };
+    };
+    createAssistantMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMemoryInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMemory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    updateAssistantMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMemoryInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantMemory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAssistantMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAssistantPatterns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Patterns */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantEventPattern"][];
+                };
+            };
+        };
+    };
+    createAssistantPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantEventPatternInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantEventPattern"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateAssistantPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantEventPatternInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantEventPattern"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteAssistantPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAssistantReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reminders */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantReminder"][];
+                };
+            };
+        };
+    };
+    createAssistantReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    dueAt: string;
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantReminder"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    cancelAssistantReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAssistantRoutines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Routines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRoutine"][];
+                };
+            };
+        };
+    };
+    createAssistantRoutine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRoutineInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRoutine"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    updateAssistantRoutine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRoutineInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRoutine"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAssistantRoutine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runAssistantRoutine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run's outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantProactiveEntry"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getAssistantProactivePrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preferences (defaults when never saved) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantProactivePrefs"];
+                };
+            };
+        };
+    };
+    putAssistantProactivePrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantProactivePrefs"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantProactivePrefs"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    listAssistantProactiveFeed: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantProactiveEntry"][];
+                };
+            };
+        };
+    };
+    markAssistantProactiveRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["idParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     getUserPref: {

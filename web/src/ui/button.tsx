@@ -107,7 +107,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           type="button"
           disabled={disabled || loading}
           className={cn(
-            "hh-button inline-flex shrink-0 cursor-pointer items-center justify-center font-medium transition-colors select-none",
+            // Glisse's filled buttons space their icon; these plain ones need it said.
+            "hh-button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 font-medium transition-colors select-none",
             "disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
             plain[variant],
             sizes[size],

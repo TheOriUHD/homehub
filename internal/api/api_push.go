@@ -24,7 +24,7 @@ func (s *Server) SetPush(p *push.Service) { s.push = p }
 const pushSignalsEvent = "signals"
 
 func pushEventTypes() []string {
-	return append([]string{pushSignalsEvent}, notify.EventTypes...)
+	return append([]string{pushSignalsEvent, pushAssistantEvent}, notify.EventTypes...)
 }
 
 // ---- the app registers its push token ---------------------------------------

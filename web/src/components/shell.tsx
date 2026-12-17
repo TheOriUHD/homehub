@@ -12,6 +12,8 @@ import { useAgentLive } from "@/lib/live";
 import { loginPath } from "@/lib/next";
 import { RES } from "@/lib/perms";
 import { AssistantWidget } from "./assistant-widget";
+import { UnreadCount } from "./assistant-inbox";
+import { useProactiveUnread } from "@/lib/assistant-inbox";
 import { api, unwrap } from "@/lib/api";
 import { MONITOR_TYPES, SYSTEMS_RES, monitorHome, systemTypeIcon, systemTypeLabel, useIntegrations, worstStatus } from "@/lib/systems";
 import { useBackupsVisible } from "@/pages/backups/shared";
@@ -37,6 +39,8 @@ type NavItem = {
   label: string;
   icon: typeof Home;
   requires?: string;
+  /** Unread count shown at the end of the entry. */
+  badge?: number;
 };
 
 export function AppShell() {
@@ -88,6 +92,8 @@ export function AppShell() {
   const assistantVisible = Boolean(
     assistantState.data && (assistantState.data.enabled || assistantState.data.canConfigure),
   );
+  // Messages the assistant started that are still unread.
+  const assistantUnread = useProactiveUnread(Boolean(me && assistantState.data?.enabled));
   // Connected systems the user may see — the server filters by permission.
   const integrations = useIntegrations(!!me);
 
@@ -112,7 +118,7 @@ export function AppShell() {
     { to: "/overview", label: t("nav.overview"), icon: Home },
     // The assistant entry appears when it's enabled, or for admins who
     // could enable it.
-    ...(assistantVisible ? [{ to: "/assistant", label: t("nav.assistant"), icon: Sparkles }] : []),
+    ...(assistantVisible ? [{ to: "/assistant", label: t("nav.assistant"), icon: Sparkles, badge: assistantUnread }] : []),
     { to: "/health", label: t("nav.health"), icon: Activity, requires: RES.health },
     // Signals are a shared stream, but an admin can hide the surface for a role
     // or a specific user; hidden accounts don't get the nav entry.
@@ -533,6 +539,7 @@ function SidebarLink({
     >
       <Icon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      <UnreadCount count={item.badge ?? 0} />
       {status && status !== "connected" && (
         <StatusDot size="sm" tone={status === "degraded" || status === "connecting" ? "warning" : "danger"} />
       )}

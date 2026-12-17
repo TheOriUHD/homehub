@@ -52,6 +52,9 @@ type Toolbox struct {
 	// and exit code. Supplied by the API layer (which owns the vault); nil
 	// disables the SSH tools.
 	SSHRun func(ctx context.Context, hostID, command string) (string, int, error)
+	// Allow, when set, limits the tools offered and run to the names it
+	// accepts: an unattended turn gets only what reads.
+	Allow func(name string) bool
 }
 
 type toolFunc func(ctx context.Context, access Access, input json.RawMessage) (any, error)
@@ -139,8 +142,8 @@ func (tb *Toolbox) tools() []tool {
 		{
 			def: ToolDef{
 				Name:        "create_calendar_event",
-				Description: "Create a calendar event immediately (adding an event is non-destructive, so it does NOT need confirmation). Pass start (and end) as local date-times like \"2026-08-25 10:00\", or a date like \"2026-08-25\" for an all-day event. Confirm to the user what you created afterwards.",
-				InputSchema: obj(`"title":{"type":"string"},"start":{"type":"string","description":"Local start, e.g. 2026-08-25 10:00 or 2026-08-25 for all-day"},"end":{"type":"string","description":"Local end (optional; defaults to +1h, or the same day for all-day)"},"allDay":{"type":"boolean"},"location":{"type":"string"},"notes":{"type":"string"},"url":{"type":"string"},"calendar":{"type":"string","description":"Target calendar name (optional; defaults to the first writable one)"},"repeat":{"type":"string","description":"none, daily, weekly, biweekly, monthly, or yearly"}`, "title", "start"),
+				Description: "Create a calendar event immediately (adding an event is non-destructive, so it does NOT need confirmation). Pass start (and end) as local date-times like \"2026-08-25 10:00\", or a date like \"2026-08-25\" for an all-day event. An event that fits one of the person's event patterns (pass pattern, or it is matched from the title) gets the pattern's duration, location, notes and calendar for every field you leave out; the result says what was filled. Confirm to the user what you created afterwards.",
+				InputSchema: obj(`"title":{"type":"string","description":"Optional when pattern is given"},"pattern":{"type":"string","description":"Event pattern name to fill from (optional)"},"start":{"type":"string","description":"Local start, e.g. 2026-08-25 10:00 or 2026-08-25 for all-day"},"end":{"type":"string","description":"Local end (optional; defaults to +1h, or the same day for all-day)"},"allDay":{"type":"boolean"},"location":{"type":"string"},"notes":{"type":"string"},"url":{"type":"string"},"calendar":{"type":"string","description":"Target calendar name (optional; defaults to the first writable one)"},"repeat":{"type":"string","description":"none, daily, weekly, biweekly, monthly, or yearly"}`, "start"),
 			},
 			run: tb.createEventDirect,
 		},
@@ -217,6 +220,7 @@ func (tb *Toolbox) tools() []tool {
 			run: tb.readWorkspaceFile,
 		},
 	}
+	base = append(base, tb.memoryTools()...)
 	if tb.SSHRun != nil {
 		base = append(base, tb.sshTools()...)
 	}
@@ -291,9 +295,11 @@ func (tb *Toolbox) allTools() []tool {
 // Defs lists the tool definitions for the provider.
 func (tb *Toolbox) Defs() []ToolDef {
 	all := tb.allTools()
-	defs := make([]ToolDef, len(all))
-	for i, tl := range all {
-		defs[i] = tl.def
+	defs := make([]ToolDef, 0, len(all))
+	for _, tl := range all {
+		if tb.Allow == nil || tb.Allow(tl.def.Name) {
+			defs = append(defs, tl.def)
+		}
 	}
 	return defs
 }
@@ -303,6 +309,9 @@ func (tb *Toolbox) Defs() []ToolDef {
 // RunTool runs a tool and returns its RAW result (which may be a
 // *PendingAction for write tools that need user confirmation).
 func (tb *Toolbox) RunTool(ctx context.Context, access Access, name string, input json.RawMessage) (any, error) {
+	if tb.Allow != nil && !tb.Allow(name) {
+		return nil, fmt.Errorf("%s is not available in this turn", name)
+	}
 	for _, tl := range tb.allTools() {
 		if tl.def.Name == name {
 			return tl.run(ctx, access, input)
@@ -758,15 +767,67 @@ func repeatToRRule(repeat string) string {
 	}
 }
 
+// eventPattern finds the pattern an event being created belongs to: the one
+// named, or the one its title matches. Unconfirmed learned patterns match
+// only their own title (matchForEvent), so a guess from the calendar never
+// fills an event it merely resembles.
+func (tb *Toolbox) eventPattern(ctx context.Context, access Access, name, title string) (*store.AssistantEventPattern, error) {
+	if tb.Store == nil || access.UserID == uuid.Nil {
+		return nil, nil
+	}
+	if strings.TrimSpace(name) != "" {
+		return tb.patternByName(ctx, access, name)
+	}
+	if strings.TrimSpace(title) == "" {
+		return nil, nil
+	}
+	pats, err := tb.Store.ListAssistantPatterns(ctx, access.UserID)
+	if err != nil || len(pats) == 0 {
+		return nil, err
+	}
+	return matchForEvent(pats, title), nil
+}
+
+// isPatternHandle reports whether a title is just one of the pattern's names
+// ("driving lesson" for the pattern titled "Fahrstunde"), in which case the
+// pattern's own title is used.
+func isPatternHandle(p store.AssistantEventPattern, title string) bool {
+	key := normTitle(title)
+	if key == normTitle(p.Name) || key == normTitle(p.Title) {
+		return true
+	}
+	for _, t := range p.MatchTerms {
+		if key == normTitle(t) {
+			return true
+		}
+	}
+	return false
+}
+
 func (tb *Toolbox) createEventDirect(ctx context.Context, access Access, input json.RawMessage) (any, error) {
 	var args struct {
-		Title, Start, End, Location, Notes, URL, Calendar, Repeat string
-		AllDay                                                    *bool
+		Title, Start, End, Location, Notes, URL, Calendar, Repeat, Pattern string
+		AllDay                                                             *bool
 	}
 	if err := json.Unmarshal(input, &args); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(args.Title) == "" || strings.TrimSpace(args.Start) == "" {
+	if strings.TrimSpace(args.Start) == "" {
+		return nil, fmt.Errorf("a title and a start time are required")
+	}
+	pat, err := tb.eventPattern(ctx, access, args.Pattern, args.Title)
+	if err != nil {
+		return nil, err
+	}
+	// filled lists what the pattern supplied, so the answer can say it and
+	// the person can correct it.
+	var filled []string
+	title := strings.TrimSpace(args.Title)
+	if pat != nil && strings.TrimSpace(pat.Title) != "" && (title == "" || isPatternHandle(*pat, title)) && title != pat.Title {
+		title = strings.TrimSpace(pat.Title)
+		filled = append(filled, "title "+title)
+	}
+	if title == "" {
 		return nil, fmt.Errorf("a title and a start time are required")
 	}
 	start, dateOnly, err := parseWhen(args.Start)
@@ -776,6 +837,10 @@ func (tb *Toolbox) createEventDirect(ctx context.Context, access Access, input j
 	allDay := dateOnly
 	if args.AllDay != nil {
 		allDay = *args.AllDay
+	} else if pat != nil && pat.AllDay && !allDay {
+		allDay = true
+		start = time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, start.Location())
+		filled = append(filled, "all day")
 	}
 	var end time.Time
 	if strings.TrimSpace(args.End) != "" {
@@ -785,6 +850,9 @@ func (tb *Toolbox) createEventDirect(ctx context.Context, access Access, input j
 		}
 	} else if allDay {
 		end = start.Add(24 * time.Hour)
+	} else if pat != nil && pat.DurationMin > 0 {
+		end = start.Add(time.Duration(pat.DurationMin) * time.Minute)
+		filled = append(filled, fmt.Sprintf("duration %d min", pat.DurationMin))
 	} else {
 		end = start.Add(time.Hour)
 	}
@@ -795,14 +863,42 @@ func (tb *Toolbox) createEventDirect(ctx context.Context, access Access, input j
 			end = start.Add(time.Hour)
 		}
 	}
+	location := strings.TrimSpace(args.Location)
+	notes := strings.TrimSpace(args.Notes)
+	if pat != nil {
+		if location == "" && pat.Location != "" {
+			location = pat.Location
+			filled = append(filled, "location "+location)
+		}
+		if notes == "" && pat.Notes != "" {
+			notes = pat.Notes
+			filled = append(filled, "notes")
+		}
+	}
 
-	// Resolve the target calendar: named, else the first writable local one.
+	// Resolve the target calendar: named, else the pattern's, else the first
+	// writable local one.
 	cals, err := tb.visibleCalendars(ctx, access)
 	if err != nil {
 		return nil, err
 	}
 	var target *store.Calendar
+	var calNote string
+	if strings.TrimSpace(args.Calendar) == "" && pat != nil && pat.CalendarID != nil {
+		for i := range cals {
+			if cals[i].ID == *pat.CalendarID && !cals[i].ReadOnly {
+				target = &cals[i]
+				filled = append(filled, "calendar "+target.Name)
+			}
+		}
+		if target == nil {
+			calNote = "the pattern's calendar is no longer available to you, so the default calendar was used"
+		}
+	}
 	for i := range cals {
+		if target != nil {
+			break
+		}
 		c := &cals[i]
 		if c.ReadOnly {
 			continue
@@ -833,12 +929,12 @@ func (tb *Toolbox) createEventDirect(ctx context.Context, access Access, input j
 	body := map[string]any{
 		"calendarId": target.ID.String(),
 		"event": map[string]any{
-			"title":       strings.TrimSpace(args.Title),
+			"title":       title,
 			"startsAt":    start.Format(time.RFC3339),
 			"endsAt":      end.Format(time.RFC3339),
 			"allDay":      allDay,
-			"location":    strings.TrimSpace(args.Location),
-			"description": strings.TrimSpace(args.Notes),
+			"location":    location,
+			"description": notes,
 			"url":         strings.TrimSpace(args.URL),
 			"rrule":       repeatToRRule(args.Repeat),
 		},
@@ -847,16 +943,38 @@ func (tb *Toolbox) createEventDirect(ctx context.Context, access Access, input j
 	if status < 200 || status >= 300 {
 		return nil, fmt.Errorf("could not create the event: %s", string(resp))
 	}
-	when := start.Format("Mon Jan 2, 15:04")
+	when := start.Format("Mon Jan 2, 15:04") + " to " + end.Format("15:04")
 	if allDay {
 		when = start.Format("Mon Jan 2") + " (all day)"
 	}
-	return map[string]any{
+	out := map[string]any{
 		"created":  true,
-		"title":    strings.TrimSpace(args.Title),
+		"title":    title,
 		"calendar": target.Name,
 		"when":     when,
-	}, nil
+	}
+	if location != "" {
+		out["location"] = location
+	}
+	if pat != nil {
+		out["pattern"] = pat.Name
+		if len(filled) > 0 {
+			out["filledFromPattern"] = filled
+		}
+		if !pat.Confirmed {
+			out["patternNote"] = "this pattern was learned from the calendar and is unconfirmed: mention what was filled so the person can correct it"
+		}
+		if len(pat.ReminderMin) > 0 {
+			out["reminderNote"] = "calendar events here carry no reminders of their own; the pattern's reminder times were not applied"
+		}
+		// The occurrence moves the pattern's clock forward, so its follow-up
+		// waits for this one.
+		_ = tb.Store.RecordAssistantPatternOccurrence(ctx, access.UserID, pat.ID, start)
+	}
+	if calNote != "" {
+		out["calendarNote"] = calNote
+	}
+	return out, nil
 }
 
 func (tb *Toolbox) proposeDeleteEvent(ctx context.Context, access Access, input json.RawMessage) (any, error) {

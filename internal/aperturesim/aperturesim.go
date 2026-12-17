@@ -27,11 +27,32 @@ import (
 const (
 	APIKey = "apt_homehub_sim_token"
 
-	Cam3DPrinter = "b2a26f0042e85ef0685168eab03f4283"
-	CamA1Mini    = "4dc6bf3f3699967fcfd2abc16cfee84c"
-	CamZimmer    = "e9f1fc8e89ca92e22a653c3bb540ea67"
-	CamSchlaf    = "03274ba04e9b42c6755e4376ddd17caa"
+	CamFrontDoor = "b2a26f0042e85ef0685168eab03f4283"
+	CamDriveway  = "4dc6bf3f3699967fcfd2abc16cfee84c"
+	CamGarden    = "e9f1fc8e89ca92e22a653c3bb540ea67"
+	CamGarage    = "03274ba04e9b42c6755e4376ddd17caa"
+	CamHallway   = "7c1e5a90d3b24f6e8a0c2d4b6f8e1a3c"
 )
+
+// defaultCameras is the invented house the sim (and the demo) shows. All
+// of them record fine: a degraded camera is a test's job to set up
+// (SetHealthy), never the default, or the demo dashboard reads
+// "Cameras: Degraded".
+var defaultCameras = []camera{
+	{id: CamFrontDoor, name: "Front Door", handle: "front_door", sortOrder: 1, healthy: true, coverage: 99},
+	{id: CamDriveway, name: "Driveway", handle: "driveway", sortOrder: 2, healthy: true, coverage: 98},
+	{id: CamGarden, name: "Garden", handle: "garden", sortOrder: 3, healthy: true, coverage: 99},
+	{id: CamGarage, name: "Garage", handle: "garage", sortOrder: 4, healthy: true, coverage: 97},
+	{id: CamHallway, name: "Hallway", handle: "hallway", sortOrder: 5, healthy: true, coverage: 99},
+}
+
+var cameraNames = func() map[string]string {
+	out := map[string]string{}
+	for _, c := range defaultCameras {
+		out[c.id] = c.name
+	}
+	return out
+}()
 
 type camera struct {
 	id        string
@@ -62,12 +83,7 @@ type Sim struct {
 
 func New() *Sim {
 	return &Sim{
-		cameras: []camera{
-			{id: Cam3DPrinter, name: "3D-Drucker", handle: "3d_drucker", sortOrder: 1, healthy: true, coverage: 97},
-			{id: CamA1Mini, name: "A1 Mini", handle: "a1_mini", sortOrder: 2, healthy: true, coverage: 95},
-			{id: CamZimmer, name: "Zimmer PH", handle: "zimmer_ph", sortOrder: 3, healthy: true, coverage: 93},
-			{id: CamSchlaf, name: "Bedroom", handle: "bedroom", sortOrder: 4, healthy: false, coverage: 61},
-		},
+		cameras:      append([]camera(nil), defaultCameras...),
 		streamTokens: map[string]string{},
 		media:        newMediaState(),
 	}

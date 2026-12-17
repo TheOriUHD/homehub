@@ -436,6 +436,19 @@ function MineTab() {
               onChange={(push) => prefs.put({ ...prefs.get("signals"), push })}
             />
           </div>
+          <div className="flex min-h-[44px] items-center gap-2.5">
+            <span className="text-fg/85 min-w-0 flex-1 text-sm">
+              {t("notifPrefs.events.assistant")}
+            </span>
+            <IconToggle
+              icon={Smartphone}
+              on={prefs.get("assistant").push}
+              label={t("notifPrefs.push")}
+              onChange={(push) =>
+                prefs.put({ ...prefs.get("assistant"), push })
+              }
+            />
+          </div>
         </div>
       )}
     </div>

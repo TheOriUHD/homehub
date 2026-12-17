@@ -19,6 +19,7 @@ import { AdminsPage, AlarmManagerPage, ConsoleSettingsPage, IntegrationsPage } f
 import { OverviewPage } from "./pages/overview";
 import { HealthPage } from "./pages/health";
 import { AssistantPage } from "./pages/assistant";
+import { AssistantHubPage } from "./pages/assistant-hub";
 import { HistoryPage } from "./pages/history";
 import { AlertsPage } from "./pages/alerts";
 import { BackupsPage } from "./pages/backups";
@@ -225,6 +226,15 @@ const assistantRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/assistant",
   component: AssistantPage,
+});
+
+// What the assistant remembers and may do on its own, per person.
+const assistantHubRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/assistant/memory",
+  component: AssistantHubPage,
+  validateSearch: (s: Record<string, unknown>): { tab?: string } =>
+    typeof s.tab === "string" ? { tab: s.tab } : {},
 });
 
 const calendarRoute = createRoute({
@@ -912,6 +922,7 @@ const routeTree = rootRoute.addChildren([
     ...(CONSOLE ? consoleRoutes(shellRoute) : []),
     overviewRoute,
     assistantRoute,
+    assistantHubRoute,
     healthRoute,
     toolsRoute,
     toolsEditorRoute,

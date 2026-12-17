@@ -215,7 +215,9 @@ func NewProviderFor(cfg Config) (Provider, error) {
 	}
 	switch info.Engine {
 	case "anthropic":
-		return &AnthropicProvider{APIKey: cfg.APIKey, BaseURL: cfg.BaseURL}, nil
+		// Web search and fetch are Anthropic's own server tools: offered only
+		// against the real API, not a compatible endpoint that may lack them.
+		return &AnthropicProvider{APIKey: cfg.APIKey, BaseURL: cfg.BaseURL, Web: cfg.BaseURL == ""}, nil
 	case "gemini":
 		return &GeminiProvider{APIKey: cfg.APIKey, BaseURL: cfg.BaseURL}, nil
 	case "openai":

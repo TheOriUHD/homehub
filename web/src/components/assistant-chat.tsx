@@ -15,12 +15,14 @@ import {
   Gamepad2,
   Lightbulb,
   Loader2,
+  MessageSquarePlus,
   Pencil,
   Pickaxe,
   RotateCcw,
   Send,
   Server,
   ShieldCheck,
+  Sparkles,
   Square,
   Terminal,
   TriangleAlert,
@@ -30,7 +32,8 @@ import {
   X,
 } from "lucide-react";
 import { api, isApiError, unwrap, type HaEntity } from "@/lib/api";
-import { cn, randomId } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { startNewAssistantConversation, useAssistantConversation, useProactiveFeed } from "@/lib/assistant-inbox";
 import { Badge, StatusDot, StatusText } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm";
@@ -115,22 +118,17 @@ const COMPOSER_MAX_PX = 160;
 const toolLabel = (name: string) => name.replace(/_/g, " ");
 
 /**
- * conversationId scopes the web chat to one app session: sessionStorage
- * survives navigation and reloads within the running app but is gone once the
- * app is fully closed — a fresh open starts a fresh conversation. The id is
- * opaque to the server, so it need not be a UUID — and crypto.randomUUID does
- * not exist on the plain-http LAN origin, where it took the whole pane down.
+ * The pane follows whichever conversation is open (lib/assistant-inbox): by
+ * default one per app session, or one the assistant started when its message
+ * is opened from the inbox or a push. Keyed by the id, so the branch choices
+ * and receipts of one conversation never leak into the next.
  */
-function conversationId(): string {
-  let id = sessionStorage.getItem("hh-assistant-conversation");
-  if (!id) {
-    id = randomId(32);
-    sessionStorage.setItem("hh-assistant-conversation", id);
-  }
-  return id;
+export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
+  const conversation = useAssistantConversation();
+  return <ConversationPane key={conversation} conversation={conversation} variant={variant} />;
 }
 
-export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
+function ConversationPane({ variant, conversation }: { variant: "page" | "widget"; conversation: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -140,7 +138,6 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const conversation = conversationId();
   // Whether Auto can run decides what an untouched window sends (see
   // modelForTurn); the picker reads the same catalog, so the two agree.
   const { autoAvailable } = useAssistantModels();
@@ -404,6 +401,7 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <StartedByAssistant conversation={conversation} />
       <div
         className={cn(
           "flex-1 space-y-3 overflow-y-auto pr-1",
@@ -539,6 +537,29 @@ export function AssistantChatPane({ variant }: { variant: "page" | "widget" }) {
         loading={clear.isPending}
         onConfirm={() => clear.mutate()}
       />
+    </div>
+  );
+}
+
+/** Over a conversation the assistant opened by itself: what it was about, and
+ *  the way back to a fresh chat (otherwise the next question would land in
+ *  the reminder's thread). */
+function StartedByAssistant({ conversation }: { conversation: string }) {
+  const { t } = useTranslation();
+  const feed = useProactiveFeed();
+  const entry = (feed.data ?? []).find((e) => e.conversation === conversation);
+  if (!entry) return null;
+  return (
+    <div className="bg-accent-soft text-accent-soft-fg flex items-center gap-2 rounded-md px-3 py-1.5">
+      <Sparkles className="size-4 shrink-0" />
+      <p className="min-w-0 flex-1 truncate text-sm">
+        <span className="max-sm:hidden">{t("assistantHub.inbox.startedBy")} </span>
+        <span className="font-medium">{entry.title || t(`assistantHub.inbox.kinds.${entry.kind}`)}</span>
+      </p>
+      <Button size="sm" variant="ghost" className="shrink-0" onClick={startNewAssistantConversation}>
+        <MessageSquarePlus className="size-4" />
+        {t("assistantHub.inbox.newChat")}
+      </Button>
     </div>
   );
 }

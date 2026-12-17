@@ -11,6 +11,7 @@ import { api, unwrap } from "@/lib/api";
 import { SYSTEMS_RES, useIntegrations, worstStatus } from "@/lib/systems";
 import { useBackupsVisible } from "@/pages/backups/shared";
 import { AssistantWidget } from "@/components/assistant-widget";
+import { useProactiveUnread } from "@/lib/assistant-inbox";
 import { NotificationsBell } from "@/components/notifications";
 import { LanguagePrompt, languagePromptPending } from "@/components/language";
 import { CommandPalette } from "@/components/command-palette";
@@ -323,11 +324,26 @@ function RailLink({ item, active }: { item: RailItem; active: boolean }) {
         to={item.to}
         aria-label={label}
         aria-current={active ? "page" : undefined}
-        className={cn("u-nav-item", active && "is-active")}
+        className={cn("u-nav-item relative", active && "is-active")}
       >
         <Icon className="size-[19px]" />
+        {item.to === "/assistant" && <AssistantUnreadDot className="top-1.5 right-1.5" />}
       </Link>
     </Tooltip>
+  );
+}
+
+/** The assistant entry's mark while a message it started is unread. */
+function AssistantUnreadDot({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  const unread = useProactiveUnread();
+  if (unread === 0) return null;
+  return (
+    <span
+      role="status"
+      aria-label={t("assistantHub.inbox.unread", { count: unread })}
+      className={cn("bg-brand-solid ring-ink-900 absolute size-2 rounded-full ring-2", className)}
+    />
   );
 }
 
@@ -542,7 +558,10 @@ function MobileBar({
                 active ? "text-brand" : "text-fg-muted",
               )}
             >
-              <Icon className="size-5" />
+              <span className="relative">
+                <Icon className="size-5" />
+                {item.to === "/assistant" && <AssistantUnreadDot className="-top-0.5 -right-1" />}
+              </span>
               <span className="max-w-full truncate px-0.5">
                 {t(`console.shell.rail.${item.label}`)}
               </span>

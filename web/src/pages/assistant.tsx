@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { CircleCheck, CircleX, Radar, Send, Settings2 } from "lucide-react";
+import { Brain, CircleCheck, CircleX, Radar, Send, Settings2 } from "lucide-react";
 import { api, isApiError, unwrap } from "@/lib/api";
 import { AssistantChatPane } from "@/components/assistant-chat";
+import { AssistantInboxButton } from "@/components/assistant-inbox";
+import { proactiveFeedKey, useOpenProactive, validConversationId } from "@/lib/assistant-inbox";
+import { takeQueryParams } from "@/lib/next";
 import { TelegramDialog } from "./assistant-telegram";
 import { LocalSetupGuide, hasLocalGuide, type GuideApply } from "./assistant-local-guide";
 import { Button } from "@/ui/button";
@@ -30,6 +34,22 @@ export function AssistantPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [telegramOpen, setTelegramOpen] = useState(false);
   const { active: activeModel, isAuto: autoRouting } = useAssistantModels();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const openEntry = useOpenProactive();
+
+  // /assistant?conversation=p-... is how a push or a link opens a message the
+  // assistant started: show that conversation and mark it read. Once the feed
+  // is in, so the read marks find their entries.
+  useEffect(() => {
+    const wanted = takeQueryParams("conversation").get("conversation");
+    if (!validConversationId(wanted)) return;
+    void queryClient.fetchQuery({
+      queryKey: proactiveFeedKey,
+      queryFn: async () =>
+        unwrap(await api.GET("/assistant/proactive/feed", { params: { query: { limit: 50 } } })),
+    }).finally(() => openEntry(wanted));
+  }, [openEntry, queryClient]);
 
   const state = useQuery({
     queryKey: ["assistant"],
@@ -65,6 +85,16 @@ export function AssistantPage() {
         }
         actions={
           <>
+            {info.enabled && <AssistantInboxButton />}
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t("assistantHub.link")}
+              onClick={() => void navigate({ to: "/assistant/memory" })}
+            >
+              <Brain className="size-4" />
+              <span className="max-sm:hidden">{t("assistantHub.link")}</span>
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => setTelegramOpen(true)}>
               <Send className="size-4" />
               {t("assistant.telegram.button")}

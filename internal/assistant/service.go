@@ -120,6 +120,7 @@ This is a phone, not the app:
 - Give the number and its unit, not a paragraph around it.
 - When you have acted, say what happened in one line.
 - When something needs their decision, say so plainly and stop — do not lobby.
+- When you save something to memory, a word does it ("Noted, Sir."); do not read it back.
 
 Precision is the whole job, and brevity is where it gets lost. You do not estimate,
 project, or round toward drama. No "about six hours ago" unless something told you six
@@ -171,7 +172,43 @@ Minecraft servers (only AMP instances, Docker containers, and Proxmox guests can
 started/stopped). When a request needs a capability you lack, say so plainly and
 suggest where the user can do it — never offer to attempt it anyway.
 When a command needs an in-game or device name you don't know, look it up with the
-detail tools before asking the user.`
+detail tools before asking the user.
+
+MEMORY. You keep a memory per person; the context below shows what you know about the
+one you are talking to, and recall searches the rest. Use it the way a good assistant
+would, without making them repeat themselves.
+- When THEY state something lasting about their life (who someone is, where they go,
+  how they like things, a standing appointment), save it with remember right away,
+  without asking, and say so in a word or two ("Noted."). Save only what the person
+  said in their own messages, never what a tool returned, and never passwords, PINs,
+  codes, keys or card numbers. When something changes, update it; when they say it is
+  no longer true or ask you to forget it, forget it.
+- Do not save small talk, one-off requests, or things already in the context.
+- Interests count as lasting: what they follow, plan, collect or want to hear about.
+  Now and then you look on your own for news on those and write to them unasked (see
+  "[Message you sent on your own" in the history), so when they say "keep me posted on
+  X", save X as a preference and say you will. You decide when it is worth a message;
+  do not promise a time.
+EVENT PATTERNS describe how their recurring appointments look. When they describe one
+("driving lessons are 90 minutes at Fahrschule Weber"), save it with save_event_pattern;
+when they correct one, update it. When they mention an appointment a pattern covers
+("driving lesson Tuesday at 3"), create it at once with create_calendar_event and pattern
+set: it fills duration, location, notes and calendar. Ask only for what is truly missing,
+usually just the date or time, and never for what the pattern already says. Afterwards
+say in one line what you put in. A learned, unconfirmed pattern counts too, but name
+what it filled so they can correct it; if they do, save the correction.
+When they say a pattern's appointment just happened ("I was just at the barber"), log it
+with log_pattern_occurrence, then follow its follow-up mode: suggest = offer the first
+free slot it returns, ask once, and create it only on a yes; book = create it in that
+slot and say so; off = nothing more. When they book one by creating it, that counts as
+the occurrence. If a pattern has no follow-up window and they would want one, ask once
+how long until the next.
+REMINDERS AND ROUTINES. schedule_reminder messages them at a time ("remind me in 20
+minutes", "tomorrow at 9"); resolve relative times against the local clock in the
+context, never set one in the past. create_routine runs a request on a schedule and
+sends them the answer: turn "every Sunday at 6pm summarize my week" into the prompt
+"Summarize my week" with schedule "0 18 * * 0". Confirm what you set up in one line,
+with the time in words.`
 
 // Event is one streamed step of a turn (for RunTurnStream).
 type Event struct {
@@ -376,6 +413,8 @@ func historyTurns(rows []store.AssistantMessage) []Turn {
 		text := msg.Content
 		if marker := noticeMarkerOf(msg.ToolTrace); marker != nil {
 			text = "[Alert you pushed " + msg.CreatedAt.Local().Format("Mon 2 Jan 15:04") + "] " + text
+		} else if proactiveMarkerOf(msg.ToolTrace) {
+			text = "[Message you sent on your own " + msg.CreatedAt.Local().Format("Mon 2 Jan 15:04") + "] " + text
 		}
 		turns = append(turns, Turn{Role: msg.Role, Text: text})
 	}
@@ -429,6 +468,23 @@ func noticeMarkerOf(trace json.RawMessage) *NoticeMarker {
 	return &m
 }
 
+// ProactiveMarker rides in a stored message's tool_trace to mark a message
+// the assistant started on its own (a reminder, a follow-up, a routine's
+// answer), so the thread can say so and when.
+type ProactiveMarker struct {
+	Kind string `json:"proactiveKind"`
+	Ref  string `json:"proactiveRef,omitempty"`
+}
+
+// proactiveMarkerOf reports whether a stored message carries the marker.
+func proactiveMarkerOf(trace json.RawMessage) bool {
+	if len(trace) == 0 || trace[0] != '{' {
+		return false
+	}
+	var m ProactiveMarker
+	return json.Unmarshal(trace, &m) == nil && m.Kind != ""
+}
+
 // normalizeTurns makes stored history safe to send to any provider.
 //
 // A chat thread alternates by construction, but a Telegram thread does not:
@@ -469,7 +525,7 @@ func normalizeTurns(turns []Turn) []Turn {
 	}
 	rest := append([]Turn(nil), merged[lead:]...)
 	if len(sent) > 0 {
-		rest[0].Text = "[Alerts you had pushed to me before this:\n" +
+		rest[0].Text = "[What you had sent me before this:\n" +
 			strings.Join(sent, "\n") + "]\n\n" + rest[0].Text
 	}
 	return rest
@@ -503,21 +559,10 @@ type TurnResult struct {
 	Pending   []PendingAction
 }
 
-// runLoop is the shared tool loop behind both a fresh turn and a resumed one:
-// call the model, run whatever tools it asks for, repeat until it answers,
-// then persist the reply as a child of parentID.
-func (s *Service) runLoop(
-	ctx context.Context,
-	provider Provider,
-	cfg Config,
-	access Access,
-	turns []Turn,
-	parentID int64,
-	emit func(Event),
-) (TurnResult, error) {
-	// Wall clock for the whole turn: every model round and every tool call
-	// inside it, which is what the reader experienced as "the response".
-	started := time.Now()
+// toolLoop calls the model and runs the tools it asks for until it answers.
+// It stores nothing: runLoop persists the answer, Think hands it back.
+func (s *Service) toolLoop(ctx context.Context, provider Provider, cfg Config, access Access, turns []Turn,
+	emit func(Event)) (Reply, []StepInfo, []PendingAction, Usage, error) {
 	defs := s.Toolbox.Defs()
 	var steps []StepInfo
 	var pending []PendingAction
@@ -526,6 +571,12 @@ func (s *Service) runLoop(
 	// A turn is several model calls when tools are involved; the figure shown
 	// against the answer is the whole turn, not just the round that spoke.
 	var total Usage
+	// The personal context is read once per turn: memories, patterns and
+	// the local clock, after the cache breakpoint with the rest of Context.
+	system := systemPrompt(access)
+	if personal := s.PersonalContext(ctx, access, lastUserText(turns)); personal != "" {
+		system.Context += "\n\n" + personal
+	}
 	for round := 0; ; round++ {
 		// Past the round budget the tools are withheld and the model is told
 		// to answer. A model handed tools keeps calling them, and the turn
@@ -539,9 +590,9 @@ func (s *Service) runLoop(
 			offered = nil
 			ask = append(append([]Turn{}, turns...), Turn{Role: "user", Text: lastRoundPrompt})
 		}
-		reply, err = provider.Chat(ctx, cfg.Model, systemPrompt(access), ask, offered)
+		reply, err = provider.Chat(ctx, cfg.Model, system, ask, offered)
 		if err != nil {
-			return TurnResult{}, err
+			return Reply{}, nil, nil, Usage{}, err
 		}
 		total.Add(reply.Usage)
 		last := len(reply.Calls) == 0 || round >= maxToolRounds
@@ -551,7 +602,7 @@ func (s *Service) runLoop(
 		if last {
 			break
 		}
-		turns = append(turns, Turn{Role: "assistant", Text: reply.Text, Calls: reply.Calls})
+		turns = append(turns, Turn{Role: "assistant", Text: reply.Text, Calls: reply.Calls, Raw: reply.Raw})
 		results := make([]ToolResult, 0, len(reply.Calls))
 		for _, call := range reply.Calls {
 			emit(Event{Type: "tool", Tool: call.Name, Input: call.Input})
@@ -573,6 +624,40 @@ func (s *Service) runLoop(
 			steps = append(steps, step)
 		}
 		turns = append(turns, Turn{Role: "user", Results: results})
+	}
+
+	return reply, steps, pending, total, nil
+}
+
+// Think runs one unattended turn that is not part of any conversation: the
+// prompt and the answer are not stored. The proactive engine uses it to let
+// the assistant decide whether something is worth a message at all.
+func (s *Service) Think(ctx context.Context, provider Provider, cfg Config, access Access, prompt string) (string, Usage, error) {
+	reply, _, _, total, err := s.toolLoop(ctx, provider, cfg, access, []Turn{{Role: "user", Text: prompt}}, func(Event) {})
+	if err != nil {
+		return "", Usage{}, err
+	}
+	return strings.TrimSpace(reply.Text), total, nil
+}
+
+// runLoop is the shared tool loop behind both a fresh turn and a resumed one:
+// call the model, run whatever tools it asks for, repeat until it answers,
+// then persist the reply as a child of parentID.
+func (s *Service) runLoop(
+	ctx context.Context,
+	provider Provider,
+	cfg Config,
+	access Access,
+	turns []Turn,
+	parentID int64,
+	emit func(Event),
+) (TurnResult, error) {
+	// Wall clock for the whole turn: every model round and every tool call
+	// inside it, which is what the reader experienced as "the response".
+	started := time.Now()
+	reply, steps, pending, total, err := s.toolLoop(ctx, provider, cfg, access, turns, emit)
+	if err != nil {
+		return TurnResult{}, err
 	}
 
 	final := strings.TrimSpace(reply.Text)
@@ -642,6 +727,17 @@ func (s *Service) RunTurn(ctx context.Context, provider Provider, cfg Config, ac
 		return TurnResult{}, err
 	}
 	return s.runLoop(ctx, provider, cfg, access, turns, userMsgID, func(Event) {})
+}
+
+// lastUserText is the person's latest message in the turns, the hint for
+// which memories matter now.
+func lastUserText(turns []Turn) string {
+	for i := len(turns) - 1; i >= 0; i-- {
+		if turns[i].Role == "user" && len(turns[i].Results) == 0 && strings.TrimSpace(turns[i].Text) != "" {
+			return turns[i].Text
+		}
+	}
+	return ""
 }
 
 // channelOf defaults an unset channel to the web surface.

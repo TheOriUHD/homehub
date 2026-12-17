@@ -18,7 +18,7 @@ func TestCoverageSegmentsAndPlaylistAgree(t *testing.T) {
 	origin := sim.Origin()
 	from, to := origin-90*60_000, origin
 
-	cov, err := conn.Coverage(ctx, aperturesim.CamZimmer, from, to)
+	cov, err := conn.Coverage(ctx, aperturesim.CamGarden, from, to)
 	if err != nil {
 		t.Fatalf("Coverage: %v", err)
 	}
@@ -27,7 +27,7 @@ func TestCoverageSegmentsAndPlaylistAgree(t *testing.T) {
 		t.Fatalf("coverage ranges: %+v", cov)
 	}
 
-	segs, err := conn.Segments(ctx, aperturesim.CamZimmer, from, to)
+	segs, err := conn.Segments(ctx, aperturesim.CamGarden, from, to)
 	if err != nil {
 		t.Fatalf("Segments: %v", err)
 	}
@@ -35,8 +35,8 @@ func TestCoverageSegmentsAndPlaylistAgree(t *testing.T) {
 		t.Fatalf("segments: %+v", segs[:1])
 	}
 
-	const base = "/api/nvr/x/cameras/" + aperturesim.CamZimmer + "/seg/"
-	playlist, err := conn.Playlist(ctx, aperturesim.CamZimmer, from, to, base)
+	const base = "/api/nvr/x/cameras/" + aperturesim.CamGarden + "/seg/"
+	playlist, err := conn.Playlist(ctx, aperturesim.CamGarden, from, to, base)
 	if err != nil {
 		t.Fatalf("Playlist: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestCoverageSegmentsAndPlaylistAgree(t *testing.T) {
 
 	// A second ask inside the TTL is served from HomeHub's cache.
 	before := sim.Hits("segments")
-	if _, err := conn.Segments(ctx, aperturesim.CamZimmer, from, to); err != nil {
+	if _, err := conn.Segments(ctx, aperturesim.CamGarden, from, to); err != nil {
 		t.Fatal(err)
 	}
 	if sim.Hits("segments") != before {
@@ -62,13 +62,13 @@ func TestCoverageSegmentsAndPlaylistAgree(t *testing.T) {
 
 func TestLiveOnlyCameraHasNoFootage(t *testing.T) {
 	conn, sim := newTestConn(t)
-	sim.SetRecordMode(aperturesim.CamA1Mini, "never")
+	sim.SetRecordMode(aperturesim.CamDriveway, "never")
 	ctx := context.Background()
-	cov, err := conn.Coverage(ctx, aperturesim.CamA1Mini, 0, 0)
+	cov, err := conn.Coverage(ctx, aperturesim.CamDriveway, 0, 0)
 	if err != nil || len(cov) != 0 {
 		t.Fatalf("never camera coverage: %+v, %v", cov, err)
 	}
-	if _, err := conn.Frame(ctx, aperturesim.CamA1Mini, sim.Origin()-60_000); err == nil {
+	if _, err := conn.Frame(ctx, aperturesim.CamDriveway, sim.Origin()-60_000); err == nil {
 		t.Fatal("a never camera has no frames")
 	} else if apiErr, ok := AsAPIError(err); !ok || apiErr.Status != http.StatusNotFound {
 		t.Fatalf("expected a 404 APIError, got %v", err)
@@ -89,7 +89,7 @@ func TestRewritePlaylistRefusesForeignURIs(t *testing.T) {
 func TestMissingScopeNamesTheScope(t *testing.T) {
 	conn, sim := newTestConn(t)
 	sim.DenyScope("media:read")
-	_, err := conn.Playlist(context.Background(), aperturesim.CamZimmer, 0, 0, "/b/")
+	_, err := conn.Playlist(context.Background(), aperturesim.CamGarden, 0, 0, "/b/")
 	apiErr, ok := AsAPIError(err)
 	if !ok || !apiErr.ScopeMissing() || apiErr.Scope != ScopeMediaRead {
 		t.Fatalf("expected forbidden.scope for media:read, got %#v", err)
@@ -103,14 +103,14 @@ func TestRateLimitBacksOff(t *testing.T) {
 	conn, sim := newTestConn(t)
 	sim.ThrottleNext(1)
 	ctx := context.Background()
-	_, err := conn.Coverage(ctx, aperturesim.CamZimmer, 1, 2)
+	_, err := conn.Coverage(ctx, aperturesim.CamGarden, 1, 2)
 	apiErr, ok := AsAPIError(err)
 	if !ok || apiErr.Status != http.StatusTooManyRequests || apiErr.RetryAfter != time.Second {
 		t.Fatalf("expected a 429 with Retry-After 1s, got %#v", err)
 	}
 	// Inside the back-off window HomeHub does not call Aperture at all.
 	hits := sim.Hits("coverage")
-	if _, err := conn.Coverage(ctx, aperturesim.CamZimmer, 3, 4); err == nil {
+	if _, err := conn.Coverage(ctx, aperturesim.CamGarden, 3, 4); err == nil {
 		t.Fatal("expected the back-off to fail fast")
 	}
 	if sim.Hits("coverage") != hits {
@@ -157,15 +157,15 @@ func TestEventsFilterAndPaginate(t *testing.T) {
 
 	// Camera filter plus permission filter.
 	only, _, _ := conn.Events(ctx, EventQuery{
-		Cameras: map[string]bool{aperturesim.CamZimmer: true, aperturesim.CamSchlaf: true},
-		Allowed: func(id string) bool { return id != aperturesim.CamSchlaf },
+		Cameras: map[string]bool{aperturesim.CamGarden: true, aperturesim.CamGarage: true},
+		Allowed: func(id string) bool { return id != aperturesim.CamGarage },
 		Limit:   100,
 	})
 	if len(only) == 0 {
 		t.Fatal("expected Zimmer events")
 	}
 	for _, ev := range only {
-		if ev.CameraID != aperturesim.CamZimmer {
+		if ev.CameraID != aperturesim.CamGarden {
 			t.Fatalf("leaked event of camera %s", ev.CameraID)
 		}
 	}
@@ -217,7 +217,7 @@ func TestStillsAndEventCamera(t *testing.T) {
 	if err != nil || thumb.ContentType != "image/jpeg" || len(thumb.Body) == 0 {
 		t.Fatalf("Thumb: %+v %v", thumb, err)
 	}
-	if _, err := conn.Snapshot(ctx, aperturesim.CamZimmer); err != nil {
+	if _, err := conn.Snapshot(ctx, aperturesim.CamGarden); err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
 	if _, err := conn.Snapshot(ctx, "../system/status"); err == nil {
@@ -232,7 +232,7 @@ func TestFrameQuantiseCacheAndConcurrency(t *testing.T) {
 
 	// Requests inside one second share one extraction.
 	for _, dt := range []int64{0, 120, 999} {
-		if _, err := conn.Frame(ctx, aperturesim.CamZimmer, at+dt); err != nil {
+		if _, err := conn.Frame(ctx, aperturesim.CamGarden, at+dt); err != nil {
 			t.Fatalf("Frame: %v", err)
 		}
 	}
@@ -246,7 +246,7 @@ func TestFrameQuantiseCacheAndConcurrency(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			_, _ = conn.Frame(ctx, aperturesim.CamZimmer, at+int64(i)*1000)
+			_, _ = conn.Frame(ctx, aperturesim.CamGarden, at+int64(i)*1000)
 		}(i)
 	}
 	wg.Wait()
@@ -258,11 +258,11 @@ func TestFrameQuantiseCacheAndConcurrency(t *testing.T) {
 func TestOpenSegmentForwardsRange(t *testing.T) {
 	conn, sim := newTestConn(t)
 	ctx := context.Background()
-	segs, err := conn.Segments(ctx, aperturesim.CamZimmer, sim.Origin()-60_000, sim.Origin())
+	segs, err := conn.Segments(ctx, aperturesim.CamGarden, sim.Origin()-60_000, sim.Origin())
 	if err != nil || len(segs) == 0 {
 		t.Fatalf("Segments: %v", err)
 	}
-	resp, err := conn.OpenSegment(ctx, aperturesim.CamZimmer, segs[0].ID, "bytes=0-9")
+	resp, err := conn.OpenSegment(ctx, aperturesim.CamGarden, segs[0].ID, "bytes=0-9")
 	if err != nil {
 		t.Fatalf("OpenSegment: %v", err)
 	}

@@ -56,7 +56,8 @@ func TestCacheBreakpointFollowsTheConversation(t *testing.T) {
 	req := captureRequest(t, System{Base: "b"}, turns, nil)
 
 	last := req.Messages[len(req.Messages)-1]
-	if last.Content[len(last.Content)-1].CacheControl == nil {
+	lastBlocks := blocksOf(t, last)
+	if lastBlocks[len(lastBlocks)-1].CacheControl == nil {
 		t.Error("the newest content block must carry a breakpoint")
 	}
 	// Anthropic allows at most four breakpoints per request; more is a 400.
@@ -67,7 +68,7 @@ func TestCacheBreakpointFollowsTheConversation(t *testing.T) {
 		}
 	}
 	for _, m := range req.Messages {
-		for _, b := range m.Content {
+		for _, b := range blocksOf(t, m) {
 			if b.CacheControl != nil {
 				marks++
 			}
